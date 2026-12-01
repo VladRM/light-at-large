@@ -40,7 +40,7 @@ export type ItemKind =
   | 'qualia'
   | 'corridor_obstacle'
   | 'resonance_target'
-  | 'scarcity_wall'
+  | 'decoherence_wall'
   | 'veil_beam'
   | 'veil_pillar';
 
@@ -65,7 +65,8 @@ export type SubstrateVisualStyle =
   | 'interference_fringe'
   | 'destructive_node'
   | 'z_riser'
-  | 'viewport_frame';
+  | 'viewport_frame'
+  | 'optical_aperture';
 
 export interface LevelItem {
   id: number;
@@ -186,7 +187,7 @@ export interface SimEvent {
     | 'qualia'
     | 'shatter_start'
     | 'shatter_impact'
-    | 'scarcity_bloom'
+    | 'harmonic_bloom'
     | 'phase_shift'
     | 'lane_switch'
     | 'shield_absorb'

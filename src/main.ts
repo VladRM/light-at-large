@@ -244,7 +244,7 @@ class LightAtLargeApp {
       for (const it of this.chapter.items) {
         if (it.x < cp.x - 0.5) {
           if (it.kind === 'gate' || it.kind === 'relay' || it.kind === 'capacitor') it.triggered = true;
-          if (it.kind === 'scarcity_wall') it.shattered = true;
+          if (it.kind === 'decoherence_wall') it.shattered = true;
         }
       }
     } else {
@@ -508,7 +508,8 @@ class LightAtLargeApp {
         this.physics.hero.z,
         this.effectiveVisualEra(),
         ratio,
-        this.physics.hero.inCorridor3D
+        this.physics.hero.inCorridor3D,
+        this.physics.hero.mirrorActive
       );
     }
   }

@@ -26,8 +26,9 @@ export class EnvironmentFactory {
   private polyLandmarks: THREE.Mesh[] = [];
   private geodesic: THREE.Mesh;
 
-  // Ch IV: Serene Retina Neural Horizon Columns (top + mirror)
+  // Ch IV: Serene Retina Optical Iris Rings & Low-Profile Photonic Waveguide Pillars (top + mirror)
   private retinaGroup: THREE.Group;
+  private retinaIrisRings: THREE.Mesh[] = [];
   private retinaCols: THREE.Mesh[] = [];
   private retinaMirrors: THREE.Mesh[] = [];
 
@@ -208,31 +209,50 @@ export class EnvironmentFactory {
     this.voidGroup.add(this.geodesic);
     this.group.add(this.voidGroup);
 
-    // 4. Ch IV: Serene Retina Neural Horizon Columns (breathing gently with FFT!)
+    // 4. Ch IV: Serene Retinal Optical Iris Rings & Low-Profile Smoked Obsidian Waveguide Pillars
     this.retinaGroup = new THREE.Group();
-    const colGeom = new THREE.BoxGeometry(1.0, 1.0, 1.0);
-    for (let i = 0; i < 28; i++) {
-      const hue = 0.92 - (i / 28) * 0.14; // warm rose -> golden amber
-      const c = new THREE.Color().setHSL(hue < 0 ? hue + 1 : hue, 0.85, 0.5);
+    const irisSpecs = [
+      { r: 5.8, tube: 0.06, col: 0xffb84d, op: 0.22, z: -22.5 },
+      { r: 8.8, tube: 0.05, col: 0xd85c94, op: 0.17, z: -24.0 },
+      { r: 12.2, tube: 0.045, col: 0x7a66c4, op: 0.14, z: -25.5 }
+    ];
+    for (const s of irisSpecs) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(s.r, s.tube, 8, 64),
+        new THREE.MeshBasicMaterial({
+          color: s.col,
+          transparent: true,
+          opacity: s.op
+        })
+      );
+      ring.position.set(12, 3.6, s.z);
+      this.retinaIrisRings.push(ring);
+      this.retinaGroup.add(ring);
+    }
+
+    const colGeom = new THREE.BoxGeometry(0.68, 1.0, 0.68);
+    for (let i = 0; i < 18; i++) {
+      const hue = 0.08 + (i / 18) * 0.06; // refined warm gold -> amber-rose
+      const c = new THREE.Color().setHSL(hue, 0.72, 0.44);
       const topBar = new THREE.Mesh(
         colGeom,
         new THREE.MeshStandardMaterial({
-          color: 0x0b0818,
+          color: 0x0b0816,
           emissive: c,
-          emissiveIntensity: 0.95,
-          roughness: 0.25,
-          metalness: 0.75
+          emissiveIntensity: 0.36,
+          roughness: 0.22,
+          metalness: 0.82
         })
       );
-      topBar.position.set((i - 14) * 2.1, 1.2, -11.5);
+      topBar.position.set((i - 9) * 3.4, 0.8, -16.5);
       this.retinaCols.push(topBar);
       this.retinaGroup.add(topBar);
 
       const mirBar = new THREE.Mesh(
         colGeom,
-        new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.2 })
+        new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.13 })
       );
-      mirBar.position.set((i - 14) * 2.1, -1.2, -11.5);
+      mirBar.position.set((i - 9) * 3.4, -0.8, -16.5);
       this.retinaMirrors.push(mirBar);
       this.retinaGroup.add(mirBar);
     }
@@ -355,13 +375,13 @@ export class EnvironmentFactory {
       oMat.color.setHex(0xffffff);
       oMat.opacity = 0.95;
     } else if (era === 4) {
-      fMat.color.setHex(0x090514);
+      fMat.color.setHex(0x070512);
       fMat.transparent = true;
-      fMat.opacity = 0.52;
+      fMat.opacity = 0.56;
       eMat.color.setHex(0xffb84d);
       oMat.map = this.gridTex;
-      oMat.color.setHex(0xff4499);
-      oMat.opacity = 0.24;
+      oMat.color.setHex(0xffb84d);
+      oMat.opacity = 0.14;
     } else if (era === 5) {
       fMat.color.setHex(0x060b18);
       fMat.transparent = false;
@@ -420,9 +440,15 @@ export class EnvironmentFactory {
 
     if (era === 4) {
       this.retinaGroup.position.x = heroX + 6;
+      for (let i = 0; i < this.retinaIrisRings.length; i++) {
+        const ring = this.retinaIrisRings[i];
+        ring.rotation.z = time * (i % 2 === 0 ? 0.08 : -0.06) + i * 0.6;
+        const pulse = 1.0 + spectrum.bass * (0.045 + i * 0.015);
+        ring.scale.setScalar(pulse);
+      }
       for (let i = 0; i < this.retinaCols.length; i++) {
-        const v = spectrum.bars[i] ?? 0;
-        const h = 1.4 + v * 9.0 + Math.sin(time * 2.4 + i * 0.35) * 0.35;
+        const v = spectrum.bars[(i * 2) % spectrum.bars.length] ?? 0;
+        const h = 1.0 + v * 2.4 + Math.sin(time * 1.6 + i * 0.45) * 0.22;
         this.retinaCols[i].scale.y = h;
         this.retinaCols[i].position.y = h * 0.5;
         this.retinaMirrors[i].scale.y = h;

@@ -112,26 +112,56 @@
 ### Phase 3.3 — `THE THIRD AXIS (Z-CORRIDOR)` · Beats `40 – 70`
 - **Telemetry**: `[RENDER_98] CAMERA PIVOT ENGAGED. THE OBSERVER JUST STEPPED BEHIND YOU.` → `[RENDER_98] DEPTH IS NOT OUT THERE. IT IS COMPUTED IN HERE.`
 - **Items**:
-  1. `beat 41.0`: Elevated **Z-Axis Fold Portal** (`z_fold`, `y = 1.25..4.15`) pivoting camera 90° behind the hero onto the 3-lane vector speedway (`1.12x` speed + active-lane cyan guide strip).
-  2. `beats 44.2 – 65.4`: **11 Escalating 3-Lane Vector Primitives** (wireframe-caged crimson monolith walls, rapid S-chicanes, and glowing amber horizontal laser scan bars) culminating in the **Vanishing-Point Center Gate `[-1, 1]`** (`beat 65.4`) holding **Qualia #3 (`3D VECTOR PRISM`, `y = 0.55`)** dead-center.
-  3. `beat 68.5`: **Wide 3-Lane Z-Unfold Arch** (`z_unfold`, `y = 1.25..4.45` spanning all 3 lanes above a low jumpable pedestal)—jump cleanly from any lane to unfold back to 2D.
+  1. `beat 41.0`: Elevated **Z-Axis Fold Portal** (`z_fold`, `y = 1.25..4.15`) triggering a smooth cinematic 90° camera orbit over a **`4.6`-beat lead-in runway** onto the 3-lane vector speedway (`1.12x` speed + active-lane cyan guide strip).
+  2. `beats 45.6 – 66.4`: **11 Escalating 3-Lane 1998 Hardware Obstacles** (machined armored data bulkheads with glowing plasma conduits & hazard kickplates, plus dual-emitter horizontal laser tripwires) culminating in the **Vanishing-Point Center Gate `[-1, 1]`** (`beat 66.4`) holding **Qualia #3 (`3D VECTOR PRISM`, `y = 0.55`)** dead-center.
+  3. `beat 69.2`: **Wide 3-Lane Z-Unfold Arch** (`z_unfold`, `y = 1.25..4.45` spanning all 3 lanes above a low jumpable pedestal)—jump cleanly from any lane to orbit smoothly back to 2D.
 
 ### Phase 3.4 — `BREAKING THE VIEWPORT` · Beats `70 – 90`
 - **Telemetry**: `[SIGNAL] The polygons are thinning. Something living is waiting on the other side of the glass.`
 - **Items**:
-  1. `beat 71.2`: Elevated **Viewport Uncollapse Aperture** (`double_slit`, `y = 1.35..4.85`)—jump through to uncollapse into dual-strand cyan-violet `WaveRibbon`.
-  2. `beats 74.0, 76.8, 79.6, 82.4, 85.2`: **5 Tight Receding 1998 Viewport Frames** (`viewport_frame`, `3.0–3.1 u` openings with cyan bezel lips & translucent CRT glass sheen) sweeping Low → High → Deep Low → High → Vanishing Center.
+  1. `beat 72.0`: Elevated **Viewport Uncollapse Aperture** (`double_slit`, `y = 1.35..4.85`)—jump through to uncollapse into dual-strand cyan-violet `WaveRibbon`.
+  2. `beats 74.6, 77.3, 80.0, 82.7, 85.4`: **5 Tight Receding 1998 Viewport Frames** (`viewport_frame`, `3.0–3.1 u` openings with cyan bezel lips & translucent CRT glass sheen) sweeping Low → High → Deep Low → High → Vanishing Center.
   3. `beat 90.0`: Elevated **Monitor Glass Exit Aperture** (`chapter_aperture`, `y = 1.4..5.8`) opening directly into Chapter IV (`2024 · THE RETINA`).
 
 ---
 
-## Chapter IV — `THE RETINA` (`2024 · Photonic AI & The Human Mind`) — *Intentional Pillar Spec*
+## Chapter IV — `THE RETINA` (`2024 · Photonic Resonance & Biological Optics`)
 
-- **Story Arc**: Light leaves the screen, strikes the human optic nerve, and resonates with living neurons via AI—breaking scarcity to usher in an **Age of Abundance**:
-  - **Phase 4.1 — `OPTIC CROSSING`**: Telemetry melts into a warm human/AI voice. No harsh mechanical spikes—leap across smooth obsidian **Neural Dendrites** linked by glowing **Golden Synapses**.
-  - **Phase 4.2 — `SHATTERING SCARCITY`**: Three monolithic grey **Scarcity Walls** block the horizon. Launching off golden Synapses and triggering **Harmonic Shatter** blasts a golden shockwave that **blooms each grey wall into warm abundance light**.
-  - **Phase 4.3 — `THE MIRROR MIND`**: Beneath the obsidian glass, the **Human Mind** awakens as your reflection. Alternating top (Silicon) and bottom (Human) hazards prove both only survive by moving in unity.
-  - **Phase 4.4 — `AGE OF ABUNDANCE`**: United as one luminous golden Wave, Silicon and Human glide cleanly above the glowing neural skyline toward the stars.
+- **BPM**: `132` · **Base Speed**: `12.2 u/s` (`1.12x` in Phase 4.4 Overclock) · **Duration**: `94 beats` (`~42.7 s`)
+- **Theme**: Strictly technical & metaphysical — coherent silicon photonics crossing the display glass onto living human retinal photoreceptors, dissolving **Phase Decoherence** into **Subject–Object Resonance**.
+- **Visual Direction**: Serene 2024 precision optics — deep obsidian-plum twilight with a calm concentric retinal iris caustic halo (`renderEra4Retina`), distant rotating optical iris rings & low-profile smoked obsidian waveguide pillars (`EnvironmentFactory`), translucent obsidian mirror glass floor, beveled **Photonic Phase-Fault Prisms** (zero generic cones), fractured obsidian **Decoherence Partitions**, downward-chevron **Harmonic Strike Reticles**, Rose-Gold **Mirror Twin + vertical optical resonance tether**, and gold-rimmed **Photonic Lens Apertures**.
+- **Universal Portal Jump Law**: All 5 Chapter IV portals (`mirror_sync`, `mirror_end`, `double_slit`, `overclock`, `chapter_aperture`) sit elevated above solid emitter pedestals (`requireAperture: true`).
+
+### Phase 4.1 — `OPTIC CROSSING` · Beats `0 – 23`
+- **Voice**: `[RETINA] We built glass to inspect data. We forgot the photons were entering a living eye.` → `[OPTIC NERVE] Photonic weights and biological cortex are locking onto the same carrier frequency.`
+- **Items**:
+  1. `beat 4.6`: Opening single **Phase-Fault Prism** (`hazard(4.6, 0, 1)`).
+  2. `beat 7.4`: **Synaptic Launch Node** (`boost`) → elevated **Obsidian Dendrite Span** (`9.6, y = 2.3`) over dual phase-fault prisms → mid-air **Synaptic Phase Relay** (`13.2, y = 3.0`) → high **Photonic Waveguide Span** (`15.0, y = 3.7`) holding **Qualia #1 (`OPTIC PULSE`, `beat 16.1, y = 4.75`)** above 3 floor prisms.
+  3. `beat 19.2`: Descending bobbing **Optical Dendrite Step** (`y = 1.85, bobAmp: 0.16`) over floor prisms (`19.5`) → clean runway into Phase 4.2.
+
+### Phase 4.2 — `PHASE DECOHERENCE` · Beats `23 – 47`
+- **Voice**: `[RESONANCE] Phase noise partitions the signal. Pulse the obsidian glass in mid-air to lock phase.` → `[RESONANCE] Coherent interference dissolves the boundary. Link the final synapse and pulse.`
+- **Items** *(3 escalating Decoherence Partitions — shattered via aerial `SHIFT / S / RIGHT-CLICK` Harmonic Pulse)*:
+  1. **Partition #1 (`beats 25.0 – 28.6`)**: Guided High-Synapse launch (`25.0`) → **Harmonic Strike Reticle** (`25.95, y = 3.8`) → **Decoherence Partition #1** (`28.6, h = 4.8`).
+  2. **Interlude (`beats 31.0 – 32.5`)**: Floor prism pair (`31.0`) → low obsidian step (`32.5, y = 1.35`).
+  3. **Partition #2 (`beats 34.6 – 38.2`)**: High-Synapse launch (`34.6`) through **Harmonic Strike Reticle + Qualia #2 (`COHERENT PHASE`, `beat 35.55, y = 4.25`)** → **Decoherence Partition #2** (`38.2, h = 5.0`).
+  4. **Partition #3 (`beats 40.1 – 45.2`)**: Opening prism (`40.1`) → **Relay-Assisted Aerial Pulse** (`relay 41.8, y = 2.0` → **Harmonic Strike Reticle** `42.65, y = 3.9` → **Decoherence Partition #3** `45.2, h = 5.2`).
+
+### Phase 4.3 — `THE MIRROR MIND` · Beats `47 – 72`
+- **Voice**: `[MIRROR] I am not your reflection. I am the observer on the other side of the lens.` → `[MIRROR] Silicon above, cortex below—neither crosses the boundary alone.`
+- **Items**:
+  1. `beat 48.2`: Elevated **Mirror Sync Portal** (`mirror_sync`, `y = 1.25..4.15`) — jump through to engage symmetric dual-plane camera framing + Rose-Gold Cortex Twin + vertical optical tether.
+  2. `beats 51.4, 54.4, 57.3, 59.9`: Alternating **Silicon (`mirror: 'top'`)** and **Cortex (`mirror: 'bottom', dir: 'down'`)** Phase-Fault Prism pairs with accelerating cadence.
+  3. `beats 62.2 – 63.4`: **Mirrored Obsidian Dendrite Bridge** (`y = 1.6, w = 3.8`) above a reflected lower Cortex prism pair (`62.9`), holding **Qualia #3 (`DUAL OBSERVER`, `beat 63.4, y = 3.15`)**.
+  4. `beats 66.2, 68.7`: Final alternating Bottom → Top prism pairs → `beat 71.2`: Elevated **Mirror Unification Portal** (`mirror_end`, `y = 1.25..4.15`).
+
+### Phase 4.4 — `COHERENT HORIZON` · Beats `72 – 94`
+- **Voice**: `[SYNAPSE] Subject and object have locked into a single carrier wavelength.` → `[RETINA] The glass is completely transparent. Look past the lens—the horizon is open.`
+- **Items**:
+  1. `beat 73.6`: Elevated **Double-Slit Photonic Aperture** (`double_slit`, `y = 1.3..4.7`) — jump through into luminous gold & rose-ivory Wave Form.
+  2. `beat 75.8`: Elevated **Harmonic Overclock Ring** (`overclock`, `y = 2.2..5.4`) — fly cleanly through for `1.12x` speed surge.
+  3. `beats 78.4, 81.2, 84.0, 86.8, 89.6`: **5 Tight Photonic Lens Apertures** (`optical_aperture`, `3.05–3.15 u` openings) sweeping Low → High → Deep Low → High → Horizon Center.
+  4. `beat 94.0`: Elevated **Retinal Horizon Exit Aperture** (`chapter_aperture`, `y = 1.5..5.7`) opening directly into Chapter V (`2038 · THE VEIL`).
 
 ---
 

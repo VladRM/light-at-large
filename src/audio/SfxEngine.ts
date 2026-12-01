@@ -40,8 +40,8 @@ export class SfxEngine {
       case 'shatter_impact':
         this.tone(now, 'sine', 150, 36, 0.3, 0.36);
         break;
-      case 'scarcity_bloom':
-        this.scarcityBloom(now);
+      case 'harmonic_bloom':
+        this.harmonicBloom(now);
         break;
       case 'phase_shift':
         this.tone(now, ev.detail === 'retro' ? 'square' : 'sawtooth', ev.detail === 'retro' ? 1100 : 190, ev.detail === 'retro' ? 180 : 1200, 0.13, 0.18);
@@ -104,8 +104,8 @@ export class SfxEngine {
     osc.stop(now + 0.26);
   }
 
-  private scarcityBloom(now: number): void {
-    // Warm golden harmonic chord bloom as scarcity wall dissolves!
+  private harmonicBloom(now: number): void {
+    // Warm golden harmonic chord bloom as decoherence barrier phase-locks and dissolves!
     const noise = this.ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
     const hp = this.ctx.createBiquadFilter();

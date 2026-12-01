@@ -97,18 +97,28 @@ vec3 renderEra3Void(vec2 uv) {
 }
 
 vec3 renderEra4Retina(vec2 uv) {
-  // 2024 The Retina: serene obsidian dusk with softly breathing golden/rose optical arcs
-  vec3 col = mix(vec3(0.07, 0.03, 0.11), vec3(0.02, 0.02, 0.07), uv.y);
-  for (int i = 0; i < 3; i++) {
-    float fi = float(i);
-    float ang = sin(uTime * (0.45 + fi * 0.18) + fi * 2.1) * 0.55;
-    vec2 origin = vec2(0.22 + fi * 0.28, 0.05);
-    vec2 p = uv - origin;
-    float d = abs(p.x * cos(ang) - p.y * sin(ang));
-    float beam = exp(-d * 16.0) * smoothstep(0.0, 0.55, uv.y);
-    vec3 bCol = i == 1 ? vec3(1.0, 0.74, 0.30) : vec3(0.88, 0.24, 0.58);
-    col += bCol * beam * (0.18 + uBass * 0.28);
-  }
+  // 2024 The Retina: serene obsidian-plum optical chamber with calm retinal iris caustic halo & subtle refractive arcs
+  vec3 top = vec3(0.022, 0.018, 0.062);
+  vec3 mid = vec3(0.055, 0.026, 0.095);
+  vec3 hor = vec3(0.075, 0.042, 0.088);
+  vec3 col = mix(hor, mid, smoothstep(0.14, 0.52, uv.y));
+  col = mix(col, top, smoothstep(0.50, 0.96, uv.y));
+
+  // Calm concentric retinal iris caustic halo centered softly above horizon
+  vec2 center = vec2(0.56, 0.44);
+  vec2 d = (uv - center) * vec2(1.77, 1.0);
+  float r = length(d);
+  float ang = atan(d.y, d.x);
+
+  float irisRing1 = exp(-abs(r - 0.34) * 32.0);
+  float irisRing2 = exp(-abs(r - 0.56) * 24.0);
+  float fiber = 0.65 + 0.35 * sin(ang * 18.0 + uTime * 0.45);
+  col += vec3(0.75, 0.52, 0.22) * irisRing1 * fiber * (0.14 + uBass * 0.14);
+  col += vec3(0.68, 0.22, 0.46) * irisRing2 * (0.10 + uBass * 0.12);
+
+  // Subtle warm gold horizon reflection band where obsidian glass meets retinal dusk
+  float horizon = exp(-abs(uv.y - 0.34) * 18.0);
+  col += vec3(0.45, 0.28, 0.14) * horizon * (0.18 + uBass * 0.12);
   return col;
 }
 

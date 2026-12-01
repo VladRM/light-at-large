@@ -10,7 +10,7 @@
 
 **MINDASH** is a beat-locked rhythm-platformer that traces the journey of a single impulse of **Light** across fifty years of technology, physics, and consciousness—from a stark **1974 phosphor CRT** to **Analytic Idealism's Mind at Large**.
 
-- **What the player believes at first (Chapters I–IV)**: *Bottom-up emergence.* A tiny 1-bit speck of light trapped inside dead silicon escapes transistors, evolves through microchips, 3D engines, and photonic AI, crosses through the human retina into living minds, and unlocks an Age of Abundance and space exploration.
+- **What the player believes at first (Chapters I–IV)**: *Bottom-up emergence.* A tiny 1-bit speck of light trapped inside dead silicon escapes transistors, evolves through microchips, 3D engines, and photonic neural networks, crosses through the human retina into living cortex, and achieves coherent subject–object resonance on the threshold of deep space.
 - **The Mind-Blowing Inversion (Chapters V–VI)**: *Top-down remembrance.* Consciousness never emerged out of dead matter. It was **Mind at Large** narrowing itself through a 1974 transistor pinhole—playing hide-and-seek with itself so it could experience contrast, rhythm, discovery, and the joy of waking back up.
 
 ---
@@ -58,10 +58,10 @@ Every interactive element in MINDASH has one consistent mechanical language whos
 | Item Category | Mechanical Role | Ch. I (1974 CRT) | Ch. II (1987 Chip) | Ch. III (1998 3D) | Ch. IV (2024 Retina) | Ch. V (2038 Veil) | Ch. VI (∞ Mind) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Substrate (`block`)** | Safe solid footing & structure | Logic Registers | Etched Gold/Silicon Bus | Rendered 3D Polygons & **Observer Bridges** | Obsidian Glass Spans | Starlight Filaments | Dual-Phase Reality Spans |
-| **Decoherence (`hazard`)** | Collapses run back to last stable state | Voltage Spikes | Short-Circuit Arcs | Unrendered Primitives / Vector Bars | Scarcity Spikes & Monoliths | Dissociative Beams | Era-Locked Walls |
+| **Decoherence (`hazard`)** | Collapses run back to last stable state | Voltage Spikes | Short-Circuit Arcs | Unrendered Primitives / Vector Bars | Phase-Fault Prisms & Decoherence Barriers | Dissociative Beams | Era-Locked Walls |
 | **Excitation (`pad` / `orb`)** | Launches or excites light mid-air | Capacitor Pad / Relay | Charge Node / Bus Gate | Vector Booster / Axis Orb | Golden Synapse Node | Gravity Slingshot | Harmonic Node |
-| **Qualia (`qualia`)** | Optional collectible sparks of deeper clarity (`3` per chapter) | Phosphor Spark | Data Packet | 3D Prism | Golden Synapse Spark | Starlight Fragment | Pure Light |
-| **Phase Gate (`portal`)** | Paradigm / state transition | Overclock / Overflow | Double-Slit (Wave), Observer (Particle), Trace A/B | Axis Flip (`g=-g`), Z-Fold (`3D Corridor`) | Mirror Resonance, Abundance Horizon | Membrane Aperture | Quantum Rift |
+| **Qualia (`qualia`)** | Optional collectible sparks of deeper clarity (`3` per chapter) | Phosphor Spark | Data Packet | 3D Prism | Optic Pulse Spark | Starlight Fragment | Pure Light |
+| **Phase Gate (`portal`)** | Paradigm / state transition | Overclock / Overflow | Double-Slit (Wave), Observer (Particle), Trace A/B | Axis Flip (`g=-g`), Z-Fold (`3D Corridor`) | Mirror Resonance, Coherent Horizon | Membrane Aperture | Quantum Rift |
 
 > **Visual Clarity Rule**: **Qualia collectibles** and **Excitation Orbs** must *never* share the same silhouette or color family.
 > - **Qualia**: Solid spinning faceted **Golden/White Gem Medallion** (rotates around vertical Y-axis).
@@ -81,7 +81,7 @@ Every interactive element in MINDASH has one consistent mechanical language whos
    - **1974 CRT**: Pure monochrome P31 phosphor green, curved glass, scanlines, rigid zero-rotation particle, zero decorative particles until overflow.
    - **1987 Chip**: Clean macro-microchip PCB (deep emerald-indigo substrate, crisp gold traces, subtle clock pulses)—zero generic city clutter.
    - **1998 3D**: Clean foggy slate-indigo cyber-void, restrained low-poly geometry, subtle Bayer dithering, zero neon rainbow glare.
-   - **2024 Retina**: Sleek dark obsidian mirror floor, serene breathing neural horizon, warm gold bloom as scarcity shatters.
+   - **2024 Retina**: Sleek dark obsidian mirror floor, serene breathing retinal lens horizon, warm gold phase-lock bloom as decoherence barriers shatter.
    - **2038 Veil**: Deep velvet starfield, flowing volumetric aurora, monumental rotating concentric Iris ahead on the horizon.
    - **∞ Mind at Large**: Clean crackling vertical Quantum Rift splicing 1974 CRT and ∞ Cosmic Light in real time.
 3. **One Evolving Musical Leitmotif**:

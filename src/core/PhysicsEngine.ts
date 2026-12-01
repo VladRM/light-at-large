@@ -417,10 +417,10 @@ export class PhysicsEngine {
   private checkHarmonicShatter(chapter: CompiledChapter, events: SimEvent[]): void {
     const h = this.hero;
     for (const item of chapter.items) {
-      if (item.kind !== 'scarcity_wall' || item.shattered) continue;
+      if (item.kind !== 'decoherence_wall' || item.shattered) continue;
       if (item.x >= h.x - 1.0 && item.x <= h.shatterWaveX + 3.2) {
         item.shattered = true;
-        events.push({ type: 'scarcity_bloom', x: item.x, y: item.y + item.h * 0.5, z: h.z });
+        events.push({ type: 'harmonic_bloom', x: item.x, y: item.y + item.h * 0.5, z: h.z });
       }
     }
   }
@@ -581,11 +581,11 @@ export class PhysicsEngine {
             return;
           }
         }
-      } else if (item.kind === 'scarcity_wall' && !item.shattered) {
+      } else if (item.kind === 'decoherence_wall' && !item.shattered) {
         if (hRight > item.x && hLeft < item.x + item.w && hTop > iy && hBottom < iy + item.h) {
           if (h.shatterActive || h.shatterWaveTimer > 0) {
             item.shattered = true;
-            events.push({ type: 'scarcity_bloom', x: item.x, y: iy + item.h * 0.5, z: h.z });
+            events.push({ type: 'harmonic_bloom', x: item.x, y: iy + item.h * 0.5, z: h.z });
           } else {
             this.handleCollapse(events);
             return;

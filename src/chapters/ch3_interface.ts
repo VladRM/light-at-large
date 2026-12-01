@@ -120,26 +120,26 @@ export function buildChapter3(): CompiledChapter {
       b.transmit(55.5, 69.5, 'RENDER_98', 'DEPTH IS NOT OUT THERE. IT IS COMPUTED IN HERE.');
       b.hint(40.0, '3D Z-CORRIDOR — A/D OR ←/→ SWITCH LANES · SPACE JUMPS LOW SCAN BARS');
 
-      // Elevated Z-Axis Fold Portal (jump through to pivot 90° into the 3D vector corridor!)
+      // Elevated Z-Axis Fold Portal (jump through -> smooth 90° camera orbit with 4.6-beat lead-in runway!)
       b.gate(41.0, 'z_fold', 1.25, 2.9, true);
 
-      // Escalating 11-obstacle 3-lane vector choreography
-      b.corridorObstacle(44.2, [0], 'wall');          // Dodge Left or Right
-      b.corridorObstacle(46.4, [-1, 1], 'wall');      // Thread Center
-      b.corridorObstacle(48.6, [-1, 0, 1], 'low_bar');// Jump horizontal laser scan bar
-      b.corridorObstacle(50.8, [0, 1], 'wall');       // Chicane Left
-      b.corridorObstacle(52.8, [-1, 0], 'wall');      // Rapid S-chicane across to Right
-      b.corridorObstacle(55.0, [-1, 0, 1], 'low_bar');// Jump laser scan bar
-      b.corridorObstacle(57.0, [-1, 0], 'wall');      // Hold Right
-      b.corridorObstacle(59.0, [-1, 1], 'wall');      // Snap Center
-      b.corridorObstacle(61.0, [0, 1], 'wall');       // Snap Left
-      b.corridorObstacle(63.0, [-1, 0, 1], 'low_bar');// Jump while realigning Center
+      // Escalating 3-lane Armored Data Bulkheads & Dual-Emitter Laser Tripwires (clean runway before beat 45.6!)
+      b.corridorObstacle(45.6, [0], 'wall');          // Dodge Left or Right
+      b.corridorObstacle(47.8, [-1, 1], 'wall');      // Thread Center
+      b.corridorObstacle(50.0, [-1, 0, 1], 'low_bar');// Jump laser tripwire
+      b.corridorObstacle(52.2, [0, 1], 'wall');       // Chicane Left
+      b.corridorObstacle(54.2, [-1, 0], 'wall');      // Rapid S-chicane across to Right
+      b.corridorObstacle(56.4, [-1, 0, 1], 'low_bar');// Jump laser tripwire
+      b.corridorObstacle(58.4, [-1, 0], 'wall');      // Hold Right
+      b.corridorObstacle(60.4, [-1, 1], 'wall');      // Snap Center
+      b.corridorObstacle(62.4, [0, 1], 'wall');       // Snap Left
+      b.corridorObstacle(64.2, [-1, 0, 1], 'low_bar');// Jump while realigning Center
       // Vanishing-Point Center Gate holding Qualia #3 (3D VECTOR PRISM) dead-center!
-      b.corridorObstacle(65.4, [-1, 1], 'wall');
-      b.qualia(65.4, 0.55);
+      b.corridorObstacle(66.4, [-1, 1], 'wall');
+      b.qualia(66.4, 0.55);
 
-      // Wide 3-Lane Z-Unfold Exit Arch (jump cleanly over the low 3-lane pedestal to unfold back to 2D!)
-      b.gate(68.5, 'z_unfold', 1.25, 3.2, true);
+      // Wide 3-Lane Z-Unfold Exit Arch (jump cleanly over the low 3-lane pedestal -> smooth orbit back to 2D!)
+      b.gate(69.2, 'z_unfold', 1.25, 3.2, true);
     }
   );
 
@@ -155,14 +155,14 @@ export function buildChapter3(): CompiledChapter {
       b.hint(70.5, 'JUMP THROUGH APERTURE — WEAVE THE RECEDING VIEWPORT FRAMES');
 
       // Elevated Viewport Double-Slit Aperture (jump through to uncollapse into dual-strand cyan-violet Wave!)
-      b.gate(71.2, 'double_slit', 1.35, 3.5, true);
+      b.gate(72.0, 'double_slit', 1.35, 3.5, true);
 
       // Five tight receding 1998 Viewport Frames (3.0–3.1u openings, bold crest/trough sweeps)
-      b.waveChannel(74.0, 1.0, 3.1, 1.5, { visualStyle: 'viewport_frame' }); // Frame 1: Low (1.0..4.1)
-      b.waveChannel(76.8, 4.1, 3.1, 1.5, { visualStyle: 'viewport_frame' }); // Frame 2: High (4.1..7.2)
-      b.waveChannel(79.6, 0.8, 3.0, 1.5, { visualStyle: 'viewport_frame' }); // Frame 3: Deep Low (0.8..3.8)
-      b.waveChannel(82.4, 3.9, 3.0, 1.5, { visualStyle: 'viewport_frame' }); // Frame 4: High (3.9..6.9)
-      b.waveChannel(85.2, 2.4, 3.1, 1.5, { visualStyle: 'viewport_frame' }); // Frame 5: Vanishing Center (2.4..5.5)
+      b.waveChannel(74.6, 1.0, 3.1, 1.5, { visualStyle: 'viewport_frame' }); // Frame 1: Low (1.0..4.1)
+      b.waveChannel(77.3, 4.1, 3.1, 1.5, { visualStyle: 'viewport_frame' }); // Frame 2: High (4.1..7.2)
+      b.waveChannel(80.0, 0.8, 3.0, 1.5, { visualStyle: 'viewport_frame' }); // Frame 3: Deep Low (0.8..3.8)
+      b.waveChannel(82.7, 3.9, 3.0, 1.5, { visualStyle: 'viewport_frame' }); // Frame 4: High (3.9..6.9)
+      b.waveChannel(85.4, 2.4, 3.1, 1.5, { visualStyle: 'viewport_frame' }); // Frame 5: Vanishing Center (2.4..5.5)
     }
   );
 

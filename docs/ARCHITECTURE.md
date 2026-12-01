@@ -68,7 +68,7 @@ This enforces **`Story → Levels → Phases → Items`** directly in TypeScript
     │   ├── VeilIris.ts           # Chapter V rotating concentric Reducing Valve (dissolves per phase!)
     │   ├── EraTextures.ts        # Crisp calm procedural pixel/PCB/vector textures (NearestFilter)
     │   ├── EnvironmentFactory.ts # Calm era-authentic backdrops (CRT, PCB Die, 3D Void, Retina, Cosmos)
-    │   ├── ParticleSystem.ts     # Instanced pooled sparks & abundance blooms
+    │   ├── ParticleSystem.ts     # Instanced pooled sparks & harmonic coherence blooms
     │   ├── PostPipeline.ts       # Offscreen RT + master multi-era GLSL composite pass
     │   └── shaders/
     │       ├── skyBackdrop.glsl.ts   # Era-specific calm skies (CRT -> Silicon -> Fog -> Retina -> Aurora)
@@ -114,5 +114,5 @@ We build cleanly from solid ground up, verifying every milestone before moving t
    - Build clean **1987 Macro-Microchip Die** textures/backdrop, `WaveRibbon.ts`, Double-Slit transitions, clean **1998 Minimalist 3D Void**, **Observer Platforms**, and clean 3D Corridor.
    - *Gate*: Clearance & Qualia tests + headless Chrome visual verification confirming calm, crisp figure-ground hierarchy.
 3. **Milestone 3 — Chapters IV (`THE RETINA`), V (`THE VEIL`) & VI (`MIND AT LARGE`)**:
-   - Build Obsidian Mirror Mind + golden Abundance Harmonic Shatter, `VeilIris.ts` dissolving concentric membranes + Chrono-Dilate, Live Quantum Rift split-screen Superposition, and the Full-Circle 1974-pixel-in-cosmos Epilogue.
+   - Build Obsidian Mirror Mind + golden Harmonic Coherence Shatter, `VeilIris.ts` dissolving concentric membranes + Chrono-Dilate, Live Quantum Rift split-screen Superposition, and the Full-Circle 1974-pixel-in-cosmos Epilogue.
    - *Gate*: Full 6-chapter kinematic audit (`0` issues), `18/18` Qualia pickup test, `npm run build`, and headless Chrome visual audit across all 6 chapters + Title + Interlude + Advanced Studio.

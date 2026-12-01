@@ -309,30 +309,47 @@ export class ChapterBuilder {
     return this;
   }
 
-  public shatterSequence(padBeat: number, targetBeat: number, wallBeat: number, withQualia = false): this {
-    this.capacitor(padBeat, 0, 'high');
+  public shatterSequence(
+    padBeat: number,
+    targetBeat: number,
+    wallBeat: number,
+    withQualia = false,
+    opts?: {
+      targetY?: number;
+      wallH?: number;
+      useRelay?: boolean;
+      relayBeat?: number;
+      relayY?: number;
+    }
+  ): this {
+    if (opts?.useRelay) {
+      this.relay(opts.relayBeat ?? padBeat, opts.relayY ?? 2.3, 'excite');
+    } else {
+      this.capacitor(padBeat, 0, 'high');
+    }
+    const ty = opts?.targetY ?? 3.6;
     this.items.push({
       id: this.nextId++,
       phaseId: this.currentPhaseId,
       kind: 'resonance_target',
       x: this.bx(targetBeat),
-      y: 3.6,
+      y: ty,
       w: 1.4,
       h: 1.4,
       busLayer: 'a',
       realityMask: 'any'
     });
     if (withQualia) {
-      this.qualia(targetBeat, 3.6);
+      this.qualia(targetBeat, ty + 0.35);
     }
     this.items.push({
       id: this.nextId++,
       phaseId: this.currentPhaseId,
-      kind: 'scarcity_wall',
+      kind: 'decoherence_wall',
       x: this.bx(wallBeat),
       y: 0,
       w: 1.25,
-      h: 4.6,
+      h: opts?.wallH ?? 4.8,
       busLayer: 'a',
       realityMask: 'any'
     });

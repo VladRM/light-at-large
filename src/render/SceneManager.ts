@@ -105,6 +105,8 @@ export class SceneManager {
   // Mirror Twin (Ch IV Retina)
   private mirrorGroup: THREE.Group;
   private mirrorBox: THREE.Mesh;
+  private mirrorCore: THREE.Mesh;
+  private mirrorTether: THREE.Mesh;
 
   // Epilogue Full-Circle 1974 Phosphor Pixel floating in infinite cosmos!
   private epiloguePixel: THREE.Group;
@@ -124,6 +126,8 @@ export class SceneManager {
 
   private camPos = new THREE.Vector3(4, 3.8, 16);
   private camLook = new THREE.Vector3(4, 3.0, 0);
+  private corridorBlend = 0;
+  private mirrorBlend = 0;
   private shake = 0;
   private flash = 0;
   private trailTimer = 0;
@@ -234,15 +238,32 @@ export class SceneManager {
     this.heroRailGlow.visible = false;
     this.scene.add(this.heroRailGlow);
 
-    // Mirror Twin (Human Mind reflection in Ch IV)
+    // Mirror Twin (Biological Cortex reflection across the obsidian glass in Ch IV)
     this.mirrorGroup = new THREE.Group();
+    const mirrorGeom = new THREE.BoxGeometry(0.96, 0.96, 0.96);
     this.mirrorBox = new THREE.Mesh(
-      new THREE.BoxGeometry(0.96, 0.96, 0.96),
-      new THREE.MeshBasicMaterial({ color: 0xffd24c, transparent: true, opacity: 0.72 })
+      mirrorGeom,
+      new THREE.MeshBasicMaterial({ color: 0xff70aa, transparent: true, opacity: 0.72 })
     );
-    this.mirrorGroup.add(this.mirrorBox);
+    this.mirrorCore = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.46, 1.0),
+      new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.85 })
+    );
+    const mirrorWire = new THREE.LineSegments(
+      new THREE.EdgesGeometry(mirrorGeom),
+      new THREE.LineBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.85 })
+    );
+    this.mirrorGroup.add(this.mirrorBox, this.mirrorCore, mirrorWire);
     this.mirrorGroup.visible = false;
     this.scene.add(this.mirrorGroup);
+
+    // Delicate vertical optical resonance filament linking Hero & Mirror Twin during Mirror Resonance
+    this.mirrorTether = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 1.0, 0.06),
+      new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.45 })
+    );
+    this.mirrorTether.visible = false;
+    this.scene.add(this.mirrorTether);
 
     // Full-Circle Epilogue 1974 Phosphor Pixel in Infinite Cosmos!
     this.epiloguePixel = new THREE.Group();
@@ -303,6 +324,8 @@ export class SceneManager {
     this.waveRibbon.reset();
     this.particles.clear();
     this.clearWavePulses();
+    this.corridorBlend = 0;
+    this.mirrorBlend = 0;
   }
 
   public snapCamera(
@@ -311,8 +334,11 @@ export class SceneManager {
     heroZ: number,
     visualEra: EraId,
     progress: number,
-    inCorridor3D = false
+    inCorridor3D = false,
+    mirrorActive = false
   ): void {
+    this.corridorBlend = inCorridor3D ? 1 : 0;
+    this.mirrorBlend = mirrorActive ? 1 : 0;
     if (inCorridor3D) {
       this.camPos.set(heroX - 6.8, heroY + 3.2, heroZ * 0.55);
       this.camLook.set(heroX + 11.0, 2.2, heroZ * 0.25);
@@ -328,6 +354,14 @@ export class SceneManager {
     } else if (visualEra === 3) {
       this.camPos.set(heroX + 2.4, 4.6 + heroY * 0.2, 16.5);
       this.camLook.set(heroX + 6.8, 3.0 + heroY * 0.18, 0);
+    } else if (visualEra === 4) {
+      const mb = this.mirrorBlend;
+      this.camPos.set(
+        heroX + 4.8,
+        (3.15 + heroY * 0.16) * (1 - mb) + (1.35 + heroY * 0.1) * mb,
+        16.8 + mb * 1.6
+      );
+      this.camLook.set(heroX + 6.2, 2.35 * (1 - mb) + 0.45 * mb, 0);
     } else {
       this.camPos.set(heroX + 4.8, 3.8 + heroY * 0.15, 16.5);
       this.camLook.set(heroX + 6.0, 3.2, heroZ * 0.45);
@@ -411,6 +445,8 @@ export class SceneManager {
     this.waveRibbon.reset();
     this.particles.clear();
     this.clearWavePulses();
+    this.corridorBlend = 0;
+    this.mirrorBlend = 0;
     this.chamberInterferenceMat = null;
 
     const pal = this.getPalette(visualEra);
@@ -453,7 +489,7 @@ export class SceneManager {
       let mirrorMesh: THREE.Object3D | undefined;
       if (
         visualEra === 4 &&
-        (item.kind === 'substrate' || item.kind === 'hazard' || item.kind === 'scarcity_wall') &&
+        (item.kind === 'substrate' || item.kind === 'hazard' || item.kind === 'decoherence_wall') &&
         item.mirror !== 'bottom'
       ) {
         mirrorMesh = built.mesh.clone();
@@ -462,9 +498,9 @@ export class SceneManager {
         mirrorMesh.traverse((child) => {
           if ((child as THREE.Mesh).isMesh) {
             (child as THREE.Mesh).material = new THREE.MeshBasicMaterial({
-              color: item.kind === 'hazard' ? 0xff4488 : 0xffb84d,
+              color: item.kind === 'hazard' ? 0xff4c88 : 0xffb84d,
               transparent: true,
-              opacity: 0.2
+              opacity: 0.16
             });
           }
         });
@@ -776,6 +812,53 @@ export class SceneManager {
           }
           grp.add(glass);
         }
+      } else if (era === 4 && item.visualStyle === 'optical_aperture') {
+        // Ch IV Phase 4.4 Photonic Lens Aperture: dark-obsidian waveguide with luminous gold-ivory refractive lips & warm glass sheen!
+        const isLower = item.y < 0.5;
+        const lipY = isLower ? item.h * 0.5 - 0.1 : -item.h * 0.5 + 0.1;
+        const lip = new THREE.Mesh(
+          new THREE.BoxGeometry(item.w + 0.16, 0.2, depth + 0.16),
+          new THREE.MeshBasicMaterial({ color: 0xffd278 })
+        );
+        lip.position.y = lipY;
+        const irisTrim = new THREE.Mesh(
+          new THREE.BoxGeometry(item.w + 0.08, 0.34, depth + 0.08),
+          new THREE.MeshBasicMaterial({ color: 0xff5a9c, transparent: true, opacity: 0.44 })
+        );
+        irisTrim.position.y = isLower ? lipY - 0.24 : lipY + 0.24;
+        grp.add(lip, irisTrim);
+
+        if (isLower && item.openingHeight && item.openingHeight > 1.0) {
+          const openH = item.openingHeight;
+          const openCenterY = item.h * 0.5 + openH * 0.5;
+          const lensSheet = new THREE.Mesh(
+            new THREE.PlaneGeometry(item.w * 0.92, openH),
+            new THREE.MeshBasicMaterial({
+              color: 0xffb84d,
+              transparent: true,
+              opacity: 0.09,
+              side: THREE.DoubleSide,
+              depthWrite: false
+            })
+          );
+          lensSheet.position.set(0, openCenterY, -0.04);
+          // Delicate horizontal optical focus lines framing the open photonic window
+          for (const oy of [-openH * 0.36, openH * 0.36]) {
+            const tick = new THREE.Mesh(
+              new THREE.PlaneGeometry(item.w * 0.72, 0.045),
+              new THREE.MeshBasicMaterial({
+                color: 0xffe4a0,
+                transparent: true,
+                opacity: 0.35,
+                side: THREE.DoubleSide,
+                depthWrite: false
+              })
+            );
+            tick.position.set(0, openCenterY + oy, 0.02);
+            grp.add(tick);
+          }
+          grp.add(lensSheet);
+        }
       }
 
       const wireCol = isRetro
@@ -911,23 +994,44 @@ export class SceneManager {
         wire.rotation.copy(shard.rotation);
         grp.add(base, shard, wire);
       } else if (era === 4 && !isRetro && !isCosmic) {
-        // Ch IV (2024 Retina): Obsidian Scarcity Needle with glowing rose core vein
-        const needle = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.05, 0.34, 0.96, 6),
-          new THREE.MeshStandardMaterial({
-            color: 0x100c1e,
-            emissive: 0x4a102a,
-            emissiveIntensity: 0.55,
-            metalness: 0.82,
-            roughness: 0.2
-          })
-        );
-        const vein = new THREE.Mesh(
-          new THREE.BoxGeometry(0.09, 0.82, 0.32),
-          new THREE.MeshBasicMaterial({ color: col })
-        );
-        vein.position.y = -0.02;
-        grp.add(needle, vein);
+        // Ch IV (2024 Retina): Photonic Phase-Fault Optical Prism (dark obsidian housing + twin refractive fins + crimson-rose laser core!)
+        const obsidianMat = new THREE.MeshStandardMaterial({
+          color: 0x100c1e,
+          emissive: 0x2a0f26,
+          emissiveIntensity: 0.52,
+          metalness: 0.85,
+          roughness: 0.18
+        });
+        const goldMat = new THREE.MeshBasicMaterial({ color: item.mirror === 'bottom' ? 0xff7eb6 : 0xffb84d });
+        const faultCol = item.mirror === 'bottom' ? 0xff4c98 : 0xff3b78;
+        const faultMat = new THREE.MeshBasicMaterial({ color: faultCol });
+        const hotCoreMat = new THREE.MeshBasicMaterial({ color: 0xffe6f0 });
+
+        // Beveled obsidian emitter base + luminous optical collar
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.18, 0.74), obsidianMat);
+        base.position.y = -0.41;
+        const collar = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.06, 0.78), goldMat);
+        collar.position.y = -0.3;
+
+        // Twin angled smoked-obsidian refractive housing fins framing the vertical phase-fault beam
+        for (const sx of [-0.24, 0.24]) {
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.74, 0.56), obsidianMat);
+          fin.position.set(sx, 0.04, 0);
+          fin.rotation.z = sx < 0 ? -0.22 : 0.22;
+          const finEdge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.68, 0.6), faultMat);
+          finEdge.position.set(sx * 0.72, 0.06, 0);
+          finEdge.rotation.z = sx < 0 ? -0.22 : 0.22;
+          grp.add(fin, finEdge);
+        }
+
+        // Central glowing crimson-rose phase-fault energy beam + incandescent focus crystal tip
+        const coreBeam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.8, 0.18), faultMat);
+        coreBeam.position.y = 0.08;
+        const hotLine = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.76, 0.22), hotCoreMat);
+        hotLine.position.y = 0.08;
+        const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), faultMat);
+        tip.position.y = 0.44;
+        grp.add(base, collar, coreBeam, hotLine, tip);
       } else {
         // Ch V & VI (2038 / ∞ Cosmos): Dissociative Energy Lance
         const lance = new THREE.Mesh(
@@ -1431,7 +1535,7 @@ export class SceneManager {
           new THREE.TorusGeometry(0.62, 0.06, 8, 24),
           goldMat
         );
-        reticle.scale.set(0.55, 1.0, 1.0);
+        reticle.rotation.y = -Math.PI * 0.42;
         reticle.position.y = winCenterY;
         grp.add(beam, scanPlane, reticle);
         grp.position.set(cx, 0, zPos);
@@ -1496,19 +1600,24 @@ export class SceneManager {
         const fieldMat = new THREE.MeshBasicMaterial({
           color: col,
           transparent: true,
-          opacity: 0.22,
+          opacity: 0.2,
           side: THREE.DoubleSide
         });
 
+        // True 3D portal doorway oriented along the +X travel axis (facing the approaching player, NOT flat toward camera!)
+        const doorway = new THREE.Group();
+        doorway.rotation.y = era === 2 ? -Math.PI * 0.36 : -Math.PI * 0.42;
+
         if (era === 1) {
-          // Ch I (1974 CRT): Stark monochrome phosphor oscilloscope gate
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.44, 0.13, 10, 28), glowMat);
-          ring.scale.set(0.45, 1.0, 1.0);
-          const glow = new THREE.Mesh(new THREE.PlaneGeometry(ringTall * 0.36, ringTall * 0.84), fieldMat);
-          grp.add(ring, glow);
+          // Ch I (1974 CRT): Stark monochrome phosphor oscilloscope doorway ring
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.44, 0.12, 10, 28), glowMat);
+          ring.scale.set(0.76, 1.0, 1.0);
+          const glow = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.42, 24), fieldMat);
+          glow.scale.set(0.76, 1.0, 1.0);
+          doorway.add(ring, glow);
         } else if (era === 2) {
-          // Ch II (1987 Microchip Die): Architectural IC Gate Frame — twin ceramic-copper columns + beveled header + data field!
-          const frameW = 1.28;
+          // Ch II (1987 Microchip Die): 3D Architectural IC Gate Arch — twin ceramic-copper side pillars facing the player!
+          const frameW = 1.9;
           const colMat = new THREE.MeshStandardMaterial({
             color: 0x10222a,
             emissive: 0x1a2838,
@@ -1516,27 +1625,26 @@ export class SceneManager {
             roughness: 0.4,
             metalness: 0.45
           });
-          for (const sx of [-frameW * 0.42, frameW * 0.42]) {
-            const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.22, ringTall, 0.68), colMat);
+          for (const sx of [-frameW * 0.45, frameW * 0.45]) {
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.24, ringTall, 0.42), colMat);
             pillar.position.x = sx;
-            const trace = new THREE.Mesh(new THREE.BoxGeometry(0.09, ringTall - 0.18, 0.74), glowMat);
-            trace.position.x = sx * 0.72;
-            grp.add(pillar, trace);
+            const trace = new THREE.Mesh(new THREE.BoxGeometry(0.1, ringTall - 0.16, 0.48), glowMat);
+            trace.position.x = sx * 0.78;
+            doorway.add(pillar, trace);
           }
-          // Top & bottom etched IC bridge headers
           for (const ry of [-ringTall * 0.48, ringTall * 0.48]) {
-            const cap = new THREE.Mesh(new THREE.BoxGeometry(frameW + 0.18, 0.2, 0.76), colMat);
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(frameW + 0.18, 0.2, 0.5), colMat);
             cap.position.y = ry;
-            const capEdge = new THREE.Mesh(new THREE.BoxGeometry(frameW + 0.22, 0.08, 0.8), glowMat);
+            const capEdge = new THREE.Mesh(new THREE.BoxGeometry(frameW + 0.22, 0.08, 0.54), glowMat);
             capEdge.position.y = ry;
-            grp.add(cap, capEdge);
+            doorway.add(cap, capEdge);
           }
-          const field = new THREE.Mesh(new THREE.PlaneGeometry(frameW * 0.68, ringTall * 0.9), fieldMat);
-          grp.add(field);
+          const field = new THREE.Mesh(new THREE.PlaneGeometry(frameW * 0.74, ringTall * 0.9), fieldMat);
+          doorway.add(field);
         } else if (era === 3) {
-          // Ch III (1998 3D Engine): Crisp Octagonal Beveled 3D Vector Portal (Half-Life / Unreal / Wipeout vibe!)
+          // Ch III (1998 3D Engine): Crisp 3D Octagonal Beveled Vector Portal opening toward the approaching player!
           const outerOct = new THREE.Mesh(
-            new THREE.TorusGeometry(ringTall * 0.47, 0.16, 6, 8),
+            new THREE.TorusGeometry(ringTall * 0.47, 0.15, 6, 8),
             new THREE.MeshStandardMaterial({
               color: 0x1b1844,
               emissive: 0x123258,
@@ -1544,33 +1652,32 @@ export class SceneManager {
               flatShading: true
             })
           );
-          outerOct.scale.set(0.5, 1.0, 1.0);
+          outerOct.scale.set(0.78, 1.0, 1.0);
           const innerOct = new THREE.Mesh(
-            new THREE.TorusGeometry(ringTall * 0.41, 0.08, 6, 8),
+            new THREE.TorusGeometry(ringTall * 0.41, 0.075, 6, 8),
             glowMat
           );
-          innerOct.scale.set(0.48, 1.0, 1.0);
-          // Angled twin 3D stabilizer pylons
-          for (const sx of [-0.58, 0.58]) {
+          innerOct.scale.set(0.76, 1.0, 1.0);
+          for (const sx of [-ringTall * 0.4, ringTall * 0.4]) {
             const pylon = new THREE.Mesh(
-              new THREE.BoxGeometry(0.16, ringTall * 0.55, 0.64),
+              new THREE.BoxGeometry(0.16, ringTall * 0.52, 0.42),
               new THREE.MeshStandardMaterial({
                 color: 0x181438,
                 emissive: col,
-                emissiveIntensity: 0.25,
+                emissiveIntensity: 0.28,
                 flatShading: true
               })
             );
             pylon.position.x = sx;
-            grp.add(pylon);
+            doorway.add(pylon);
           }
           const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.41, 8), fieldMat);
-          field.scale.set(0.48, 1.0, 1.0);
-          grp.add(outerOct, innerOct, field);
+          field.scale.set(0.76, 1.0, 1.0);
+          doorway.add(outerOct, innerOct, field);
         } else if (era === 4) {
-          // Ch IV (2024 Retina): Sleek Obsidian & Gold Optical Lens Iris Gate
+          // Ch IV (2024 Retina): Sleek 3D Obsidian & Gold Optical Lens Iris Arch
           const bezel = new THREE.Mesh(
-            new THREE.TorusGeometry(ringTall * 0.46, 0.16, 12, 32),
+            new THREE.TorusGeometry(ringTall * 0.46, 0.15, 12, 32),
             new THREE.MeshStandardMaterial({
               color: 0x100c1e,
               emissive: 0x3a2010,
@@ -1579,39 +1686,40 @@ export class SceneManager {
               roughness: 0.16
             })
           );
-          bezel.scale.set(0.46, 1.0, 1.0);
-          const innerRing = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.4, 0.075, 10, 32), glowMat);
-          innerRing.scale.set(0.46, 1.0, 1.0);
+          bezel.scale.set(0.78, 1.0, 1.0);
+          const innerRing = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.4, 0.07, 10, 32), glowMat);
+          innerRing.scale.set(0.78, 1.0, 1.0);
           const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.4, 28), fieldMat);
-          field.scale.set(0.46, 1.0, 1.0);
-          grp.add(bezel, innerRing, field);
+          field.scale.set(0.78, 1.0, 1.0);
+          doorway.add(bezel, innerRing, field);
         } else if (era === 5) {
-          // Ch V (2038 Veil): Concentric Cosmic Membrane Aperture
-          const outer = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.48, 0.09, 10, 32), glowMat);
-          outer.scale.set(0.48, 1.0, 1.0);
+          // Ch V (2038 Veil): Concentric 3D Cosmic Membrane Aperture
+          const outer = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.48, 0.085, 10, 32), glowMat);
+          outer.scale.set(0.78, 1.0, 1.0);
           const inner = new THREE.Mesh(
-            new THREE.TorusGeometry(ringTall * 0.37, 0.055, 8, 6),
+            new THREE.TorusGeometry(ringTall * 0.37, 0.05, 8, 6),
             new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.82 })
           );
-          inner.scale.set(0.48, 1.0, 1.0);
+          inner.scale.set(0.78, 1.0, 1.0);
           inner.userData.isSpinRing = true;
           const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.44, 28), fieldMat);
-          field.scale.set(0.48, 1.0, 1.0);
-          grp.add(outer, inner, field);
+          field.scale.set(0.78, 1.0, 1.0);
+          doorway.add(outer, inner, field);
         } else {
-          // Ch VI (∞ Mind at Large): Superposition Dual-Frame Gate (1974 Square + ∞ Cosmic Circle)
+          // Ch VI (∞ Mind at Large): 3D Superposition Dual-Frame Gate (1974 Square + ∞ Cosmic Circle)
           const sq = new THREE.Mesh(
-            new THREE.TorusGeometry(ringTall * 0.48, 0.09, 6, 4),
+            new THREE.TorusGeometry(ringTall * 0.48, 0.085, 6, 4),
             new THREE.MeshBasicMaterial({ color: 0x44ff77 })
           );
           sq.rotation.z = Math.PI / 4;
-          sq.scale.set(0.48, 1.0, 1.0);
-          const circ = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.4, 0.08, 10, 32), glowMat);
-          circ.scale.set(0.48, 1.0, 1.0);
+          sq.scale.set(0.78, 1.0, 1.0);
+          const circ = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.4, 0.075, 10, 32), glowMat);
+          circ.scale.set(0.78, 1.0, 1.0);
           const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.4, 28), fieldMat);
-          field.scale.set(0.48, 1.0, 1.0);
-          grp.add(sq, circ, field);
+          field.scale.set(0.78, 1.0, 1.0);
+          doorway.add(sq, circ, field);
         }
+        grp.add(doorway);
 
         // Solid emitter pedestal: floor-mounted (dir='up') OR ceiling-mounted (dir='down' for inverted gravity!)
         if (item.requireAperture) {
@@ -1684,55 +1792,137 @@ export class SceneManager {
       for (const lane of lanes) {
         const laneZ = lane * CORRIDOR_LANE_WIDTH;
         if (isLow) {
-          // 1998 Laser Scan Bar: dark emitter posts framing a crisp glowing amber-gold jump bar!
-          const barW = CORRIDOR_LANE_WIDTH * 0.88;
-          const beam = new THREE.Mesh(
-            new THREE.BoxGeometry(0.45, 0.28, barW),
-            new THREE.MeshBasicMaterial({ color: 0xffd24c })
-          );
-          beam.position.set(0, 0.62, laneZ);
-          const lowerWash = new THREE.Mesh(
-            new THREE.BoxGeometry(0.28, 0.52, barW * 0.94),
-            new THREE.MeshBasicMaterial({ color: 0xff8822, transparent: true, opacity: 0.34 })
-          );
-          lowerWash.position.set(0, 0.28, laneZ);
+          // 1998 Dual-Emitter Laser Tripwire Gate: angled dark-steel emitter posts firing twin razor-sharp laser beams!
+          const barW = CORRIDOR_LANE_WIDTH * 0.86;
           const postMat = new THREE.MeshStandardMaterial({
-            color: 0x1a183c,
-            emissive: 0x4a3418,
-            emissiveIntensity: 0.5,
+            color: 0x1e2240,
+            emissive: 0x102844,
+            emissiveIntensity: 0.45,
+            metalness: 0.72,
+            roughness: 0.28,
             flatShading: true
           });
-          for (const pz of [-barW * 0.48, barW * 0.48]) {
-            const post = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.24), postMat);
-            post.position.set(0, 0.45, laneZ + pz);
-            grp.add(post);
+          const lensMat = new THREE.MeshBasicMaterial({ color: 0xffa828 });
+          const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff4c2 });
+
+          for (const side of [-1, 1]) {
+            const pz = laneZ + side * (barW * 0.5);
+            const housing = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.88, 0.28), postMat);
+            housing.position.set(0, 0.44, pz);
+            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.36), postMat);
+            foot.position.set(0, 0.07, pz);
+            const cyanTrim = new THREE.Mesh(
+              new THREE.BoxGeometry(0.48, 0.06, 0.32),
+              new THREE.MeshBasicMaterial({ color: 0x00e5ff })
+            );
+            cyanTrim.position.set(0, 0.16, pz);
+            // Emitter apertures facing inward across the lane
+            for (const by of [0.38, 0.72]) {
+              const lens = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.08), lensMat);
+              lens.position.set(0, by, pz - side * 0.14);
+              grp.add(lens);
+            }
+            grp.add(housing, foot, cyanTrim);
           }
-          grp.add(beam, lowerWash);
-        } else {
-          // 1998 3D Vector Monolith Wall: matte dark indigo-crimson block wrapped in razor-sharp crimson wireframe!
-          const h = 3.4;
-          const boxGeom = new THREE.BoxGeometry(0.92, h, CORRIDOR_LANE_WIDTH * 0.82);
-          const wall = new THREE.Mesh(
-            boxGeom,
-            new THREE.MeshStandardMaterial({
-              color: 0x1a1034,
-              emissive: 0x6e1438,
-              emissiveIntensity: 0.65,
-              flatShading: true
+
+          // Twin razor-sharp horizontal laser beams + incandescent core filaments + delicate veil
+          for (const by of [0.38, 0.72]) {
+            const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, barW, 8), lensMat);
+            beam.rotation.x = Math.PI / 2;
+            beam.position.set(0, by, laneZ);
+            const filament = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, barW, 6), coreMat);
+            filament.rotation.x = Math.PI / 2;
+            filament.position.set(0, by, laneZ);
+            grp.add(beam, filament);
+          }
+          const veil = new THREE.Mesh(
+            new THREE.PlaneGeometry(barW, 0.36),
+            new THREE.MeshBasicMaterial({
+              color: 0xff8822,
+              transparent: true,
+              opacity: 0.18,
+              side: THREE.DoubleSide
             })
           );
-          wall.position.set(0, h * 0.5, laneZ);
-          const wire = new THREE.LineSegments(
-            new THREE.EdgesGeometry(boxGeom),
-            new THREE.LineBasicMaterial({ color: 0xff3b7d })
+          veil.rotation.y = Math.PI / 2;
+          veil.position.set(0, 0.55, laneZ);
+          grp.add(veil);
+        } else {
+          // 1998 Half-Life / Unreal Machined Armored Blast Bulkhead:
+          // Beveled steel armor plating, horizontal blast louvers, twin vertical edge warning strips & hazard kickplate!
+          const h = 3.35;
+          const laneW = CORRIDOR_LANE_WIDTH * 0.84;
+          const armorMat = new THREE.MeshStandardMaterial({
+            map: tex.polyPanel,
+            color: 0x525a8c,
+            emissive: 0x1e224a,
+            emissiveIntensity: 0.55,
+            metalness: 0.62,
+            roughness: 0.34
+          });
+          const frameMat = new THREE.MeshStandardMaterial({
+            color: 0x1b203d,
+            emissive: 0x121530,
+            emissiveIntensity: 0.45,
+            metalness: 0.78,
+            roughness: 0.26,
+            flatShading: true
+          });
+          const ribTrimMat = new THREE.MeshBasicMaterial({ color: 0x6f98cc });
+          const crimsonMat = new THREE.MeshBasicMaterial({ color: 0xff3b70 });
+          const amberMat = new THREE.MeshBasicMaterial({ color: 0xffb840 });
+
+          // Main textured titanium-steel bulkhead body + crisp silhouette edge outline
+          const bodyGeom = new THREE.BoxGeometry(0.76, h - 0.24, laneW - 0.24);
+          const body = new THREE.Mesh(bodyGeom, armorMat);
+          body.position.set(0, h * 0.5, laneZ);
+          const bodyWire = new THREE.LineSegments(
+            new THREE.EdgesGeometry(bodyGeom),
+            new THREE.LineBasicMaterial({ color: 0x6d92c8, transparent: true, opacity: 0.55 })
           );
-          wire.position.copy(wall.position);
-          const topCap = new THREE.Mesh(
-            new THREE.BoxGeometry(0.98, 0.16, CORRIDOR_LANE_WIDTH * 0.86),
-            new THREE.MeshBasicMaterial({ color: 0xff4c8b })
-          );
-          topCap.position.set(0, h - 0.08, laneZ);
-          grp.add(wall, wire, topCap);
+          bodyWire.position.set(0, h * 0.5, laneZ);
+          grp.add(body, bodyWire);
+
+          // Twin heavy armored side buttresses with vertical crimson "LANE BLOCKED" light strips
+          for (const side of [-1, 1]) {
+            const buttressZ = laneZ + side * (laneW * 0.45);
+            const rib = new THREE.Mesh(new THREE.BoxGeometry(0.98, h, 0.24), frameMat);
+            rib.position.set(0, h * 0.5, buttressZ);
+            // Vertical crimson edge warning strip facing the approaching player (-X)
+            const edgeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.08, h - 0.92, 0.08), crimsonMat);
+            edgeStrip.position.set(-0.48, h * 0.5 + 0.14, laneZ + side * (laneW * 0.38));
+            // Top corner strobe beacon
+            const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.26), crimsonMat);
+            beacon.position.set(-0.34, h - 0.15, buttressZ);
+            grp.add(rib, edgeStrip, beacon);
+          }
+
+          // Three machined horizontal blast-door armor louvers across the center face (-X)
+          for (const ry of [1.05, 1.78, 2.52]) {
+            const slat = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, laneW * 0.68), frameMat);
+            slat.position.set(-0.38, ry, laneZ);
+            const lip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.045, laneW * 0.64), ribTrimMat);
+            lip.position.set(-0.44, ry + 0.1, laneZ);
+            grp.add(slat, lip);
+          }
+
+          // Armored top lintel with crimson status bar & industrial hazard kickplate at deck level
+          const header = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.3, laneW + 0.06), frameMat);
+          header.position.set(0, h - 0.15, laneZ);
+          const headerTrim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, laneW * 0.62), crimsonMat);
+          headerTrim.position.set(-0.49, h - 0.15, laneZ);
+          const kickplate = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.5, laneW + 0.04), frameMat);
+          kickplate.position.set(0, 0.25, laneZ);
+
+          // Four crisp diagonal amber hazard warning chevrons across the front kickplate (-X)
+          for (const cz of [-0.63, -0.21, 0.21, 0.63]) {
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.16), amberMat);
+            stripe.position.set(-0.49, 0.25, laneZ + cz);
+            stripe.rotation.x = 0.52;
+            grp.add(stripe);
+          }
+
+          grp.add(header, headerTrim, kickplate);
         }
       }
       grp.position.set(cx, 0, 0);
@@ -1740,32 +1930,75 @@ export class SceneManager {
     }
 
     if (item.kind === 'resonance_target') {
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.68, 0.08, 8, 24),
-        new THREE.MeshBasicMaterial({ color: 0xffd24c })
-      );
-      ring.position.set(cx, cy, zPos);
-      return { mesh: ring };
+      // Ch IV Harmonic Strike Reticle: nested dual golden optical rings + downward dive-pulse chevron!
+      const grp = new THREE.Group();
+      const goldMat = new THREE.MeshBasicMaterial({ color: 0xffd24c });
+      const ivoryMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
+      const outer = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.065, 8, 28), goldMat);
+      outer.userData.isSpinRing = true;
+      const inner = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.04, 6, 20), ivoryMat);
+      // Downward-pointing harmonic pulse chevron indicating "Tap Shift/S/Right-Click to pulse mirror floor!"
+      const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 4), ivoryMat);
+      arrow.rotation.z = Math.PI;
+      arrow.position.y = -0.06;
+      grp.add(outer, inner, arrow);
+      grp.position.set(cx, cy, zPos);
+      return { mesh: grp };
     }
 
-    if (item.kind === 'scarcity_wall') {
-      // Monolithic grey scarcity barrier that blooms into warm gold when shattered!
+    if (item.kind === 'decoherence_wall') {
+      // Ch IV 2024 Fractured Optical Decoherence Partition: smoked obsidian glass monolith with static interference louvers & golden fracture seams!
       const grp = new THREE.Group();
-      const geom = new THREE.BoxGeometry(item.w, item.h, 1.3);
-      const mat = new THREE.MeshStandardMaterial({
-        color: 0x3b3e4c,
-        emissive: 0x62445a,
-        emissiveIntensity: 0.35,
-        roughness: 0.7,
-        metalness: 0.35
+      const bodyGeom = new THREE.BoxGeometry(item.w * 0.78, item.h - 0.24, 1.12);
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x16122c,
+        emissive: 0x2e1238,
+        emissiveIntensity: 0.52,
+        roughness: 0.24,
+        metalness: 0.78
       });
-      grp.add(new THREE.Mesh(geom, mat));
-      grp.add(
-        new THREE.LineSegments(
-          new THREE.EdgesGeometry(geom),
-          new THREE.LineBasicMaterial({ color: 0xffb84d })
-        )
+      const frameMat = new THREE.MeshStandardMaterial({
+        color: 0x0b0a1a,
+        emissive: 0x181028,
+        emissiveIntensity: 0.4,
+        roughness: 0.3,
+        metalness: 0.85
+      });
+      const crimsonNoiseMat = new THREE.MeshBasicMaterial({ color: 0xff3b78 });
+      const goldSeamMat = new THREE.MeshBasicMaterial({ color: 0xffc857 });
+
+      const body = new THREE.Mesh(bodyGeom, bodyMat);
+      const wire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(bodyGeom),
+        new THREE.LineBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.75 })
       );
+      grp.add(body, wire);
+
+      // Titanium vertical edge columns (left & right along X thickness) + top/bottom lock caps
+      for (const sx of [-item.w * 0.44, item.w * 0.44]) {
+        const colMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, item.h, 1.32), frameMat);
+        colMesh.position.x = sx;
+        grp.add(colMesh);
+      }
+      for (const sy of [-item.h * 0.5 + 0.14, item.h * 0.5 - 0.14]) {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(item.w + 0.12, 0.24, 1.38), frameMat);
+        cap.position.y = sy;
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(item.w + 0.16, 0.07, 1.42), goldSeamMat);
+        trim.position.y = sy;
+        grp.add(cap, trim);
+      }
+
+      // 4 horizontal phase-noise interference bars + subtle golden harmonic fracture seams ready to lock phase!
+      const bands = 4;
+      for (let i = 0; i < bands; i++) {
+        const by = -item.h * 0.34 + (i / (bands - 1)) * (item.h * 0.68);
+        const noiseBar = new THREE.Mesh(new THREE.BoxGeometry(item.w * 0.96, 0.14, 1.24), crimsonNoiseMat);
+        noiseBar.position.y = by;
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(item.w * 0.98, 0.045, 1.28), goldSeamMat);
+        seam.position.y = by + 0.12;
+        grp.add(noiseBar, seam);
+      }
+
       grp.position.set(cx, cy, zPos);
       return { mesh: grp };
     }
@@ -1829,10 +2062,12 @@ export class SceneManager {
       } else if (ev.type === 'shatter_impact') {
         this.particles.burst(ev.x + 0.5, 0.2, z, 24, 0xffd24c, 10.5, 0.22, 0.55);
         this.addShake(0.4);
-      } else if (ev.type === 'scarcity_bloom') {
-        // Warm golden abundance bloom!
-        this.particles.burst(ev.x, ev.y, z, 38, 0xffd700, 13.0, 0.26, 0.78);
+      } else if (ev.type === 'harmonic_bloom') {
+        // Warm golden coherent phase-lock bloom as decoherence partition dissolves!
+        this.spawnWavePulse(ev.x + 0.5, ev.y, z, 0xffd270, 'ripple', 0.65, 0.4, 5.2, 0.92);
+        this.particles.burst(ev.x + 0.4, ev.y, z, 42, 0xffd760, 13.5, 0.25, 0.78);
         this.addShake(0.28);
+        this.triggerFlash(0.22);
       } else if (ev.type === 'phase_shift') {
         this.particles.burst(ev.x + 0.5, ev.y + 0.5, z, 18, 0xffffff, 8.0, 0.18, 0.4);
         this.triggerFlash(0.38);
@@ -1883,6 +2118,7 @@ export class SceneManager {
       this.heroRailGlow.visible = false;
       this.waveRibbon.update(false, 0, 0, 0, 0, time, 0x5ef2ff, 0xffd24c, 0);
       this.mirrorGroup.visible = false;
+      this.mirrorTether.visible = false;
       this.ghostMesh.visible = false;
       this.veil.update(dt, time, 0, spectrum.bass, 0, false);
 
@@ -2023,13 +2259,21 @@ export class SceneManager {
       }
     }
 
-    // 2. Mirror Twin (Ch IV Retina)
+    // 2. Mirror Twin (Ch IV Retina — Living Cortex across the obsidian glass!)
     this.mirrorGroup.visible = hero.alive && !hero.waveForm && (visualEra === 4 || hero.mirrorActive);
     if (this.mirrorGroup.visible) {
       this.mirrorGroup.position.set(hx, -hero.y - 0.5, hz);
       this.mirrorGroup.rotation.z = -hero.rotation;
       this.mirrorGroup.scale.set(hero.scaleX, hero.scaleY, 1);
-      (this.mirrorBox.material as THREE.MeshBasicMaterial).opacity = hero.mirrorActive ? 0.9 : 0.28;
+      (this.mirrorBox.material as THREE.MeshBasicMaterial).opacity = hero.mirrorActive ? 0.92 : 0.24;
+      (this.mirrorCore.material as THREE.MeshBasicMaterial).opacity = hero.mirrorActive ? 0.95 : 0.22;
+    }
+    this.mirrorTether.visible = hero.alive && !hero.waveForm && hero.mirrorActive;
+    if (this.mirrorTether.visible) {
+      const span = Math.max(0.2, (hero.y + 0.5) * 2.0);
+      this.mirrorTether.position.set(hx, 0, hz);
+      this.mirrorTether.scale.set(1, span, 1);
+      (this.mirrorTether.material as THREE.MeshBasicMaterial).opacity = 0.28 + spectrum.bass * 0.26;
     }
 
     // 3. Best-run Ghost
@@ -2109,13 +2353,21 @@ export class SceneManager {
             child.scale.setScalar(1.0 + spectrum.bass * 0.18);
           }
         }
-      } else if (it.kind === 'relay' || it.kind === 'resonance_target') {
+      } else if (it.kind === 'relay') {
         v.mesh.rotation.z = time * 2.6;
         v.mesh.scale.setScalar(it.triggered ? 0.01 : 1.0 + spectrum.bass * 0.2);
         for (const child of v.mesh.children) {
           if (child.userData.isGimbal) {
             child.rotation.x = time * 3.4 + it.id;
             child.rotation.y = time * 2.4;
+          }
+        }
+      } else if (it.kind === 'resonance_target') {
+        v.mesh.position.y = v.baseY + Math.sin(time * 4.4 + it.id) * 0.14;
+        v.mesh.scale.setScalar(1.0 + spectrum.bass * 0.18);
+        for (const child of v.mesh.children) {
+          if (child.userData.isSpinRing) {
+            child.rotation.z = time * 2.0;
           }
         }
       } else if (it.kind === 'gate') {
@@ -2173,7 +2425,7 @@ export class SceneManager {
       hero.x,
       time,
       spectrum,
-      hero.inCorridor3D,
+      hero.inCorridor3D || this.corridorBlend > 0.04,
       hero.waveForm || hero.gravityDir === -1,
       hero.shatterWaveX,
       hero.shatterWaveTimer,
@@ -2225,10 +2477,35 @@ export class SceneManager {
     const look = new THREE.Vector3();
     let fov = 42;
 
-    if (hero.inCorridor3D) {
-      pos.set(hero.x - 6.8, hero.y + 3.2, hero.corridorZOffset * 0.55);
-      look.set(hero.x + 11.0, 2.2, hero.corridorZOffset * 0.25);
-      fov = 58 + bass * 3.5;
+    // Smooth cinematic 90° camera orbit blend into/out of the 3D Z-Corridor!
+    const targetBlend = hero.inCorridor3D ? 1 : 0;
+    const blendStep = dt * (hero.inCorridor3D ? 1.45 : 1.75);
+    if (this.corridorBlend < targetBlend) {
+      this.corridorBlend = Math.min(1, this.corridorBlend + blendStep);
+    } else if (this.corridorBlend > targetBlend) {
+      this.corridorBlend = Math.max(0, this.corridorBlend - blendStep);
+    }
+
+    if (this.corridorBlend > 0.001) {
+      const cEase = this.corridorBlend * this.corridorBlend * (3 - 2 * this.corridorBlend);
+      const a0 = Math.atan2(2.4, 16.5);
+      const a1 = -Math.PI * 0.5;
+      const r0 = Math.hypot(2.4, 16.5);
+      const r1 = 6.8;
+      const ang = a0 + (a1 - a0) * cEase;
+      const rad = r0 + (r1 - r0) * cEase;
+
+      pos.set(
+        hero.x + Math.sin(ang) * rad,
+        (4.6 + hero.y * 0.2) * (1 - cEase) + (hero.y + 3.2) * cEase,
+        Math.cos(ang) * rad + hero.corridorZOffset * 0.55 * cEase
+      );
+      look.set(
+        hero.x + 6.8 * (1 - cEase) + 11.0 * cEase,
+        (3.0 + hero.y * 0.18) * (1 - cEase) + 2.2 * cEase,
+        hero.corridorZOffset * 0.25 * cEase
+      );
+      fov = 44 * (1 - cEase) + (58 + bass * 3.5) * cEase;
     } else if (visualEra === 1) {
       pos.set(hero.x + 5.2, 3.6, 17.5);
       look.set(hero.x + 5.2, 3.6, 0);
@@ -2248,9 +2525,22 @@ export class SceneManager {
       look.set(hero.x + 6.8, 3.0 + hero.y * 0.18, 0);
       fov = 44;
     } else if (visualEra === 4) {
-      pos.set(hero.x + 4.8, 2.4 + hero.y * 0.15, 16.8);
-      look.set(hero.x + 6.2, 1.5, 0);
-      fov = 44 + bass * 2.2;
+      // Smoothly transition into symmetric dual-plane framing during Phase 4.3 Mirror Resonance!
+      const targetMirror = hero.mirrorActive ? 1 : 0;
+      const mStep = dt * 2.4;
+      if (this.mirrorBlend < targetMirror) {
+        this.mirrorBlend = Math.min(1, this.mirrorBlend + mStep);
+      } else if (this.mirrorBlend > targetMirror) {
+        this.mirrorBlend = Math.max(0, this.mirrorBlend - mStep);
+      }
+      const mEase = this.mirrorBlend * this.mirrorBlend * (3 - 2 * this.mirrorBlend);
+      pos.set(
+        hero.x + 4.8,
+        (3.15 + hero.y * 0.16) * (1 - mEase) + (1.35 + hero.y * 0.1) * mEase,
+        16.8 + mEase * 1.6
+      );
+      look.set(hero.x + 6.2, (2.35 + hero.y * 0.08) * (1 - mEase) + 0.45 * mEase, 0);
+      fov = 44 + mEase * 1.5 + bass * 2.0;
     } else if (visualEra === 5) {
       const chronoZoom = hero.chronoActive ? -2.6 : 0;
       pos.set(hero.x + 3.6, 3.9 + hero.y * 0.24, 16.2 + chronoZoom);
