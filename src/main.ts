@@ -502,6 +502,13 @@ class LightAtLargeApp {
       }
       if (era === 5 && ratio >= 0.35) this.physics.hero.chronoActive = true;
       if (era === 6 && p.get('phase') === 'retro') this.physics.hero.quantumPhase = 'retro';
+      this.scene.snapCamera(
+        this.physics.hero.x,
+        this.physics.hero.y,
+        this.physics.hero.z,
+        this.effectiveVisualEra(),
+        ratio
+      );
     }
   }
 }

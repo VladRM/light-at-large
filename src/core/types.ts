@@ -60,6 +60,12 @@ export type GateKind =
   | 'rift_auto'
   | 'chapter_aperture';
 
+export type SubstrateVisualStyle =
+  | 'transistor_lock'
+  | 'interference_fringe'
+  | 'destructive_node'
+  | 'z_riser';
+
 export interface LevelItem {
   id: number;
   phaseId: string;
@@ -78,6 +84,9 @@ export interface LevelItem {
   lanes?: (-1 | 0 | 1)[];
   corridorKind?: 'wall' | 'low_bar';
   observerMaterialize?: boolean;
+  visualStyle?: SubstrateVisualStyle;
+  openingHeight?: number;
+  requireAperture?: boolean;
   bobAmp?: number;
   bobFreq?: number;
   bobPhase?: number;

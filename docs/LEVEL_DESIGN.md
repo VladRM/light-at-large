@@ -17,8 +17,9 @@
 - **Particle Jump**: `JUMP_VY = 18.2 u/s`, `G = 52.0 u/s²` → Max height = **`3.185 u`**, air time = `0.70 s`
 - **Unassisted Step-Up Limit**: `≤ 2.0 u` (always `≥ 1.18 u` margin)
 - **Ledge Forgiveness**: `0.52 u` vertical top-lip snap
-- **Smooth Wave Channel Minimum**: `≥ 3.8 u` vertical opening
+- **Smooth Wave Channel Minimum**: `≥ 3.0 u` vertical opening (tight, skill-testing interference passages with generous `0.44 u` lip forgiveness)
 - **Qualia Swept Pickup**: `dx ≤ 1.5 u`, `dy ≤ 1.65 u` — visually grazing any Qualia always collects it
+- **Universal Portal Jump Law (Applies to All Levels)**: Every Phase Gate / Portal (`requireAperture: true`) MUST be mounted elevated above a solid emitter pedestal (`y ≥ 1.25 u`, opening cleanly reachable within a single Particle jump `≤ 3.185 u`, or Wave Form flight window for mid-wave portals) so the player **must actively jump or fly through the luminous portal aperture**—never passively walk underneath. *(Implemented in Chapters I & II; required for Chapters III–VI as each chapter is rebuilt.)*
 
 ---
 
@@ -35,48 +36,52 @@
 - **What we REMOVED from v1**: Random beat-13 gravity flip (didn't belong in 1987!) and generic random spikes/pillars.
 
 ### Phase 2.1 — `CLOCKED LOGIC (0V / 5V)` · Beats `0 – 22`
-- **Narrative Intent**: The microchip recaptures the escaped bit and forces it onto a literal **digital square-wave clock signal** (`LOW = 0V` floor, `HIGH = 5V` elevated gold trace).
+- **Narrative Intent**: The microchip recaptures the escaped bit and drives it through an **escalating clocked voltage sequence**—starting from a clean `0V / 5V` binary pulse, stepping up onto floating pulsing clock registers, vaulting a thermal trench via Relay, and launching off the bus altogether!
 - **Telemetry**: `[DIE_87] SIGNAL CAPTURED ON 8-BIT BUS. ENFORCING BINARY CLOCK (0V / 5V).`
 - **Item-by-Item Breakdown**:
-  1. **Beats `4.5, 8.0, 11.5` — Binary Square-Wave Bus Traces**: Three clean elevated gold `HIGH (5V)` registers (`y = 0, h = 1.0`, `w = 3.2`) alternating with `LOW (0V)` valleys—visually forming a literal square wave!
-  2. **Beats `6.5, 10.0` — Thermal Resistors (Small Voltage Spikes in the `0V` Valleys)**: Placed strictly in the valleys between `HIGH` traces—showing that dropping off the active bus hits resistance/heat, encouraging rhythmic square-wave hopping from `5V` trace to `5V` trace.
-  3. **Beat `14.5` — Charge Capacitor (`boost`)**: Launches the spark off the binary floor onto an **Elevated Data Register** (`beat 16.5`, `y = 2.0`, `w = 4.2`), where **Qualia #1 (`8-BIT DATA PACKET`)** sits dead-center at `y = 2.95`—rewarding leaving the `0V/5V` rut!
-  4. **Beat `19.2` — Mid-Air Logic Relay (`excite`)**: Bridges cleanly across a resistor valley onto the landing pad right before the Locked Gate.
+  1. **Beats `4.2 – 6.0` — Initial Binary Pulse (`0V / 5V`)**: One grounded gold `HIGH (5V)` register (`beat 4.2, y = 0, h = 1.0, w = 3.2`) followed by a heated `0V` valley double thermal resistor (`beat 6.0, count = 2`).
+  2. **Beats `7.9 – 10.2` — Escalating Voltage Ladder**: Floating `HIGH` bus trace (`beat 7.9, y = 1.0, w = 3.2`) stepping up mid-air onto a higher **clock-pulsing register** (`beat 9.5, y = 1.8, w = 3.4, bobAmp: 0.20`), each suspended over `0V` floor resistors (`8.1`, `9.7`).
+  3. **Beats `11.6 – 13.6` — Mid-Air Clock Relay Vault**: `excite` Relay (`beat 11.9, y = 2.2`) vaulting over a 3-resistor thermal trench (`beat 11.6`) onto a `5V` drop-pad (`beat 13.1, y = 0, h = 1.0, w = 2.8`) feeding directly into the Capacitor.
+  4. **Beat `14.5` — Charge Capacitor (`boost`)**: Launches the spark off the binary floor directly onto an **Elevated Data Register** (`beat 15.8`, `y = 2.0, h = 0.65`, `w = 3.8`), where **Qualia #1 (`8-BIT DATA PACKET`)** sits dead-center (`beat 16.15`, `y = 2.95`)—rewarding leaving the `0V/5V` rut!
+  5. **Beat `19.0` — Mid-Air Logic Relay (`excite`, `y = 2.3`)**: Bridges cleanly across a heated 3-resistor valley (`beat 18.6`) onto an elevated pre-gate register (`beat 20.5`, `y = 1.2, h = 0.65, w = 3.4`) suspended over floor resistors (`beat 20.4`) right before the elevated Silicon Via (`22.5`).
 
 ### Phase 2.2 — `THE SILICON VIA (LAYER B)` · Beats `22 – 42`
-- **Narrative Intent**: Ahead on `TRACE A` stands an **Impassable Closed Transistor Gate** (solid floor-to-ceiling lock)—proving a 1-bit particle stuck on a single 1D wire cannot pass. Right before it, a **Silicon Via** lets the signal drop deeper into the wafer onto **Parallel Trace B**, slipping *behind* the locked gates!
+- **Narrative Intent**: Ahead on `TRACE A` stands an **Impassable Closed Transistor Gate** (solid floor-to-ceiling lock)—proving a 1-bit particle stuck on a single 1D wire cannot pass. Right before it, a **Silicon Via** lets the signal drop deeper into the wafer onto **Parallel Trace B**, slipping *behind* the locked gates while riding elevated amethyst traces above live Layer B substrate short-circuits!
 - **Telemetry**: `[DIE_87] TRACE A LOCKED. SIGNAL DROPPED THROUGH SILICON VIA TO LAYER B.`
 - **Item-by-Item Breakdown**:
-  1. **Beat `22.5` — Silicon Via (`trace_b` Gate)**: Drops the hero cleanly onto `z = -4.4` (Layer B).
-  2. **Beats `25.0`, `30.5`, `36.5` — Three Giant Closed Logic Locks (`busLayer: 'a'`, `h = 6.2`)**: Towering translucent copper walls rushing right across the *foreground* of the screen—making it visually unmistakable WHY you needed Layer B!
-  3. **Beats `24.5 – 38.0` — Parallel Trace B Rhythm Bridge**:
-     - `beat 24.5`: Elevated amethyst Trace B bus span (`y = 1.0`, `w = 3.6`, gentle clock pulse `bobAmp: 0.22`).
-     - `beat 27.6`: Trace B Logic Relay (`y = 2.2`) lifting you onto a higher Trace B register (`beat 29.4`, `y = 2.0`, `w = 4.0`) positioned **directly behind Foreground Lock #2**, holding **Qualia #2 (`HIDDEN BUS SIGNAL`)** at `y = 2.95`—an insight literally hidden behind the locked wall!
-     - `beat 33.2`: Trace B Capacitor launching over a single Layer B resistor (`beat 34.8`) onto the final Trace B landing (`beat 35.8`, `y = 1.6`, `w = 3.8`) passing right behind Foreground Lock #3!
-  4. **Beat `40.5` — Return Via (`trace_a` Gate)**: Lifts the hero back to the top copper layer, directly facing the Double-Slit Chamber!
+  1. **Beat `22.5` — Silicon Via (`trace_b` Gate + Z-Axis Conduit)**: Drops the hero cleanly onto `z = -4.4` (Layer B).
+  2. **Beats `25.0`, `30.2`, `36.5` — Three Giant Closed Logic Locks (`busLayer: 'a'`, `h = 6.2`, `transistor_lock`)**: Towering translucent copper transistor gates with vertical lock ribs rushing right across the *foreground* gold rail—making it visually unmistakable WHY you needed Layer B!
+  3. **Beats `24.5 – 39.0` — Parallel Trace B Rhythm Bridge (with Layer B substrate short-circuits beneath every elevated span)**:
+     - `beat 24.5`: Elevated amethyst Trace B bus span (`y = 1.0, h = 0.65`, `w = 3.4`, `bobAmp: 0.24`) over a 2-wide Layer B short-circuit (`beat 24.9`).
+     - `beat 27.6`: Trace B Logic Relay (`y = 2.2`) over Layer B arcs (`27.5`) lifting you onto a higher Trace B register (`beat 28.9`, `y = 2.0, h = 0.65`, `w = 4.2`, over `29.6` arcs) positioned **directly behind Foreground Lock #2**, holding **Qualia #2 (`HIDDEN BUS SIGNAL`)** at `beat 29.35, y = 2.95`!
+     - `beat 30.8`: Stepped mid-air Trace B span (`y = 1.4, w = 3.2, bobAmp: 0.22`) above substrate arcs (`31.2`).
+     - `beat 33.8`: Trace B High Capacitor launching cleanly over a 3-wide Layer B short-circuit bank (`beat 34.5`) onto the final Trace B landing (`beat 35.3`, `y = 1.6, h = 0.65`, `w = 4.2`) passing right behind Foreground Lock #3, followed by a crisp final Layer B arc jump (`beat 38.6`)!
+  4. **Beat `40.5` — Return Via (`trace_a` Gate + Emerald Z-Axis Conduit)**: Lifts the hero back to the top copper layer, directly facing the Double-Slit Chamber!
 
 ### Phase 2.3 — `THE DOUBLE-SLIT EXPERIMENT` · Beats `42 – 69`
-- **Narrative Intent**: The thematic centerpiece of Chapter II. Facing a barrier with two narrow glowing slits, the hero crosses through—and **uncollapses into a flowing sinusoidal Wave of Light** (`WaveRibbon`), surfing the bright constructive bands of a literal **Quantum Interference Pattern** until a golden **Photon Detector** observes it and collapses it back into a Particle!
+- **Narrative Intent**: The thematic centerpiece of Chapter II. Facing a barrier with two narrow glowing slits, the hero crosses through—and **uncollapses into a flowing dual-strand sinusoidal Wave of Light** (`WaveRibbon`), weaving brisk high-amplitude constructive bands of a literal **Quantum Interference Pattern** until a golden **Photon Detector** observes it and collapses it back into a Particle!
 - **Telemetry**:
   - Beat `42.5`: `[LAB_87] DOUBLE-SLIT APERTURE CROSSED. ERROR: WAVEFORM UNCOLLAPSED.`
-  - Beat `53.0`: `[SIGNAL] I am not a point. I am a ripple moving through every path at once.`
+  - Beat `54.0`: `[SIGNAL] I am not a point. I am a ripple moving through every path at once.`
   - Beat `66.5`: `[DETECTOR] MEASUREMENT TAKEN. WAVE COLLAPSED BACK TO PARTICLE.`
 - **Item-by-Item Breakdown**:
-  1. **Beat `43.0` — The Double-Slit Aperture (`double_slit` Gate)**: Distinct dual vertical glowing pillars with a narrow luminous slit—transforms hero into smooth **`WaveRibbon`**!
-  2. **Beats `46.5 – 64.5` — Sinusoidal Interference Fringes** *(choreographed as a clean rising-and-falling sine wave, NOT random obstacles!)*:
-     - `beat 46.5`: **Fringe 1 (Low Crest)** — Constructive opening at `y = 1.2..5.2` (guides your wave down smoothly).
-     - `beat 50.0`: **Fringe 2 (High Crest)** — Constructive opening at `y = 3.2..7.2` (hold Space to glide smoothly up the sine crest!).
-     - `beat 53.5`: **Central Interference Node (Dual-Path Split!)** — A single calm glowing **Destructive Node** (`y = 3.2, h = 1.2`) right in the middle of the open chamber—letting your wave choose the upper OR lower path cleanly around it, with **Qualia #3 (`WAVE HARMONIC`)** placed at the upper constructive peak (`y = 5.6`)!
-     - `beat 57.5`: **Fringe 3 (Low Crest)** — Opening at `y = 1.0..5.0` (release to trough cleanly downward).
-     - `beat 61.2`: **Fringe 4 (Center Convergence)** — Opening centered at `y = 2.4..6.4`, guiding the wave straight into the Detector!
-  3. **Beat `66.0` — Photon Detector (`observer_gate`)**: Measuring the wave collapses the ribbon instantaneously back into a crisp solid Particle square!
+  1. **Beat `43.0` — The Double-Slit Aperture (`double_slit` Gate, elevated `y = 1.35..4.85`)**: Elevated twin glowing vertical slits mounted above a solid dark optical pedestal—player must jump cleanly through the slits to uncollapse into dual-strand **`WaveRibbon`**!
+  2. **Beats `45.8 – 64.5` — Six Tight `3.0 – 3.1 u` Sinusoidal Interference Fringes (`interference_fringe`)**:
+     - `beat 45.8`: **Fringe 1 (Low Trough)** — Constructive opening at `y = 1.1..4.2` (`3.1 u`).
+     - `beat 48.6`: **Fringe 2 (High Crest)** — Constructive opening at `y = 4.2..7.3` (`3.1 u`, bold upward sweep!).
+     - `beat 51.4`: **Fringe 3 (Deep Trough)** — Constructive opening at `y = 0.9..4.0` (`3.1 u`, crisp release drop!).
+     - `beat 54.4`: **Central Interference Node (Dual-Path Split!)** — Calm glowing **Destructive Node** (`y = 2.9, h = 1.8, w = 1.8`, `destructive_node`) right in mid-chamber—forcing a committed high-crest or low-trough split (`2.9 u` upper/lower paths), with **Qualia #3 (`WAVE HARMONIC`)** tucked at the upper constructive peak (`beat 54.5, y = 5.95`)!
+     - `beat 57.4`: **Fringe 4 (High Crest)** — Tighter opening at `y = 4.1..7.1` (`3.0 u`).
+     - `beat 60.2`: **Fringe 5 (Deep Trough)** — Tighter opening at `y = 1.0..4.0` (`3.0 u`).
+     - `beat 63.0`: **Fringe 6 (Convergence)** — Opening at `y = 2.7..5.8` (`3.1 u`), guiding the wave straight into the Detector!
+  3. **Beat `66.0` — Photon Detector (`observer_gate`, elevated golden window `y = 1.6..5.4`)**: Bespoke golden optical lens/scanner housings above and below the measurement window—fly cleanly through the beam to snap the dual-strand ribbon instantaneously back into a crisp solid Particle square!
 
 ### Phase 2.4 — `ALLOCATING THE Z-AXIS` · Beats `69 – 88`
-- **Narrative Intent**: Now aware of its dual nature, the spark overclocks the 1987 chip beyond flat 2D addressing. The camera smoothly tilts into Mode-7 / 2.5D perspective as ascending 3D-extruded bus blocks lift the hero out of silicon into Chapter III's simulated 3D space.
+- **Narrative Intent**: Now aware of its dual nature, the spark overclocks the 1987 chip beyond flat 2D addressing. Overclocked voltage surges saturate the 2D floor while the camera smoothly tilts into Mode-7 / 2.5D perspective (starting at `progress >= 0.78`), driving an ascending 3D-extruded Z-Riser climb out of silicon into Chapter III's simulated 3D space.
 - **Telemetry**: `[DIE_87] 2D ADDRESS SPACE EXHAUSTED. ALLOCATING Z-BUFFER...`
 - **Item-by-Item Breakdown**:
-  1. **Beat `69.5` — Overclock Gate (`overclock`)**: Energetic tempo surge matching the rising synth arpeggio.
-  2. **Beats `72.0 – 83.0` — Ascending Z-Risers**: Capacitor boost (`72.0`) → Mid-air Relay (`74.5`) → Ascending 3-step floating copper bridge (`76.5`, `y = 1.8 → 2.6 → 3.4`) whose 3D thickness becomes unmistakably visible as the camera tilts sideways!
+  1. **Beat `69.5` — Overclock Gate (`overclock`)**: Energetic `1.24x` tempo surge matching the rising synth arpeggio.
+  2. **Beats `72.6 – 85.0` — Ascending Z-Risers (`z_riser`, deeper `1.4` Z-extrusion)**: High Capacitor launch (`72.6`) over 3-wide floor surge (`73.8`) → air-to-air Dash Relay (`74.5`, `y = 2.3`) → Ascending 3-step floating copper bridge (`76.3`, `y = 1.8 → 2.6 → 3.4`, `w = 4.0`, `gap = 4.4`, with overclock surges beneath every gap) → Final Apex Relay (`81.9`, `y = 4.1`) over floor surges (`81.6`, `83.8`) onto the high Apex Z-Riser (`83.8`, `y = 4.0, w = 4.4`) soaring into the exit!
   3. **Beat `88.0` — 3D Emergence Aperture (`chapter_aperture`)**: Opens straight into Chapter III (`1998 · THE INTERFACE`).
 
 ---

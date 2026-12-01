@@ -545,8 +545,25 @@ export class PhysicsEngine {
         }
       } else if (item.kind === 'gate' && !item.triggered) {
         if (pRight > item.x && pLeft < item.x + item.w) {
-          item.triggered = true;
-          this.applyGate(item, events);
+          if (item.requireAperture) {
+            const inAperture =
+              pTop > item.y + 0.12 && pBottom < item.y + item.h - 0.12;
+            if (inAperture) {
+              item.triggered = true;
+              this.applyGate(item, events);
+            } else if (hRight > item.x + 0.12 && hLeft < item.x + item.w - 0.12) {
+              const hitBase = pTop <= item.y + 0.12;
+              const hitTopHousing =
+                item.gateKind === 'observer_gate' && pBottom >= item.y + item.h - 0.12;
+              if (hitBase || hitTopHousing) {
+                this.handleCollapse(events);
+                return;
+              }
+            }
+          } else {
+            item.triggered = true;
+            this.applyGate(item, events);
+          }
         }
       } else if (item.kind === 'corridor_obstacle' && h.inCorridor3D) {
         if (hRight > item.x && hLeft < item.x + item.w && item.lanes?.includes(h.corridorLane)) {

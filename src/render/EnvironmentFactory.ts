@@ -39,7 +39,10 @@ export class EnvironmentFactory {
   private floorEdge: THREE.Mesh;
   private ceilingEdge: THREE.Mesh;
   private floorOverlay: THREE.Mesh;
-  private traceBRail: THREE.Mesh;
+  private traceBGroup: THREE.Group;
+  private traceBDeck: THREE.Mesh;
+  private traceBFrontEdge: THREE.Mesh;
+  private traceBBackEdge: THREE.Mesh;
 
   // Textures
   private gridTex: THREE.CanvasTexture;
@@ -86,14 +89,30 @@ export class EnvironmentFactory {
     this.floorOverlay.position.set(0, 0.006, 0);
     this.group.add(this.floorOverlay);
 
-    // Ch II Parallel Silicon Trace B Rail (z = -4.4)
-    this.traceBRail = new THREE.Mesh(
-      new THREE.BoxGeometry(600, 0.28, 1.6),
-      new THREE.MeshBasicMaterial({ color: 0x62449c })
+    // Ch II Parallel Silicon Trace B Rail (z = -4.4) — elevated clearly ABOVE floorOverlay!
+    this.traceBGroup = new THREE.Group();
+    this.traceBDeck = new THREE.Mesh(
+      new THREE.BoxGeometry(600, 0.05, 1.85),
+      new THREE.MeshBasicMaterial({ color: 0x26144c })
     );
-    this.traceBRail.position.set(0, -0.14, -4.4);
-    this.traceBRail.visible = false;
-    this.group.add(this.traceBRail);
+    this.traceBDeck.position.set(0, 0.018, -4.4);
+
+    const traceBEdgeMat = new THREE.MeshBasicMaterial({ color: 0xc878ff });
+    this.traceBFrontEdge = new THREE.Mesh(
+      new THREE.BoxGeometry(600, 0.09, 0.36),
+      traceBEdgeMat
+    );
+    this.traceBFrontEdge.position.set(0, 0.052, -3.65);
+
+    this.traceBBackEdge = new THREE.Mesh(
+      new THREE.BoxGeometry(600, 0.07, 0.22),
+      new THREE.MeshBasicMaterial({ color: 0x9b5ae0 })
+    );
+    this.traceBBackEdge.position.set(0, 0.044, -5.22);
+
+    this.traceBGroup.add(this.traceBDeck, this.traceBFrontEdge, this.traceBBackEdge);
+    this.traceBGroup.visible = false;
+    this.group.add(this.traceBGroup);
 
     // 2. Ch II: Clean Distant Microchip IC Packages (calm silhouette blocks in background)
     this.pcbGroup = new THREE.Group();
@@ -266,7 +285,8 @@ export class EnvironmentFactory {
     showCeiling: boolean,
     shatterWaveX: number,
     shatterWaveTimer: number,
-    epilogueMode: boolean
+    epilogueMode: boolean,
+    busLayer: 'a' | 'b' = 'a'
   ): void {
     this.group.visible = !epilogueMode;
     if (epilogueMode) return;
@@ -275,7 +295,7 @@ export class EnvironmentFactory {
     this.floorEdge.position.x = heroX + 20;
     this.ceilingEdge.position.x = heroX + 20;
     this.floorOverlay.position.x = Math.floor(heroX / 2) * 2;
-    this.traceBRail.position.x = heroX + 20;
+    this.traceBGroup.position.x = heroX + 20;
 
     const cMat = this.ceilingEdge.material as THREE.MeshBasicMaterial;
     cMat.opacity += ((showCeiling ? 0.82 : 0.0) - cMat.opacity) * 0.15;
@@ -285,7 +305,7 @@ export class EnvironmentFactory {
     const eMat = this.floorEdge.material as THREE.MeshBasicMaterial;
     const oMat = this.floorOverlay.material as THREE.MeshBasicMaterial;
 
-    this.traceBRail.visible = era === 2;
+    this.traceBGroup.visible = era === 2;
     this.pcbGroup.visible = era === 2;
     this.voidGroup.visible = era === 3;
     this.retinaGroup.visible = era === 4;
@@ -302,7 +322,12 @@ export class EnvironmentFactory {
       fMat.color.setHex(0x091c22);
       fMat.transparent = false;
       fMat.opacity = 1;
-      eMat.color.setHex(0xffd24c);
+      // Highlight the active bus rail (Gold Trace A vs Electric Amethyst Trace B)!
+      const onB = busLayer === 'b';
+      eMat.color.setHex(onB ? 0x705a22 : 0xffd24c);
+      (this.traceBDeck.material as THREE.MeshBasicMaterial).color.setHex(onB ? 0x3b1f73 : 0x1c1038);
+      (this.traceBFrontEdge.material as THREE.MeshBasicMaterial).color.setHex(onB ? 0xe096ff : 0x6c48a4);
+      (this.traceBBackEdge.material as THREE.MeshBasicMaterial).color.setHex(onB ? 0xb468ff : 0x4a3078);
       oMat.map = this.pcbFloorTex;
       oMat.color.setHex(0xffffff);
       oMat.opacity = 0.95;

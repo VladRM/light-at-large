@@ -23,72 +23,165 @@ export const CH2_META: ChapterMeta = {
 export function buildChapter2(): CompiledChapter {
   const b = new ChapterBuilder(CH2_META);
 
-  b.phase('2.1', 'SILICON PULSE', 0, 20, 'Fast microchip routing with moving clock traces & polarity flip.', () => {
-    b.transmit(0.5, 14.0, 'BUS_87', 'SILICON DIE LOADED. ROUTING PULSE ACROSS COPPER TRACE A.');
-    b.hazard(4.0, 0, 1);
-    b.capacitor(6.2, 0, 'boost');
-    b.hazard(7.6, 0, 3);
-    b.relay(8.5, 2.5, 'excite');
-    b.substrate(10.2, 2.0, 3.6, 0.65, { bobAmp: 0.32, bobFreq: 3.4, bobPhase: 0 });
-    b.qualia(10.8, 2.95);
+  // Phase 2.1 — CLOCKED LOGIC (0V / 5V) · Beats 0 – 22
+  b.phase(
+    '2.1',
+    'CLOCKED LOGIC (0V / 5V)',
+    0,
+    22,
+    'The 1987 microchip recaptures the escaped spark onto a rising voltage clock—escalating from a 5V trace through pulsing bus registers and relays.',
+    () => {
+      b.transmit(0.5, 21.0, 'DIE_87', 'SIGNAL CAPTURED ON 8-BIT BUS. ENFORCING BINARY CLOCK (0V / 5V).');
+      b.hint(1.5, 'RIDE THE ESCALATING CLOCK BUS TRACES');
 
-    b.gate(13.2, 'invert_y', 2.4);
-    b.ceilingHazard(16.2, 1);
-    b.gate(18.5, 'restore_y', 5.2);
-  });
+      // 1. Establish the 0V / 5V binary clock once (grounded 5V trace + 0V thermal valley)
+      b.substrate(4.2, 0, 3.2, 1.0);
+      b.hazard(6.0, 0, 2);
 
-  b.phase('2.2', 'PARALLEL BUS SHIFT', 21, 39, 'Step onto Parallel Trace B to bypass high-voltage Trace A barriers.', () => {
-    b.transmit(20.5, 36.0, 'BUS_87', 'SIGNAL DETECTED ON PARALLEL TRACE B. IMPEDANCE BYPASSED.');
-    b.hint(20.0, 'PARALLEL TRACE B — SLIP BEHIND FOREGROUND BUS WALLS');
-    b.gate(21.0, 'trace_b');
+      // 2. Step up the voltage ladder: floating HIGH trace -> higher pulsing clock register
+      b.substrate(7.9, 1.0, 3.2, 0.65);
+      b.hazard(8.1, 0, 2);
+      b.substrate(9.5, 1.8, 3.4, 0.65, { bobAmp: 0.2, bobFreq: 3.2, bobPhase: 0 });
+      b.hazard(9.7, 0, 2);
 
-    // Translucent foreground Trace A walls rushing past while hero zips cleanly along Trace B!
-    b.substrate(23.5, 0, 2.4, 5.2, { busLayer: 'a' });
-    b.hazard(26.0, 0, 3, { busLayer: 'a' });
+      // 3. Mid-Air Clock Relay vaults over a 3-resistor thermal trench onto a 5V drop-pad feeding the Capacitor
+      b.hazard(11.6, 0, 3);
+      b.relay(11.9, 2.2, 'excite');
+      b.substrate(13.1, 0, 2.8, 1.0);
 
-    b.substrate(23.0, 1.1, 3.4, 0.65, { busLayer: 'b', bobAmp: 0.28, bobFreq: 3.2, bobPhase: 0 });
-    b.relay(25.8, 2.3, 'excite', { busLayer: 'b' });
-    b.substrate(27.5, 1.9, 3.6, 0.65, { busLayer: 'b' });
-    b.qualia(28.0, 2.85, { busLayer: 'b' });
+      // 4. Charge Capacitor launches off the clock onto an Elevated Data Register holding Qualia #1 (8-BIT DATA PACKET)
+      b.capacitor(14.5, 0, 'boost');
+      b.substrate(15.8, 2.0, 3.8, 0.65);
+      b.qualia(16.15, 2.95);
 
-    b.gate(30.2, 'trace_a');
-    b.capacitor(32.0, 0, 'boost');
-    b.hazard(33.4, 0, 3);
-    b.gate(34.8, 'trace_b');
-    b.substrate(36.8, 0, 2.4, 5.0, { busLayer: 'a' });
-    b.hazard(37.2, 0, 1, { busLayer: 'b' });
-    b.gate(39.4, 'trace_a');
-  });
+      // 5. Mid-Air Logic Relay bridges across a heated 3-resistor valley onto an elevated pre-gate register
+      b.hazard(18.6, 0, 3);
+      b.relay(19.0, 2.3, 'excite');
+      b.hazard(20.4, 0, 2);
+      b.substrate(20.5, 1.2, 3.4, 0.65);
+    }
+  );
 
-  b.phase('2.3', 'DOUBLE-SLIT AWAKENING', 40, 65, 'Pass through a Double-Slit Aperture and unfurl into a flowing Wave of Light!', () => {
-    b.transmit(40.5, 58.0, 'BUS_87', 'DOUBLE-SLIT APERTURE CROSSED. WAVEFORM UNCOLLAPSED.');
-    b.hint(40.5, 'WAVE FORM — HOLD SPACE / CLICK TO CREST, RELEASE TO TROUGH');
-    b.gate(41.5, 'double_slit');
-    b.gate(42.6, 'overclock');
+  // Phase 2.2 — THE SILICON VIA (LAYER B) · Beats 22 – 42
+  b.phase(
+    '2.2',
+    'THE SILICON VIA (LAYER B)',
+    22,
+    42,
+    'Impassable closed transistor gates block Trace A; a Silicon Via drops the signal onto Parallel Trace B over live substrate short-circuits.',
+    () => {
+      b.transmit(22.0, 41.5, 'DIE_87', 'TRACE A LOCKED. SIGNAL DROPPED THROUGH SILICON VIA TO LAYER B.');
+      b.hint(22.0, 'SILICON VIA — RIDE ELEVATED TRACE B SPANS ABOVE SUBSTRATE HEAT');
 
-    b.waveChannel(45.5, 2.2, 4.0, 1.4);
-    b.substrate(48.2, 3.2, 1.4, 1.1, { bobAmp: 0.95, bobFreq: 3.2, bobPhase: 0 });
-    b.waveChannel(51.0, 1.0, 4.0, 1.4, { withQualia: true });
-    b.substrate(53.8, 3.5, 1.4, 1.1, { bobAmp: 0.95, bobFreq: 3.2, bobPhase: 2.0 });
-    b.waveChannel(56.6, 3.0, 3.9, 1.4);
-    b.substrate(59.4, 3.1, 1.4, 1.1, { bobAmp: 0.95, bobFreq: 3.4, bobPhase: 1.0 });
-    b.waveChannel(62.2, 1.8, 4.0, 1.4);
+      // Silicon Via (elevated jump-through portal) drops hero cleanly to z = -4.4 (Layer B)
+      b.gate(22.5, 'trace_b', 1.25, 2.9, true);
 
-    b.gate(64.8, 'observer_gate');
-    b.gate(65.5, 'normal_clock');
-  });
+      // Three towering foreground Closed Transistor Locks on Trace A (translucent when viewed from Layer B)
+      b.substrate(25.0, 0, 2.2, 6.2, { busLayer: 'a', visualStyle: 'transistor_lock' });
+      b.substrate(30.2, 0, 2.2, 6.2, { busLayer: 'a', visualStyle: 'transistor_lock' });
+      b.substrate(36.5, 0, 2.2, 6.2, { busLayer: 'a', visualStyle: 'transistor_lock' });
 
-  b.phase('2.4', 'PERSPECTIVE TILT', 66, 84, 'The flat silicon board tilts into 3D perspective.', () => {
-    b.transmit(66.5, 83.0, 'SIGNAL', 'The flat board is bending outward... a third axis is opening.');
-    b.capacitor(67.6, 0, 'boost');
-    b.relay(69.8, 2.8, 'excite');
-    b.hazard(69.8, 0, 3);
-    b.substrate(71.6, 2.1, 3.6, 0.65, { bobAmp: 0.28, bobFreq: 3.8, bobPhase: 0 });
-    b.capacitor(74.8, 0, 'high');
-    b.relay(77.2, 3.7, 'dash');
-    b.hazard(77.0, 0, 3);
-    b.substrate(79.2, 2.5, 4.2, 0.65);
-  });
+      // Parallel Trace B Rhythm Bridge with substrate short-circuits underneath every elevated span
+      b.substrate(24.5, 1.0, 3.4, 0.65, {
+        busLayer: 'b',
+        bobAmp: 0.24,
+        bobFreq: 3.2,
+        bobPhase: 0
+      });
+      b.hazard(24.9, 0, 2, { busLayer: 'b' });
 
-  return b.compile(84);
+      // Trace B Logic Relay lifts over substrate arcs onto Register #2 behind Foreground Lock #2 (Qualia #2: HIDDEN BUS SIGNAL)
+      b.hazard(27.5, 0, 2, { busLayer: 'b' });
+      b.relay(27.6, 2.2, 'excite', { busLayer: 'b' });
+      b.substrate(28.9, 2.0, 4.2, 0.65, { busLayer: 'b' });
+      b.hazard(29.6, 0, 2, { busLayer: 'b' });
+      b.qualia(29.35, 2.95, { busLayer: 'b' });
+
+      // Stepped mid-air Trace B bus hop above substrate heat
+      b.substrate(30.8, 1.4, 3.2, 0.65, {
+        busLayer: 'b',
+        bobAmp: 0.22,
+        bobFreq: 3.2,
+        bobPhase: 1.5
+      });
+      b.hazard(31.2, 0, 2, { busLayer: 'b' });
+
+      // Trace B High Capacitor launches over a 3-wide short-circuit bank onto the final Trace B landing behind Lock #3
+      b.capacitor(33.8, 0, 'high', { busLayer: 'b' });
+      b.hazard(34.5, 0, 3, { busLayer: 'b' });
+      b.substrate(35.3, 1.6, 4.2, 0.65, { busLayer: 'b' });
+
+      // Crisp final Layer B short-circuit jump right before Return Via
+      b.hazard(38.6, 0, 2, { busLayer: 'b' });
+
+      // Return Via (elevated jump-through portal) lifts hero back to top copper Layer A facing the Double-Slit Chamber
+      b.gate(40.5, 'trace_a', 1.25, 2.9, true);
+    }
+  );
+
+  // Phase 2.3 — THE DOUBLE-SLIT EXPERIMENT · Beats 42 – 69
+  b.phase(
+    '2.3',
+    'THE DOUBLE-SLIT EXPERIMENT',
+    42,
+    69,
+    'Crossing the Double-Slit Aperture uncollapses the particle into a sinusoidal Light Wave weaving tight interference fringes.',
+    () => {
+      b.transmit(42.5, 53.5, 'LAB_87', 'DOUBLE-SLIT APERTURE CROSSED. ERROR: WAVEFORM UNCOLLAPSED.');
+      b.transmit(54.0, 66.0, 'SIGNAL', 'I am not a point. I am a ripple moving through every path at once.');
+      b.transmit(66.5, 70.5, 'DETECTOR', 'MEASUREMENT TAKEN. WAVE COLLAPSED BACK TO PARTICLE.');
+      b.hint(42.5, 'JUMP THROUGH THE DOUBLE-SLIT — HOLD SPACE / CLICK TO CREST');
+
+      // The Double-Slit Aperture (elevated twin slits above solid pedestal): jump through to uncollapse into WaveRibbon!
+      b.gate(43.0, 'double_slit', 1.35, 3.5, true);
+
+      // Six tighter 3.0–3.1u Sinusoidal Interference Fringes with bold crest/trough swings
+      b.waveChannel(45.8, 1.1, 3.1, 1.5, { visualStyle: 'interference_fringe' }); // Fringe 1: Low Trough (1.1..4.2)
+      b.waveChannel(48.6, 4.2, 3.1, 1.5, { visualStyle: 'interference_fringe' }); // Fringe 2: High Crest (4.2..7.3)
+      b.waveChannel(51.4, 0.9, 3.1, 1.5, { visualStyle: 'interference_fringe' }); // Fringe 3: Deep Trough (0.9..4.0)
+
+      // Central Interference Node (Dual-Path Split!) + Qualia #3 (WAVE HARMONIC) tucked at the upper constructive peak
+      b.substrate(54.4, 2.9, 1.8, 1.8, { visualStyle: 'destructive_node' });
+      b.qualia(54.5, 5.95);
+
+      b.waveChannel(57.4, 4.1, 3.0, 1.5, { visualStyle: 'interference_fringe' }); // Fringe 4: High Crest (4.1..7.1)
+      b.waveChannel(60.2, 1.0, 3.0, 1.5, { visualStyle: 'interference_fringe' }); // Fringe 5: Deep Trough (1.0..4.0)
+      b.waveChannel(63.0, 2.7, 3.1, 1.5, { visualStyle: 'interference_fringe' }); // Fringe 6: Convergence (2.7..5.8)
+
+      // Photon Detector (elevated golden measurement window): fly through to collapse back into Particle Form!
+      b.gate(66.0, 'observer_gate', 1.6, 3.8, true);
+    }
+  );
+
+  // Phase 2.4 — ALLOCATING THE Z-AXIS · Beats 69 – 88
+  b.phase(
+    '2.4',
+    'ALLOCATING THE Z-AXIS',
+    69,
+    88,
+    'Overclocking saturates the flat 2D floor with voltage spikes, forcing an exhilarating 3D Z-Riser ascent into Chapter III.',
+    () => {
+      b.transmit(70.8, 88.0, 'DIE_87', '2D ADDRESS SPACE EXHAUSTED. ALLOCATING Z-BUFFER...');
+      b.hint(69.5, 'JUMP THROUGH OVERCLOCK — CLIMB THE 3D Z-RISERS');
+
+      // Overclock Gate (elevated jump-through portal) surges tempo & speed (1.24x) into the Mode-7 finale
+      b.gate(69.5, 'overclock', 1.25, 2.9, true);
+
+      // Overclocked High Capacitor -> air-to-air Dash Relay over saturated floor surges
+      b.capacitor(72.6, 0, 'high');
+      b.hazard(73.8, 0, 3);
+      b.relay(74.5, 2.3, 'dash');
+
+      // Ascending 3-step floating copper Z-Risers with overclock surges beneath every gap
+      b.skyBridge(76.3, [1.8, 2.6, 3.4], 4.0, 4.4, { visualStyle: 'z_riser', hazardsBelow: true });
+
+      // Final Overclock Apex Relay -> High Apex Z-Riser soaring into the elevated 3D Emergence Aperture
+      b.hazard(81.6, 0, 3);
+      b.relay(81.9, 4.1, 'excite');
+      b.hazard(83.8, 0, 3);
+      b.substrate(83.8, 4.0, 4.4, 0.65, { visualStyle: 'z_riser' });
+    }
+  );
+
+  return b.compile(88, false, { y: 1.25, h: 4.6, requireAperture: true });
 }

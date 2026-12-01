@@ -10,6 +10,7 @@ import type {
   PhaseSummary,
   RealityPhase,
   StoryTransmission,
+  SubstrateVisualStyle,
   WorldHint
 } from '../core/types';
 
@@ -19,6 +20,8 @@ export interface ItemOpts {
   mirror?: MirrorSide;
   dir?: 'up' | 'down';
   observerMaterialize?: boolean;
+  visualStyle?: SubstrateVisualStyle;
+  openingHeight?: number;
   bobAmp?: number;
   bobFreq?: number;
   bobPhase?: number;
@@ -82,6 +85,8 @@ export class ChapterBuilder {
       realityMask: opts.realityMask ?? 'any',
       mirror: opts.mirror ?? 'top',
       observerMaterialize: opts.observerMaterialize,
+      visualStyle: opts.visualStyle,
+      openingHeight: opts.openingHeight,
       bobAmp: opts.bobAmp,
       bobFreq: opts.bobFreq,
       bobPhase: opts.bobPhase
@@ -179,7 +184,13 @@ export class ChapterBuilder {
     return this.qualiaAtX(this.bx(beat), y, opts);
   }
 
-  public gate(beat: number, gateKind: GateKind, y = 1.4): this {
+  public gate(
+    beat: number,
+    gateKind: GateKind,
+    y = 1.4,
+    h = 6.5,
+    requireAperture = false
+  ): this {
     this.items.push({
       id: this.nextId++,
       phaseId: this.currentPhaseId,
@@ -187,8 +198,9 @@ export class ChapterBuilder {
       x: this.bx(beat),
       y,
       w: 1.25,
-      h: 6.5,
+      h,
       gateKind,
+      requireAperture,
       busLayer: 'both',
       realityMask: 'any'
     });
@@ -256,7 +268,10 @@ export class ChapterBuilder {
   ): this {
     const x = this.bx(beat);
     if (gapBottom > 0.3) {
-      this.substrateAtX(x, 0, width, gapBottom, opts);
+      this.substrateAtX(x, 0, width, gapBottom, {
+        ...opts,
+        openingHeight: opts.visualStyle === 'interference_fringe' ? gapHeight : undefined
+      });
     }
     const topStart = gapBottom + gapHeight;
     const ceilTop = CEILING_Y + 1.0;
@@ -350,8 +365,18 @@ export class ChapterBuilder {
     return this;
   }
 
-  public compile(totalBeats: number, hasVeil = false): CompiledChapter {
-    this.gate(totalBeats, 'chapter_aperture', 1.6);
+  public compile(
+    totalBeats: number,
+    hasVeil = false,
+    apertureOpts?: { y?: number; h?: number; requireAperture?: boolean }
+  ): CompiledChapter {
+    this.gate(
+      totalBeats,
+      'chapter_aperture',
+      apertureOpts?.y ?? 1.6,
+      apertureOpts?.h ?? 6.5,
+      apertureOpts?.requireAperture ?? false
+    );
     return {
       meta: this.meta,
       lengthX: this.bx(totalBeats),

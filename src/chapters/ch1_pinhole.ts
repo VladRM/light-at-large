@@ -51,13 +51,13 @@ export function buildChapter1(): CompiledChapter {
 
   b.phase('1.4', 'BUFFER OVERFLOW', 54, 72, 'Overclocking fractures 1-bit phosphor containment into 1987.', () => {
     b.transmit(54.0, 71.0, 'CRT_74', 'WARNING: BUFFER OVERFLOW AT 0xFFFF — PHOSPHOR CONTAINMENT FAILING!');
-    b.hint(54.5, 'OVERCLOCK ENGAGED');
-    b.gate(55.5, 'overclock');
+    b.hint(54.5, 'JUMP THROUGH THE OVERCLOCK PORTAL');
+    b.gate(55.5, 'overclock', 1.25, 2.9, true);
     b.hazard(59, 0, 1);
     b.capacitor(62, 0, 'boost');
     b.substrate(64.5, 1.6, 3.4, 0.65);
     b.hazard(67.5, 0, 1);
   });
 
-  return b.compile(72);
+  return b.compile(72, false, { y: 1.25, h: 4.4, requireAperture: true });
 }

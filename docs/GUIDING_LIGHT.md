@@ -66,6 +66,8 @@ Every interactive element in MINDASH has one consistent mechanical language whos
 > **Visual Clarity Rule**: **Qualia collectibles** and **Excitation Orbs** must *never* share the same silhouette or color family.
 > - **Qualia**: Solid spinning faceted **Golden/White Gem Medallion** (rotates around vertical Y-axis).
 > - **Excitation Orbs**: Hollow pulsing **Electric-Cyan / Magenta Target Ring** (faces camera, rotates around Z-axis).
+>
+> **Universal Portal Jump Law (All Levels)**: Every Phase Gate / Portal sits elevated above a solid emitter pedestal so the player must **actively jump or fly through the luminous portal aperture** (never passively walk underneath). Portals must always be positioned with clean runway and reachable height so jumping through feels crisp and deliberate.
 
 ---
 
