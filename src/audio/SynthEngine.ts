@@ -1,0 +1,307 @@
+import type { EraId, SimEvent } from '../core/types';
+import { LEITMOTIF_TRACKS, midiToFreq } from './LeitmotifTracks';
+import { SfxEngine } from './SfxEngine';
+
+export interface SpectrumData {
+  bass: number;
+  mid: number;
+  treble: number;
+  energy: number;
+  bars: Float32Array;
+}
+
+export class SynthEngine {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private musicBus: GainNode | null = null;
+  private sfxBus: GainNode | null = null;
+  private masterFilter: BiquadFilterNode | null = null;
+  private analyser: AnalyserNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+  private sfx: SfxEngine | null = null;
+  private bins = new Uint8Array(64);
+  private spectrum: SpectrumData = {
+    bass: 0,
+    mid: 0,
+    treble: 0,
+    energy: 0,
+    bars: new Float32Array(32)
+  };
+  private muted = false;
+  private pitchFactor = 1.0;
+
+  public unlock(): void {
+    if (!this.ctx) {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      this.ctx = new Ctx();
+
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = this.muted ? 0 : 0.72;
+
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -10;
+      comp.knee.value = 12;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.14;
+
+      this.masterFilter = this.ctx.createBiquadFilter();
+      this.masterFilter.type = 'lowpass';
+      this.masterFilter.frequency.value = 18000;
+
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 128;
+      this.analyser.smoothingTimeConstant = 0.78;
+      this.bins = new Uint8Array(this.analyser.frequencyBinCount);
+
+      this.musicBus = this.ctx.createGain();
+      this.musicBus.gain.value = 0.85;
+      this.sfxBus = this.ctx.createGain();
+      this.sfxBus.gain.value = 0.95;
+
+      this.musicBus.connect(this.masterFilter);
+      this.masterFilter.connect(comp);
+      this.sfxBus.connect(comp);
+      comp.connect(this.masterGain);
+      this.masterGain.connect(this.analyser);
+      this.analyser.connect(this.ctx.destination);
+
+      this.noiseBuffer = this.makeNoise(this.ctx);
+      this.sfx = new SfxEngine(this.ctx, this.sfxBus, this.noiseBuffer);
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+  }
+
+  public setMuted(mute: boolean): void {
+    this.muted = mute;
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(mute ? 0 : 0.72, this.ctx.currentTime, 0.02);
+    }
+  }
+
+  public isMuted(): boolean {
+    return this.muted;
+  }
+
+  public setTimeScale(scale: number): void {
+    this.pitchFactor = 0.78 + 0.22 * scale;
+    if (!this.masterFilter || !this.ctx) return;
+    const cut = scale < 0.95 ? 580 + (scale - 0.5) * 3200 : 18000;
+    this.masterFilter.frequency.setTargetAtTime(Math.max(420, cut), this.ctx.currentTime, 0.04);
+  }
+
+  public triggerStep(stepIndex: number, eraId: EraId, quantumPhase: 'cosmic' | 'retro'): void {
+    if (!this.ctx || !this.musicBus || !this.noiseBuffer || this.ctx.state !== 'running') return;
+
+    const synthEra: EraId = eraId === 6 && quantumPhase === 'retro' ? 1 : eraId;
+    const track = LEITMOTIF_TRACKS[eraId];
+    const now = this.ctx.currentTime;
+    const s16 = ((stepIndex % 16) + 16) % 16;
+    const s32 = ((stepIndex % 32) + 32) % 32;
+    const s64 = ((stepIndex % 64) + 64) % 64;
+    const bar = Math.floor(s64 / 16);
+
+    if (track.kick[s16] > 0) this.playKick(now, track.kick[s16], synthEra);
+    if (track.snare[s16] > 0) this.playSnare(now, track.snare[s16], synthEra);
+    if (track.hat[s16] > 0) this.playHat(now, track.hat[s16], synthEra);
+
+    const bass = track.bass[s32];
+    if (bass !== null) this.playBass(now, midiToFreq(bass) * this.pitchFactor, synthEra);
+
+    const lead = track.lead[s64];
+    if (lead !== null) this.playLead(now, midiToFreq(lead) * this.pitchFactor, synthEra);
+
+    const arp = track.arp[s16];
+    if (arp !== null && synthEra >= 2) this.playArp(now, midiToFreq(arp) * this.pitchFactor, synthEra);
+
+    if (s16 === 0 && synthEra >= 3) {
+      const chord = track.chords[bar];
+      if (chord) this.playChord(now, chord, synthEra);
+    }
+  }
+
+  public playSfx(ev: SimEvent, era: EraId, quantumPhase: 'cosmic' | 'retro'): void {
+    if (!this.sfx || !this.ctx || this.ctx.state !== 'running') return;
+    this.sfx.play(ev, era, quantumPhase);
+  }
+
+  public getSpectrum(): SpectrumData {
+    if (!this.analyser || !this.ctx || this.ctx.state !== 'running') {
+      this.spectrum.bass *= 0.9;
+      this.spectrum.mid *= 0.9;
+      this.spectrum.treble *= 0.9;
+      this.spectrum.energy *= 0.9;
+      return this.spectrum;
+    }
+
+    this.analyser.getByteFrequencyData(this.bins);
+    let b = 0, m = 0, t = 0;
+    for (let i = 0; i < 32; i++) {
+      const v = this.bins[i] / 255;
+      this.spectrum.bars[i] = v;
+      if (i < 6) b += v;
+      else if (i < 18) m += v;
+      else t += v;
+    }
+    this.spectrum.bass = b / 6;
+    this.spectrum.mid = m / 12;
+    this.spectrum.treble = t / 14;
+    this.spectrum.energy = this.spectrum.bass * 0.5 + this.spectrum.mid * 0.35 + this.spectrum.treble * 0.15;
+    return this.spectrum;
+  }
+
+  private makeNoise(ctx: AudioContext): AudioBuffer {
+    const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+
+  private playKick(now: number, vel: number, era: EraId): void {
+    if (!this.ctx || !this.musicBus) return;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = era === 1 ? 'square' : 'sine';
+    const dur = era >= 4 ? 0.19 : 0.12;
+    osc.frequency.setValueAtTime(era >= 4 ? 155 : era === 1 ? 120 : 140, now);
+    osc.frequency.exponentialRampToValueAtTime(era >= 4 ? 38 : 48, now + dur * 0.7);
+    g.gain.setValueAtTime((era >= 4 ? 0.42 : 0.28) * vel, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(g);
+    g.connect(this.musicBus);
+    osc.start(now);
+    osc.stop(now + dur + 0.01);
+  }
+
+  private playSnare(now: number, vel: number, era: EraId): void {
+    if (!this.ctx || !this.musicBus || !this.noiseBuffer) return;
+    const n = this.ctx.createBufferSource();
+    n.buffer = this.noiseBuffer;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = era === 1 ? 1100 : era >= 4 ? 2200 : 1700;
+    f.Q.value = era === 1 ? 2.5 : 0.9;
+    const g = this.ctx.createGain();
+    const dur = era >= 4 ? 0.14 : 0.09;
+    g.gain.setValueAtTime((era === 1 ? 0.16 : 0.24) * vel, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    n.connect(f);
+    f.connect(g);
+    g.connect(this.musicBus);
+    n.start(now);
+    n.stop(now + dur + 0.01);
+  }
+
+  private playHat(now: number, vel: number, era: EraId): void {
+    if (!this.ctx || !this.musicBus || !this.noiseBuffer) return;
+    const n = this.ctx.createBufferSource();
+    n.buffer = this.noiseBuffer;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = era === 1 ? 4500 : 7500;
+    const g = this.ctx.createGain();
+    const dur = era >= 4 ? 0.045 : 0.03;
+    g.gain.setValueAtTime(0.085 * vel, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    n.connect(hp);
+    hp.connect(g);
+    g.connect(this.musicBus);
+    n.start(now);
+    n.stop(now + dur + 0.01);
+  }
+
+  private playBass(now: number, freq: number, era: EraId): void {
+    if (!this.ctx || !this.musicBus) return;
+    const osc = this.ctx.createOscillator();
+    const f = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    osc.type = era === 1 ? 'square' : era === 2 ? 'triangle' : 'sawtooth';
+    osc.frequency.setValueAtTime(freq, now);
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(era === 1 ? 800 : era >= 4 ? 1400 : 950, now);
+    f.frequency.exponentialRampToValueAtTime(240, now + 0.16);
+    f.Q.value = era >= 4 ? 4.2 : 1.5;
+    const dur = era >= 4 ? 0.19 : 0.15;
+    g.gain.setValueAtTime(era === 1 ? 0.15 : 0.24, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(f);
+    f.connect(g);
+    g.connect(this.musicBus);
+    osc.start(now);
+    osc.stop(now + dur + 0.01);
+
+    if (era >= 5) {
+      const osc2 = this.ctx.createOscillator();
+      osc2.type = 'sawtooth';
+      osc2.frequency.setValueAtTime(freq * 1.007, now);
+      osc2.connect(f);
+      osc2.start(now);
+      osc2.stop(now + dur + 0.01);
+    }
+  }
+
+  private playLead(now: number, freq: number, era: EraId): void {
+    if (!this.ctx || !this.musicBus) return;
+    const detunes = era >= 5 ? [-10, 0, 10] : era >= 4 ? [-6, 6] : [0];
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(era === 1 ? 2400 : era >= 4 ? 5200 : 3400, now);
+    f.frequency.exponentialRampToValueAtTime(1100, now + 0.22);
+    const g = this.ctx.createGain();
+    const dur = era === 1 ? 0.14 : 0.24;
+    g.gain.setValueAtTime((era === 1 ? 0.13 : 0.14) / detunes.length, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    f.connect(g);
+    g.connect(this.musicBus);
+    for (const d of detunes) {
+      const osc = this.ctx.createOscillator();
+      osc.type = era <= 2 ? 'square' : 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.detune.value = d;
+      osc.connect(f);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+  }
+
+  private playArp(now: number, freq: number, era: EraId): void {
+    if (!this.ctx || !this.musicBus) return;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = era === 2 ? 'square' : 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    g.gain.setValueAtTime(era >= 5 ? 0.075 : 0.06, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(g);
+    g.connect(this.musicBus);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }
+
+  private playChord(now: number, notes: number[], era: EraId): void {
+    if (!this.ctx || !this.musicBus) return;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(era >= 5 ? 2400 : 1400, now);
+    f.frequency.exponentialRampToValueAtTime(650, now + 1.2);
+    const g = this.ctx.createGain();
+    const dur = 1.45;
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(era >= 5 ? 0.09 : 0.065, now + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    f.connect(g);
+    g.connect(this.musicBus);
+    for (const midi of notes) {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(midiToFreq(midi) * this.pitchFactor, now);
+      osc.detune.value = (Math.random() - 0.5) * 14;
+      osc.connect(f);
+      osc.start(now);
+      osc.stop(now + dur + 0.05);
+    }
+  }
+}

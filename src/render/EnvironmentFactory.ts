@@ -1,0 +1,408 @@
+import * as THREE from 'three';
+import type { EraId } from '../core/types';
+import type { SpectrumData } from '../audio/SynthEngine';
+import { getEraTextures } from './EraTextures';
+
+/**
+ * Era-authentic, calm figure-ground-disciplined environments:
+ * - Ch I (1974): Stark phosphor glass line
+ * - Ch II (1987): Clean Macro-Microchip PCB Die (subtle IC chips & etched silicon wafer)
+ * - Ch III (1998): Clean Minimalist 3D Void (sparse matte polyhedra, clean 3-lane corridor)
+ * - Ch IV (2024): Obsidian Mirror Floor + serene Neural Horizon pillars
+ * - Ch V & VI (2038 / ∞): Floating cosmic starlight filaments
+ */
+export class EnvironmentFactory {
+  public group: THREE.Group;
+
+  // Ch II: Calm distant Microchip IC blocks (zero noisy city!)
+  private pcbGroup: THREE.Group;
+  private pcbChips: THREE.Object3D[] = [];
+
+  // Ch III: Sparse low-poly landmarks, translucent geodesic core & clean 3D corridor arches
+  private voidGroup: THREE.Group;
+  private corridorRings: THREE.Mesh[] = [];
+  private corridorRails: THREE.Mesh[] = [];
+  private polyLandmarks: THREE.Mesh[] = [];
+  private geodesic: THREE.Mesh;
+
+  // Ch IV: Serene Retina Neural Horizon Columns (top + mirror)
+  private retinaGroup: THREE.Group;
+  private retinaCols: THREE.Mesh[] = [];
+  private retinaMirrors: THREE.Mesh[] = [];
+
+  // Ch V / VI: Cosmic Starlight Filaments
+  private cosmosGroup: THREE.Group;
+  private filaments: THREE.Mesh[] = [];
+
+  // Ground, Ceiling Rail & Trace B Rail
+  private floorMesh: THREE.Mesh;
+  private floorEdge: THREE.Mesh;
+  private ceilingEdge: THREE.Mesh;
+  private floorOverlay: THREE.Mesh;
+  private traceBRail: THREE.Mesh;
+
+  // Textures
+  private gridTex: THREE.CanvasTexture;
+  private pcbFloorTex: THREE.CanvasTexture;
+  private corridorDeckTex: THREE.CanvasTexture;
+
+  // Harmonic Shatter Expanding Golden Ring (Ch IV)
+  private harmonicRing: THREE.Mesh;
+
+  constructor() {
+    this.group = new THREE.Group();
+    const tex = getEraTextures();
+    this.gridTex = this.createGridTexture();
+    this.pcbFloorTex = tex.pcbFloor;
+    this.corridorDeckTex = tex.corridorDeck;
+
+    // 1. Floor & Edges
+    this.floorMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(600, 1.2, 16),
+      new THREE.MeshStandardMaterial({ color: 0x090c14, roughness: 0.3, metalness: 0.7 })
+    );
+    this.floorMesh.position.set(0, -0.62, 0);
+    this.group.add(this.floorMesh);
+
+    this.floorEdge = new THREE.Mesh(
+      new THREE.BoxGeometry(600, 0.08, 1.4),
+      new THREE.MeshBasicMaterial({ color: 0x44ff77 })
+    );
+    this.floorEdge.position.set(0, -0.02, 0.2);
+    this.group.add(this.floorEdge);
+
+    this.ceilingEdge = new THREE.Mesh(
+      new THREE.BoxGeometry(600, 0.1, 1.4),
+      new THREE.MeshBasicMaterial({ color: 0x44ddff, transparent: true, opacity: 0 })
+    );
+    this.ceilingEdge.position.set(0, 8.65, 0.2);
+    this.group.add(this.ceilingEdge);
+
+    this.floorOverlay = new THREE.Mesh(
+      new THREE.PlaneGeometry(600, 14),
+      new THREE.MeshBasicMaterial({ map: this.gridTex, transparent: true, opacity: 0.3 })
+    );
+    this.floorOverlay.rotation.x = -Math.PI / 2;
+    this.floorOverlay.position.set(0, 0.006, 0);
+    this.group.add(this.floorOverlay);
+
+    // Ch II Parallel Silicon Trace B Rail (z = -4.4)
+    this.traceBRail = new THREE.Mesh(
+      new THREE.BoxGeometry(600, 0.28, 1.6),
+      new THREE.MeshBasicMaterial({ color: 0x62449c })
+    );
+    this.traceBRail.position.set(0, -0.14, -4.4);
+    this.traceBRail.visible = false;
+    this.group.add(this.traceBRail);
+
+    // 2. Ch II: Clean Distant Microchip IC Packages (calm silhouette blocks in background)
+    this.pcbGroup = new THREE.Group();
+    const chipMat = new THREE.MeshBasicMaterial({ color: 0x0d2128 });
+    const pinMat = new THREE.MeshBasicMaterial({ color: 0x4b4a26 });
+    for (let i = 0; i < 12; i++) {
+      const grp = new THREE.Group();
+      const w = 3.2 + (i % 3) * 1.4;
+      const h = 2.4 + (i % 4) * 1.2;
+      grp.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 1.2), chipMat));
+      // Subtle gold IC top bar
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, 0.14, 1.25), pinMat);
+      bar.position.y = h * 0.35;
+      grp.add(bar);
+      grp.position.set(i * 11 - 24, h * 0.5 - 0.2, -15 - (i % 2) * 5);
+      this.pcbChips.push(grp);
+      this.pcbGroup.add(grp);
+    }
+    this.group.add(this.pcbGroup);
+
+    // 3. Ch III: Clean 1998 Minimalist 3D Void & Corridor
+    this.voidGroup = new THREE.Group();
+    const ringGeom = new THREE.TorusGeometry(5.8, 0.12, 5, 8);
+    for (let i = 0; i < 18; i++) {
+      const ring = new THREE.Mesh(
+        ringGeom,
+        new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? 0x00cce6 : 0x5248b8,
+          transparent: true,
+          opacity: 0.44
+        })
+      );
+      ring.rotation.y = Math.PI / 2;
+      ring.position.set(i * 5.2, 2.9, 0);
+      this.corridorRings.push(ring);
+      this.voidGroup.add(ring);
+    }
+
+    const railGeom = new THREE.BoxGeometry(220, 0.06, 0.14);
+    for (const lane of [-1, 0, 1]) {
+      const rail = new THREE.Mesh(
+        railGeom,
+        new THREE.MeshBasicMaterial({
+          color: lane === 0 ? 0x88e8ff : 0x2688a8,
+          transparent: true,
+          opacity: 0.58
+        })
+      );
+      rail.position.set(0, 0.03, lane * 2.4);
+      rail.visible = false;
+      this.corridorRails.push(rail);
+      this.voidGroup.add(rail);
+    }
+
+    const polyGeom = new THREE.OctahedronGeometry(1.5, 0);
+    const polyMat = new THREE.MeshStandardMaterial({
+      color: 0x1c1c46,
+      emissive: 0x102a52,
+      emissiveIntensity: 0.35,
+      flatShading: true
+    });
+    for (let i = 0; i < 8; i++) {
+      const m = new THREE.Mesh(polyGeom, polyMat);
+      m.position.set(i * 16, 4.8 + (i % 3) * 1.4, -16 - (i % 2) * 5);
+      this.polyLandmarks.push(m);
+      this.voidGroup.add(m);
+    }
+
+    this.geodesic = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(4.6, 1),
+      new THREE.MeshBasicMaterial({
+        color: 0x33aacc,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.24
+      })
+    );
+    this.geodesic.position.set(28, 10, -28);
+    this.voidGroup.add(this.geodesic);
+    this.group.add(this.voidGroup);
+
+    // 4. Ch IV: Serene Retina Neural Horizon Columns (breathing gently with FFT!)
+    this.retinaGroup = new THREE.Group();
+    const colGeom = new THREE.BoxGeometry(1.0, 1.0, 1.0);
+    for (let i = 0; i < 28; i++) {
+      const hue = 0.92 - (i / 28) * 0.14; // warm rose -> golden amber
+      const c = new THREE.Color().setHSL(hue < 0 ? hue + 1 : hue, 0.85, 0.5);
+      const topBar = new THREE.Mesh(
+        colGeom,
+        new THREE.MeshStandardMaterial({
+          color: 0x0b0818,
+          emissive: c,
+          emissiveIntensity: 0.95,
+          roughness: 0.25,
+          metalness: 0.75
+        })
+      );
+      topBar.position.set((i - 14) * 2.1, 1.2, -11.5);
+      this.retinaCols.push(topBar);
+      this.retinaGroup.add(topBar);
+
+      const mirBar = new THREE.Mesh(
+        colGeom,
+        new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.2 })
+      );
+      mirBar.position.set((i - 14) * 2.1, -1.2, -11.5);
+      this.retinaMirrors.push(mirBar);
+      this.retinaGroup.add(mirBar);
+    }
+    this.group.add(this.retinaGroup);
+
+    // 5. Ch V & VI: Cosmic Starlight Filaments
+    this.cosmosGroup = new THREE.Group();
+    const filGeom = new THREE.BoxGeometry(0.6, 4.4, 0.6);
+    for (let i = 0; i < 14; i++) {
+      const m = new THREE.Mesh(
+        filGeom,
+        new THREE.MeshStandardMaterial({
+          color: 0x0c1428,
+          emissive: i % 2 === 0 ? 0x45d8ff : 0x9c66ff,
+          emissiveIntensity: 0.7,
+          metalness: 0.85,
+          roughness: 0.2
+        })
+      );
+      m.position.set((i - 4) * 9, 4.5 + (i % 3) * 2.0, -12 - (i % 3) * 4);
+      this.filaments.push(m);
+      this.cosmosGroup.add(m);
+    }
+    this.group.add(this.cosmosGroup);
+
+    // Ch IV Harmonic Shatter Golden Shockwave Ring
+    this.harmonicRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.45, 1.0, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0xffd24c,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.92
+      })
+    );
+    this.harmonicRing.rotation.x = -Math.PI / 2;
+    this.harmonicRing.visible = false;
+    this.group.add(this.harmonicRing);
+  }
+
+  private createGridTexture(): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 124, 124);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(300, 7);
+    return tex;
+  }
+
+  public update(
+    era: EraId,
+    heroX: number,
+    time: number,
+    spectrum: SpectrumData,
+    inCorridor3D: boolean,
+    showCeiling: boolean,
+    shatterWaveX: number,
+    shatterWaveTimer: number,
+    epilogueMode: boolean
+  ): void {
+    this.group.visible = !epilogueMode;
+    if (epilogueMode) return;
+
+    this.floorMesh.position.x = heroX + 20;
+    this.floorEdge.position.x = heroX + 20;
+    this.ceilingEdge.position.x = heroX + 20;
+    this.floorOverlay.position.x = Math.floor(heroX / 2) * 2;
+    this.traceBRail.position.x = heroX + 20;
+
+    const cMat = this.ceilingEdge.material as THREE.MeshBasicMaterial;
+    cMat.opacity += ((showCeiling ? 0.82 : 0.0) - cMat.opacity) * 0.15;
+    cMat.color.setHex(era === 1 ? 0xffffff : era === 2 ? 0xffd24c : 0x44ddff);
+
+    const fMat = this.floorMesh.material as THREE.MeshStandardMaterial;
+    const eMat = this.floorEdge.material as THREE.MeshBasicMaterial;
+    const oMat = this.floorOverlay.material as THREE.MeshBasicMaterial;
+
+    this.traceBRail.visible = era === 2;
+    this.pcbGroup.visible = era === 2;
+    this.voidGroup.visible = era === 3;
+    this.retinaGroup.visible = era === 4;
+    this.cosmosGroup.visible = era >= 5;
+
+    if (era === 1) {
+      fMat.color.setHex(0x020603);
+      fMat.transparent = false;
+      fMat.opacity = 1;
+      eMat.color.setHex(0xffffff);
+      oMat.map = this.gridTex;
+      oMat.opacity = 0;
+    } else if (era === 2) {
+      fMat.color.setHex(0x091c22);
+      fMat.transparent = false;
+      fMat.opacity = 1;
+      eMat.color.setHex(0xffd24c);
+      oMat.map = this.pcbFloorTex;
+      oMat.color.setHex(0xffffff);
+      oMat.opacity = 0.95;
+    } else if (era === 3) {
+      fMat.color.setHex(0x10132a);
+      fMat.transparent = false;
+      fMat.opacity = 1;
+      eMat.color.setHex(0x00e5ff);
+      oMat.map = this.corridorDeckTex;
+      oMat.color.setHex(0xffffff);
+      oMat.opacity = 0.95;
+    } else if (era === 4) {
+      fMat.color.setHex(0x090514);
+      fMat.transparent = true;
+      fMat.opacity = 0.52;
+      eMat.color.setHex(0xffb84d);
+      oMat.map = this.gridTex;
+      oMat.color.setHex(0xff4499);
+      oMat.opacity = 0.24;
+    } else if (era === 5) {
+      fMat.color.setHex(0x060b18);
+      fMat.transparent = false;
+      fMat.opacity = 1;
+      eMat.color.setHex(0x5ef2ff);
+      oMat.map = this.gridTex;
+      oMat.color.setHex(0x5ef2ff);
+      oMat.opacity = 0.22 + spectrum.bass * 0.25;
+    } else {
+      fMat.color.setHex(0x080814);
+      fMat.transparent = false;
+      fMat.opacity = 1;
+      eMat.color.setHex(0xffffff);
+      oMat.map = this.gridTex;
+      oMat.color.setHex(0x90f0ff);
+      oMat.opacity = 0.3;
+    }
+    oMat.needsUpdate = true;
+
+    if (era === 2) {
+      for (let i = 0; i < this.pcbChips.length; i++) {
+        const base = ((i * 11 - heroX * 0.24) % 132 + 132) % 132 - 28;
+        this.pcbChips[i].position.x = heroX + base - 22;
+      }
+    }
+
+    if (era === 3) {
+      for (let i = 0; i < this.corridorRings.length; i++) {
+        const r = this.corridorRings[i];
+        r.visible = inCorridor3D;
+        if (inCorridor3D) {
+          const offset = ((i * 5.2 - heroX) % 93.6 + 93.6) % 93.6 - 10;
+          r.position.x = heroX + offset;
+          r.rotation.x = time * 0.8 + i * 0.2;
+        }
+      }
+      for (const rail of this.corridorRails) {
+        rail.visible = inCorridor3D;
+        rail.position.x = heroX + 60;
+      }
+      for (let i = 0; i < this.polyLandmarks.length; i++) {
+        const m = this.polyLandmarks[i];
+        const offset = ((i * 16 - heroX * 0.28) % 128 + 128) % 128 - 24;
+        m.position.x = heroX + offset;
+        m.rotation.y = time * 0.45 + i;
+      }
+      this.geodesic.position.set(heroX + 28, 9.5 + Math.sin(time * 0.7) * 0.5, -28);
+      this.geodesic.rotation.y = time * 0.25;
+      this.geodesic.rotation.x = time * 0.14;
+    }
+
+    if (era === 4) {
+      this.retinaGroup.position.x = heroX + 6;
+      for (let i = 0; i < this.retinaCols.length; i++) {
+        const v = spectrum.bars[i] ?? 0;
+        const h = 1.4 + v * 9.0 + Math.sin(time * 2.4 + i * 0.35) * 0.35;
+        this.retinaCols[i].scale.y = h;
+        this.retinaCols[i].position.y = h * 0.5;
+        this.retinaMirrors[i].scale.y = h;
+        this.retinaMirrors[i].position.y = -h * 0.5;
+      }
+    }
+
+    if (era >= 5) {
+      for (let i = 0; i < this.filaments.length; i++) {
+        const f = this.filaments[i];
+        const offset = ((i * 9 - heroX * 0.32) % 126 + 126) % 126 - 20;
+        f.position.x = heroX + offset;
+        f.position.y = 4.4 + (i % 3) * 2.0 + Math.sin(time * 1.2 + i) * 0.6;
+        f.rotation.y = time * 0.3 + i;
+      }
+    }
+
+    if (shatterWaveTimer > 0) {
+      this.harmonicRing.visible = true;
+      const t = 1.0 - shatterWaveTimer / 0.65;
+      this.harmonicRing.position.set(shatterWaveX, 0.08, 0);
+      this.harmonicRing.scale.setScalar(1.2 + t * 5.0);
+      (this.harmonicRing.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - t);
+    } else {
+      this.harmonicRing.visible = false;
+    }
+  }
+}
