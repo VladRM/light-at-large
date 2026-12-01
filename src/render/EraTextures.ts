@@ -27,6 +27,33 @@ function makePixelTexture(
   return tex;
 }
 
+function makeSmoothTexture(
+  w: number,
+  h: number,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  repeatX = 1,
+  repeatY = 1
+): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = true;
+  draw(ctx, w, h);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  if (repeatX > 1 || repeatY > 1) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+  }
+  return tex;
+}
+
 export interface EraTextureSet {
   pcbTraceA: THREE.CanvasTexture;
   pcbTraceB: THREE.CanvasTexture;
@@ -95,42 +122,62 @@ export function getEraTextures(): EraTextureSet {
     5
   );
 
-  // Ch III (1998 Minimalist 3D): Matte slate tech panel with crisp cyan edge
-  const polyPanel = makePixelTexture(64, 64, (ctx) => {
-    ctx.fillStyle = '#221c4a';
-    ctx.fillRect(0, 0, 64, 64);
-    ctx.fillStyle = '#2c255e';
-    ctx.fillRect(4, 9, 56, 50);
-    ctx.fillStyle = '#00d8f0';
-    ctx.fillRect(0, 0, 64, 5);
-    ctx.fillStyle = '#161234';
-    ctx.fillRect(10, 16, 44, 34);
-    ctx.fillStyle = '#3878a8';
-    ctx.fillRect(20, 31, 24, 4);
+  // Ch III (1998 3dfx / Half-Life era): Crisp hardware-filtered metallic slate panel with subtle beveled depth
+  const polyPanel = makeSmoothTexture(128, 128, (ctx) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0, '#2a2658');
+    grad.addColorStop(0.5, '#1e1b44');
+    grad.addColorStop(1, '#141230');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+
+    // Subtle machined plate inset + rivets
+    ctx.fillStyle = '#00e5ff';
+    ctx.fillRect(0, 0, 128, 6);
+    ctx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(10, 14, 108, 100);
+
+    ctx.fillStyle = '#14112c';
+    ctx.fillRect(22, 28, 84, 72);
+    ctx.strokeStyle = 'rgba(72, 160, 210, 0.45)';
+    ctx.strokeRect(22, 28, 84, 72);
+
+    // Center telemetry slit
+    ctx.fillStyle = '#3898c8';
+    ctx.fillRect(42, 60, 44, 6);
+    ctx.fillStyle = '#70e8ff';
+    ctx.fillRect(16, 20, 4, 4);
+    ctx.fillRect(108, 20, 4, 4);
+    ctx.fillRect(16, 104, 4, 4);
+    ctx.fillRect(108, 104, 4, 4);
   });
 
-  // Ch III Clean 3-Lane Vector Speedway Floor
-  const corridorDeck = makePixelTexture(
-    128,
-    128,
+  // Ch III Clean 3-Lane 1998 Hardware-Filtered Vector Speedway Deck
+  const corridorDeck = makeSmoothTexture(
+    256,
+    256,
     (ctx) => {
-      ctx.fillStyle = '#0f1126';
-      ctx.fillRect(0, 0, 128, 128);
-      ctx.fillStyle = '#1e7898';
-      ctx.fillRect(0, 4, 128, 3);
-      ctx.fillRect(0, 42, 128, 2);
-      ctx.fillRect(0, 84, 128, 2);
-      ctx.fillRect(0, 121, 128, 3);
-      ctx.fillStyle = '#191d3c';
-      ctx.fillRect(0, 0, 4, 128);
-      ctx.fillRect(64, 0, 4, 128);
-      ctx.fillStyle = '#312b5e';
-      for (const cy of [23, 63, 103]) {
+      ctx.fillStyle = '#0d1024';
+      ctx.fillRect(0, 0, 256, 256);
+      // Crisp lane borders
+      ctx.fillStyle = '#2294b8';
+      ctx.fillRect(0, 6, 256, 5);
+      ctx.fillRect(0, 84, 256, 3);
+      ctx.fillRect(0, 168, 256, 3);
+      ctx.fillRect(0, 245, 256, 5);
+      // Subtle floor seam lines
+      ctx.fillStyle = '#181e3e';
+      ctx.fillRect(0, 0, 5, 256);
+      ctx.fillRect(128, 0, 4, 256);
+      // Sleek speedway chevrons
+      ctx.fillStyle = '#2d3268';
+      for (const cy of [46, 126, 206]) {
         ctx.beginPath();
-        ctx.moveTo(28, cy - 6);
-        ctx.lineTo(42, cy);
-        ctx.lineTo(28, cy + 6);
-        ctx.lineTo(33, cy);
+        ctx.moveTo(56, cy - 12);
+        ctx.lineTo(84, cy);
+        ctx.lineTo(56, cy + 12);
+        ctx.lineTo(66, cy);
         ctx.closePath();
         ctx.fill();
       }

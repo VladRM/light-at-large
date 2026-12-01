@@ -64,7 +64,8 @@ export type SubstrateVisualStyle =
   | 'transistor_lock'
   | 'interference_fringe'
   | 'destructive_node'
-  | 'z_riser';
+  | 'z_riser'
+  | 'viewport_frame';
 
 export interface LevelItem {
   id: number;

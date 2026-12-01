@@ -22,6 +22,7 @@ export class EnvironmentFactory {
   private voidGroup: THREE.Group;
   private corridorRings: THREE.Mesh[] = [];
   private corridorRails: THREE.Mesh[] = [];
+  private corridorActiveLane: THREE.Mesh;
   private polyLandmarks: THREE.Mesh[] = [];
   private geodesic: THREE.Mesh;
 
@@ -167,6 +168,19 @@ export class EnvironmentFactory {
       this.voidGroup.add(rail);
     }
 
+    // Active-lane luminous floor guide inside the 3D Z-Corridor
+    this.corridorActiveLane = new THREE.Mesh(
+      new THREE.BoxGeometry(180, 0.04, 1.9),
+      new THREE.MeshBasicMaterial({
+        color: 0x00e5ff,
+        transparent: true,
+        opacity: 0.22
+      })
+    );
+    this.corridorActiveLane.position.set(0, 0.025, 0);
+    this.corridorActiveLane.visible = false;
+    this.voidGroup.add(this.corridorActiveLane);
+
     const polyGeom = new THREE.OctahedronGeometry(1.5, 0);
     const polyMat = new THREE.MeshStandardMaterial({
       color: 0x1c1c46,
@@ -286,7 +300,8 @@ export class EnvironmentFactory {
     shatterWaveX: number,
     shatterWaveTimer: number,
     epilogueMode: boolean,
-    busLayer: 'a' | 'b' = 'a'
+    busLayer: 'a' | 'b' = 'a',
+    corridorZ = 0
   ): void {
     this.group.visible = !epilogueMode;
     if (epilogueMode) return;
@@ -386,6 +401,11 @@ export class EnvironmentFactory {
       for (const rail of this.corridorRails) {
         rail.visible = inCorridor3D;
         rail.position.x = heroX + 60;
+      }
+      this.corridorActiveLane.visible = inCorridor3D;
+      if (inCorridor3D) {
+        this.corridorActiveLane.position.x = heroX + 55;
+        this.corridorActiveLane.position.z = corridorZ;
       }
       for (let i = 0; i < this.polyLandmarks.length; i++) {
         const m = this.polyLandmarks[i];

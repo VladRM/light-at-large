@@ -305,8 +305,18 @@ export class SceneManager {
     this.clearWavePulses();
   }
 
-  public snapCamera(heroX: number, heroY: number, heroZ: number, visualEra: EraId, progress: number): void {
-    if (visualEra === 2) {
+  public snapCamera(
+    heroX: number,
+    heroY: number,
+    heroZ: number,
+    visualEra: EraId,
+    progress: number,
+    inCorridor3D = false
+  ): void {
+    if (inCorridor3D) {
+      this.camPos.set(heroX - 6.8, heroY + 3.2, heroZ * 0.55);
+      this.camLook.set(heroX + 11.0, 2.2, heroZ * 0.25);
+    } else if (visualEra === 2) {
       const mode7 = Math.max(0, (progress - 0.78) / 0.22);
       const layerB = Math.max(0, Math.min(1, -heroZ / 4.4));
       this.camPos.set(
@@ -315,6 +325,9 @@ export class SceneManager {
         17.5 + layerB * 2.2 - mode7 * 2.0
       );
       this.camLook.set(heroX + 6.0 + mode7 * 2.4, 3.2 - layerB * 0.55, heroZ * 0.52);
+    } else if (visualEra === 3) {
+      this.camPos.set(heroX + 2.4, 4.6 + heroY * 0.2, 16.5);
+      this.camLook.set(heroX + 6.8, 3.0 + heroY * 0.18, 0);
     } else {
       this.camPos.set(heroX + 4.8, 3.8 + heroY * 0.15, 16.5);
       this.camLook.set(heroX + 6.0, 3.2, heroZ * 0.45);
@@ -716,6 +729,53 @@ export class SceneManager {
           new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, opacity: 0.85 })
         );
         grp.add(band);
+      } else if (era === 3 && item.visualStyle === 'viewport_frame') {
+        // Ch III Phase 3.4 Receding 1998 Viewport Frame: crisp cyan aperture lip + translucent glass viewport sheen
+        const isLower = item.y < 0.5;
+        const lipY = isLower ? item.h * 0.5 - 0.09 : -item.h * 0.5 + 0.09;
+        const lip = new THREE.Mesh(
+          new THREE.BoxGeometry(item.w + 0.12, 0.18, depth + 0.14),
+          new THREE.MeshBasicMaterial({ color: 0x00e5ff })
+        );
+        lip.position.y = lipY;
+        const bezel = new THREE.Mesh(
+          new THREE.BoxGeometry(item.w + 0.06, 0.36, depth + 0.06),
+          new THREE.MeshBasicMaterial({ color: 0x4b42a8, transparent: true, opacity: 0.42 })
+        );
+        bezel.position.y = isLower ? lipY - 0.24 : lipY + 0.24;
+        grp.add(lip, bezel);
+
+        if (isLower && item.openingHeight && item.openingHeight > 1.0) {
+          const openH = item.openingHeight;
+          const openCenterY = item.h * 0.5 + openH * 0.5;
+          const glass = new THREE.Mesh(
+            new THREE.PlaneGeometry(item.w * 0.94, openH),
+            new THREE.MeshBasicMaterial({
+              color: 0x00e5ff,
+              transparent: true,
+              opacity: 0.08,
+              side: THREE.DoubleSide,
+              depthWrite: false
+            })
+          );
+          glass.position.set(0, openCenterY, -0.04);
+          // Subtle receding scanline frame ticks inside viewport window
+          for (const oy of [-openH * 0.34, openH * 0.34]) {
+            const tick = new THREE.Mesh(
+              new THREE.PlaneGeometry(item.w * 0.78, 0.05),
+              new THREE.MeshBasicMaterial({
+                color: 0x80f4ff,
+                transparent: true,
+                opacity: 0.28,
+                side: THREE.DoubleSide,
+                depthWrite: false
+              })
+            );
+            tick.position.set(0, openCenterY + oy, 0.02);
+            grp.add(tick);
+          }
+          grp.add(glass);
+        }
       }
 
       const wireCol = isRetro
@@ -744,25 +804,160 @@ export class SceneManager {
     }
 
     if (item.kind === 'hazard') {
-      const geom = new THREE.ConeGeometry(item.w * 0.48, item.h, era <= 2 ? 3 : 4);
       const isRetro = item.realityMask === 'retro';
       const isCosmic = item.realityMask === 'cosmic';
       const col = isRetro ? 0x44ff77 : isCosmic ? 0xff4488 : pal.haz;
-      const mat =
-        era === 1
-          ? new THREE.MeshBasicMaterial({ color: 0xffffff })
-          : new THREE.MeshStandardMaterial({
-              color: col,
-              emissive: col,
-              emissiveIntensity: era >= 4 ? 1.1 : 0.42,
-              flatShading: true,
-              transparent: isRetro || isCosmic
-            });
-      const m = new THREE.Mesh(geom, mat);
-      if (item.dir === 'down') m.rotation.z = Math.PI;
-      m.rotation.y = Math.PI / 4;
-      m.position.set(cx, cy, zPos);
-      return { mesh: m };
+
+      // Ch I (1974 CRT): Authentic stark monochrome oscilloscope voltage spike
+      if (era === 1) {
+        const geom = new THREE.ConeGeometry(item.w * 0.48, item.h, 3);
+        const m = new THREE.Mesh(geom, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        if (item.dir === 'down') m.rotation.z = Math.PI;
+        m.rotation.y = Math.PI / 4;
+        m.position.set(cx, cy, zPos);
+        return { mesh: m };
+      }
+
+      const grp = new THREE.Group();
+
+      if (era === 2 && !isRetro && !isCosmic) {
+        // Ch II (1987 Microchip Die): Twin-Prong IC Short-Circuit Spark Gap (|⚡| silhouette, zero triangle cone!)
+        const baseMat = new THREE.MeshStandardMaterial({
+          color: 0x16222c,
+          emissive: 0x26121c,
+          emissiveIntensity: 0.5,
+          roughness: 0.4,
+          metalness: 0.45
+        });
+        const pinMat = new THREE.MeshBasicMaterial({ color: item.busLayer === 'b' ? 0xd88cff : 0xffd24c });
+        const prongMat = new THREE.MeshStandardMaterial({
+          color: 0x7b96a8,
+          emissive: 0x2c4252,
+          emissiveIntensity: 0.45,
+          metalness: 0.78,
+          roughness: 0.25
+        });
+        const glowMat = new THREE.MeshBasicMaterial({ color: 0xff334e });
+        const coreMat = new THREE.MeshBasicMaterial({ color: 0xffe078 });
+
+        // Ceramic IC socket base + solder pads + crimson overheat LED
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.22, 0.72), baseMat);
+        base.position.y = -0.39;
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.76), glowMat);
+        led.position.y = -0.38;
+        grp.add(base, led);
+        for (const sx of [-0.37, 0.37]) {
+          const pin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.78), pinMat);
+          pin.position.set(sx, -0.44, 0);
+          grp.add(pin);
+        }
+
+        // Twin tall metallic vertical electrode prongs (distinct |  | rectangular spark-gap silhouette!)
+        for (const px of [-0.3, 0.3]) {
+          const prong = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.68, 0.24), prongMat);
+          prong.position.set(px, 0.04, 0);
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.28), glowMat);
+          cap.position.set(px, 0.4, 0);
+          grp.add(prong, cap);
+        }
+
+        // Twin horizontal crackling short-circuit plasma bolts arcing across the electrode gap!
+        const arcGrp = new THREE.Group();
+        arcGrp.userData.isArc = true;
+
+        const upperBoltA = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.11, 0.14), glowMat);
+        upperBoltA.position.set(-0.13, 0.36, 0);
+        upperBoltA.rotation.z = 0.28;
+        const upperBoltB = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.11, 0.14), glowMat);
+        upperBoltB.position.set(0.13, 0.32, 0);
+        upperBoltB.rotation.z = -0.32;
+        const upperCore = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.055, 0.18), coreMat);
+        upperCore.position.set(0, 0.35, 0);
+        upperCore.rotation.z = -0.08;
+
+        const lowerBolt = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.09, 0.14), glowMat);
+        lowerBolt.position.set(0, 0.08, 0);
+        lowerBolt.rotation.z = 0.14;
+        const lowerCore = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.045, 0.18), coreMat);
+        lowerCore.position.set(0, 0.08, 0);
+        lowerCore.rotation.z = 0.14;
+
+        arcGrp.add(upperBoltA, upperBoltB, upperCore, lowerBolt, lowerCore);
+        grp.add(arcGrp);
+      } else if (era === 3 && !isRetro && !isCosmic) {
+        // Ch III (1998 3D Engine): Unrendered dark vector shard wrapped in glowing crimson wireframe
+        const base = new THREE.Mesh(
+          new THREE.BoxGeometry(0.84, 0.12, 0.84),
+          new THREE.MeshBasicMaterial({ color: 0x182048 })
+        );
+        base.position.y = -0.44;
+        const shardGeom = new THREE.ConeGeometry(0.4, 0.9, 4);
+        const shard = new THREE.Mesh(
+          shardGeom,
+          new THREE.MeshStandardMaterial({
+            color: 0x161030,
+            emissive: 0x641236,
+            emissiveIntensity: 0.55,
+            flatShading: true
+          })
+        );
+        shard.position.y = 0.04;
+        shard.rotation.y = Math.PI / 4;
+        const wire = new THREE.LineSegments(
+          new THREE.EdgesGeometry(shardGeom),
+          new THREE.LineBasicMaterial({ color: col })
+        );
+        wire.position.copy(shard.position);
+        wire.rotation.copy(shard.rotation);
+        grp.add(base, shard, wire);
+      } else if (era === 4 && !isRetro && !isCosmic) {
+        // Ch IV (2024 Retina): Obsidian Scarcity Needle with glowing rose core vein
+        const needle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.05, 0.34, 0.96, 6),
+          new THREE.MeshStandardMaterial({
+            color: 0x100c1e,
+            emissive: 0x4a102a,
+            emissiveIntensity: 0.55,
+            metalness: 0.82,
+            roughness: 0.2
+          })
+        );
+        const vein = new THREE.Mesh(
+          new THREE.BoxGeometry(0.09, 0.82, 0.32),
+          new THREE.MeshBasicMaterial({ color: col })
+        );
+        vein.position.y = -0.02;
+        grp.add(needle, vein);
+      } else {
+        // Ch V & VI (2038 / ∞ Cosmos): Dissociative Energy Lance
+        const lance = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.44, 0),
+          new THREE.MeshStandardMaterial({
+            color: col,
+            emissive: col,
+            emissiveIntensity: 1.0,
+            transparent: isRetro || isCosmic,
+            opacity: 0.92,
+            flatShading: true
+          })
+        );
+        lance.scale.set(0.62, 1.12, 0.62);
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.32, 0.045, 6, 16),
+          new THREE.MeshBasicMaterial({
+            color: isRetro ? 0x66ff99 : 0xffffff,
+            transparent: isRetro || isCosmic,
+            opacity: 0.85
+          })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = -0.18;
+        grp.add(lance, ring);
+      }
+
+      if (item.dir === 'down') grp.rotation.z = Math.PI;
+      grp.position.set(cx, cy, zPos);
+      return { mesh: grp };
     }
 
     if (item.kind === 'capacitor') {
@@ -772,16 +967,172 @@ export class SceneManager {
           : item.capacitorKind === 'high'
             ? 0xff55cc
             : 0xffd24c;
-      const m = new THREE.Mesh(
-        new THREE.CylinderGeometry(item.w * 0.48, item.w * 0.56, 0.24, 12),
-        new THREE.MeshBasicMaterial({ color: era === 1 ? 0xffffff : col })
-      );
-      m.position.set(cx, item.y + 0.12, zPos);
-      return { mesh: m };
+      if (era === 1) {
+        const m = new THREE.Mesh(
+          new THREE.CylinderGeometry(item.w * 0.48, item.w * 0.56, 0.24, 12),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        m.position.set(cx, item.y + 0.12, zPos);
+        return { mesh: m };
+      }
+
+      const grp = new THREE.Group();
+      const glowMat = new THREE.MeshBasicMaterial({ color: col });
+      const pulseMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide
+      });
+
+      if (era === 2) {
+        // Ch II (1987 Microchip Die): Etched Copper Charge Capacitor Pad with parallel plates & pulsing chevron
+        const bodyMat = new THREE.MeshStandardMaterial({
+          color: 0x102028,
+          emissive: 0x1a3038,
+          emissiveIntensity: 0.4,
+          roughness: 0.45,
+          metalness: 0.45
+        });
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.14, 0.78), bodyMat);
+        base.position.y = 0.07;
+        const core = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.12, 0.56), glowMat);
+        core.position.y = 0.17;
+        const topPlate = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.06, 0.68), bodyMat);
+        topPlate.position.y = 0.25;
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.05, 0.72), glowMat);
+        topRail.position.y = 0.29;
+        // Copper/amethyst solder side pins
+        const pinMat = new THREE.MeshBasicMaterial({ color: item.busLayer === 'b' ? 0xd88cff : 0xffd24c });
+        for (const sx of [-0.6, 0.6]) {
+          const pin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.82), pinMat);
+          pin.position.set(sx, 0.06, 0);
+          grp.add(pin);
+        }
+        // Subtle floating upward charge chevron
+        const chev = new THREE.Group();
+        chev.userData.isPulse = true;
+        chev.userData.baseY = 0.5;
+        const cL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.08), glowMat);
+        cL.position.set(-0.12, 0, 0);
+        cL.rotation.z = 0.52;
+        const cR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.08), glowMat);
+        cR.position.set(0.12, 0, 0);
+        cR.rotation.z = -0.52;
+        chev.add(cL, cR);
+        chev.position.y = 0.5;
+        grp.add(base, core, topPlate, topRail, chev);
+      } else if (era === 3) {
+        // Ch III (1998 3D Engine): Beveled Octagonal Vector Booster Pad with hovering holographic thrust ring
+        const padGeom = new THREE.CylinderGeometry(0.56, 0.68, 0.18, 8);
+        const pad = new THREE.Mesh(
+          padGeom,
+          new THREE.MeshStandardMaterial({
+            color: 0x1c1842,
+            emissive: 0x163864,
+            emissiveIntensity: 0.55,
+            flatShading: true
+          })
+        );
+        pad.position.y = 0.09;
+        const wire = new THREE.LineSegments(
+          new THREE.EdgesGeometry(padGeom),
+          new THREE.LineBasicMaterial({ color: col })
+        );
+        wire.position.y = 0.09;
+        const emitter = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 8), glowMat);
+        emitter.position.y = 0.2;
+        const hoverRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 6, 8), pulseMat);
+        hoverRing.rotation.x = Math.PI / 2;
+        hoverRing.position.y = 0.44;
+        hoverRing.userData.isPulse = true;
+        hoverRing.userData.baseY = 0.44;
+        grp.add(pad, wire, emitter, hoverRing);
+      } else if (era === 4) {
+        // Ch IV (2024 Retina): Obsidian & Golden Photonic Synapse Dome
+        const disc = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.62, 0.7, 0.14, 24),
+          new THREE.MeshStandardMaterial({
+            color: 0x120d22,
+            emissive: 0x422410,
+            emissiveIntensity: 0.4,
+            metalness: 0.85,
+            roughness: 0.18
+          })
+        );
+        disc.position.y = 0.07;
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+          new THREE.MeshStandardMaterial({
+            color: col,
+            emissive: col,
+            emissiveIntensity: 1.0,
+            roughness: 0.15,
+            metalness: 0.35
+          })
+        );
+        dome.position.y = 0.12;
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.04, 8, 24), glowMat);
+        halo.rotation.x = Math.PI / 2;
+        halo.position.y = 0.36;
+        halo.userData.isPulse = true;
+        halo.userData.baseY = 0.36;
+        grp.add(disc, dome, halo);
+      } else if (era === 5) {
+        // Ch V (2038 Veil): Cosmic Gravity Slingshot Cradle with twin curved thrust arcs
+        const cradle = new THREE.Mesh(
+          new THREE.TorusGeometry(0.56, 0.07, 8, 20, Math.PI),
+          new THREE.MeshStandardMaterial({
+            color: 0x14203a,
+            emissive: col,
+            emissiveIntensity: 0.55,
+            metalness: 0.8,
+            roughness: 0.2
+          })
+        );
+        cradle.rotation.z = Math.PI;
+        cradle.position.y = 0.48;
+        const arc = new THREE.Mesh(
+          new THREE.TorusGeometry(0.4, 0.055, 8, 18, Math.PI * 0.85),
+          glowMat
+        );
+        arc.rotation.z = Math.PI + Math.PI * 0.075;
+        arc.position.y = 0.44;
+        arc.userData.isPulse = true;
+        arc.userData.baseY = 0.44;
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), pulseMat);
+        core.position.y = 0.24;
+        grp.add(cradle, arc, core);
+      } else {
+        // Ch VI (∞ Mind at Large): Crystalline Harmonic Resonance Pad
+        const plate = new THREE.Mesh(
+          new THREE.BoxGeometry(1.1, 0.12, 0.82),
+          new THREE.MeshStandardMaterial({
+            color: 0x14182a,
+            emissive: col,
+            emissiveIntensity: 0.55,
+            metalness: 0.75,
+            roughness: 0.2
+          })
+        );
+        plate.position.y = 0.06;
+        const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 8, 24), glowMat);
+        ring1.rotation.x = Math.PI / 2;
+        ring1.position.y = 0.24;
+        const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 6, 4), pulseMat);
+        ring2.rotation.x = Math.PI / 2;
+        ring2.position.y = 0.42;
+        ring2.userData.isPulse = true;
+        ring2.userData.baseY = 0.42;
+        grp.add(plate, ring1, ring2);
+      }
+
+      grp.position.set(cx, item.y, zPos);
+      return { mesh: grp };
     }
 
     if (item.kind === 'relay') {
-      // Hollow pulsing Electric-Cyan / Magenta Target Ring — clearly distinct from solid Gold Qualia!
+      // Visual Clarity Rule: Always HOLLOW pulsing Electric-Cyan / Magenta / Emerald target — unmistakable from solid Gold Qualia!
       const grp = new THREE.Group();
       const col =
         era === 1
@@ -791,45 +1142,143 @@ export class SceneManager {
             : item.relayKind === 'polarity'
               ? 0x44ffaa
               : 0x38f2ff;
-      grp.add(
-        new THREE.Mesh(
-          new THREE.TorusGeometry(0.52, 0.06, 8, 24),
-          new THREE.MeshBasicMaterial({ color: col })
-        ),
-        new THREE.Mesh(
-          new THREE.TorusGeometry(0.28, 0.04, 8, 20),
-          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })
-        )
-      );
+      const ringMat = new THREE.MeshBasicMaterial({ color: col });
+      const innerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 });
+
+      if (era === 1) {
+        grp.add(
+          new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.06, 8, 24), ringMat),
+          new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 8, 20), innerMat)
+        );
+      } else if (era === 2) {
+        // Ch II (1987 Microchip): Octagonal Etched IC Logic Relay with 4 radial copper-cyan pins
+        const outer = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.07, 6, 8), ringMat);
+        const inner = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.045, 6, 8), innerMat);
+        grp.add(outer, inner);
+        for (let a = 0; a < 4; a++) {
+          const ang = (a * Math.PI) / 2;
+          const pin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.1), ringMat);
+          pin.position.set(Math.cos(ang) * 0.62, Math.sin(ang) * 0.62, 0);
+          pin.rotation.z = ang;
+          grp.add(pin);
+        }
+      } else if (era === 3) {
+        // Ch III (1998 3D Engine): Dual Counter-Rotating 3D Axis Vector Gimbal
+        const outer = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.065, 6, 8), ringMat);
+        const gimbal = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.045, 6, 8), innerMat);
+        gimbal.userData.isGimbal = true;
+        grp.add(outer, gimbal);
+        for (let a = 0; a < 4; a++) {
+          const ang = (a * Math.PI) / 2 + Math.PI / 4;
+          const tick = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.08), innerMat);
+          tick.position.set(Math.cos(ang) * 0.56, Math.sin(ang) * 0.56, 0);
+          tick.rotation.z = ang;
+          grp.add(tick);
+        }
+      } else if (era === 4) {
+        // Ch IV (2024 Retina): Smooth Luminous Photonic Synapse Iris with 6 delicate filament spokes
+        const outer = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.06, 10, 28), ringMat);
+        const inner = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.038, 8, 24), innerMat);
+        grp.add(outer, inner);
+        for (let a = 0; a < 6; a++) {
+          const ang = (a * Math.PI) / 3;
+          const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.035, 0.04), innerMat);
+          spoke.position.set(Math.cos(ang) * 0.42, Math.sin(ang) * 0.42, 0);
+          spoke.rotation.z = ang;
+          grp.add(spoke);
+        }
+      } else if (era === 5) {
+        // Ch V (2038 Veil): Starlight Orbital Slingshot Halo with inclined counter-orbit ring
+        const outer = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.055, 10, 28), ringMat);
+        const orbit = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.038, 8, 24), innerMat);
+        orbit.rotation.x = 0.85;
+        orbit.userData.isGimbal = true;
+        grp.add(outer, orbit);
+      } else {
+        // Ch VI (∞ Mind at Large): Superposition Square (1974) + Circle (∞) Hollow Harmonic Ring
+        const circle = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.055, 10, 28), ringMat);
+        const sq = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.045, 6, 4), innerMat);
+        sq.rotation.z = Math.PI / 4;
+        sq.userData.isGimbal = true;
+        grp.add(circle, sq);
+      }
+
       grp.position.set(cx, cy, zPos);
       return { mesh: grp };
     }
 
     if (item.kind === 'qualia') {
-      // Unmistakable SOLID spinning 3D Gold / White Qualia Medallion!
+      // Visual Clarity Rule: Always SOLID SPINNING 3D GOLD / WHITE Gem/Medallion rotating on Y-axis!
       const grp = new THREE.Group();
-      const col = era === 1 ? 0xffffff : 0xffd700;
-      const disc = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.46, 0.46, 0.16, 18),
-        new THREE.MeshStandardMaterial({
-          color: col,
-          emissive: era === 1 ? 0xffffff : 0xffaa00,
-          emissiveIntensity: era === 1 ? 1.0 : 0.78,
-          metalness: 0.85,
-          roughness: 0.2
-        })
-      );
-      disc.rotation.x = Math.PI / 2;
-      const rim = new THREE.Mesh(
-        new THREE.TorusGeometry(0.46, 0.055, 8, 20),
-        new THREE.MeshBasicMaterial({ color: 0xfff5b8 })
-      );
-      const star = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.22, 0),
-        new THREE.MeshBasicMaterial({ color: 0xffffff })
-      );
-      star.scale.set(1, 1, 0.45);
-      grp.add(disc, rim, star);
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: era === 1 ? 0xffffff : 0xffd700,
+        emissive: era === 1 ? 0xffffff : 0xffaa00,
+        emissiveIntensity: era === 1 ? 1.0 : 0.8,
+        metalness: 0.86,
+        roughness: 0.18
+      });
+      const gleamMat = new THREE.MeshBasicMaterial({ color: 0xfff6c2 });
+      const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+      if (era === 1) {
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.16, 4), goldMat);
+        disc.rotation.x = Math.PI / 2;
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.05, 6, 4), whiteMat);
+        grp.add(disc, rim);
+      } else if (era === 2) {
+        // Ch II (1987 Microchip): Solid Hexagonal Gold Data-Packet Wafer Medallion with raised diamond core
+        const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.16, 6), goldMat);
+        hex.rotation.x = Math.PI / 2;
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.055, 6, 6), gleamMat);
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), whiteMat);
+        core.scale.set(1, 1, 0.48);
+        grp.add(hex, rim, core);
+      } else if (era === 3) {
+        // Ch III (1998 3D Engine): Solid Faceted Golden 3D Vector Prism with crisp pale-gold specular edges!
+        const prismGeom = new THREE.OctahedronGeometry(0.46, 0);
+        const prism = new THREE.Mesh(
+          prismGeom,
+          new THREE.MeshStandardMaterial({
+            color: 0xffd700,
+            emissive: 0xffa800,
+            emissiveIntensity: 0.85,
+            metalness: 0.88,
+            roughness: 0.16,
+            flatShading: true
+          })
+        );
+        prism.scale.set(0.86, 1.15, 0.86);
+        const wire = new THREE.LineSegments(
+          new THREE.EdgesGeometry(prismGeom),
+          new THREE.LineBasicMaterial({ color: 0xfff6c2 })
+        );
+        wire.scale.copy(prism.scale);
+        const belt = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.04, 6, 8), gleamMat);
+        belt.rotation.x = Math.PI / 2;
+        grp.add(prism, wire, belt);
+      } else if (era === 4) {
+        // Ch IV (2024 Retina): Radiant Faceted Golden Synapse Core encircled by a tilted golden halo
+        const gem = new THREE.Mesh(new THREE.IcosahedronGeometry(0.38, 1), goldMat);
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.045, 8, 24), gleamMat);
+        halo.rotation.x = 0.6;
+        const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), whiteMat);
+        grp.add(gem, halo, spark);
+      } else if (era === 5) {
+        // Ch V (2038 Veil): Solid 4-Point Celestial Golden Starlight Crystal
+        const vShard = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), goldMat);
+        vShard.scale.set(0.52, 1.38, 0.52);
+        const hShard = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), goldMat);
+        hShard.scale.set(1.38, 0.52, 0.52);
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), whiteMat);
+        grp.add(vShard, hShard, core);
+      } else {
+        // Ch VI (∞ Mind at Large): Solid Golden-White Dodecahedron Gem with pure incandescent core
+        const gem = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), goldMat);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.045, 8, 24), gleamMat);
+        const core = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), whiteMat);
+        grp.add(gem, rim, core);
+      }
+
       grp.position.set(cx, cy, zPos);
       return { mesh: grp };
     }
@@ -987,49 +1436,217 @@ export class SceneManager {
         grp.add(beam, scanPlane, reticle);
         grp.position.set(cx, 0, zPos);
         return { mesh: grp };
+      } else if (item.gateKind === 'z_unfold' && item.requireAperture) {
+        // Ch III Wide 3-Lane 3D Corridor Exit Arch: spans all 3 lanes across Z above a low jumpable pedestal!
+        const spanZ = CORRIDOR_LANE_WIDTH * 3.1;
+        const pedH = item.y;
+        const archH = item.h;
+        const pedGeom = new THREE.BoxGeometry(0.95, pedH, spanZ);
+        const ped = new THREE.Mesh(
+          pedGeom,
+          new THREE.MeshStandardMaterial({
+            color: 0x1a1438,
+            emissive: 0x552414,
+            emissiveIntensity: 0.45,
+            flatShading: true
+          })
+        );
+        ped.position.y = pedH * 0.5;
+        const pedWire = new THREE.LineSegments(
+          new THREE.EdgesGeometry(pedGeom),
+          new THREE.LineBasicMaterial({ color: col })
+        );
+        pedWire.position.y = pedH * 0.5;
+        const collar = new THREE.Mesh(
+          new THREE.BoxGeometry(1.12, 0.14, spanZ + 0.12),
+          new THREE.MeshBasicMaterial({ color: col })
+        );
+        collar.position.y = pedH - 0.04;
+
+        // Left, right, and top glowing viewport arch beams spanning all 3 lanes
+        const archMat = new THREE.MeshBasicMaterial({ color: col });
+        for (const sz of [-spanZ * 0.5, spanZ * 0.5]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, archH, 0.32), archMat);
+          post.position.set(0, pedH + archH * 0.5, sz);
+          grp.add(post);
+        }
+        const topBeam = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, spanZ + 0.32), archMat);
+        topBeam.position.set(0, pedH + archH, 0);
+        const sheet = new THREE.Mesh(
+          new THREE.PlaneGeometry(spanZ, archH),
+          new THREE.MeshBasicMaterial({
+            color: col,
+            transparent: true,
+            opacity: 0.16,
+            side: THREE.DoubleSide
+          })
+        );
+        sheet.rotation.y = Math.PI / 2;
+        sheet.position.set(0, pedH + archH * 0.5, 0);
+        grp.add(ped, pedWire, collar, topBeam, sheet);
+        grp.position.set(cx, 0, 0);
+        return { mesh: grp };
       } else {
         const ringCenterY = item.requireAperture ? item.y + item.h * 0.5 : Math.max(2.2, cy);
         const ringTall = item.requireAperture
           ? Math.min(item.h * 0.96, item.gateKind === 'chapter_aperture' ? 4.2 : 2.85)
           : tall;
-        const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(ringTall * 0.44, 0.13, 10, 28),
-          new THREE.MeshBasicMaterial({ color: col })
-        );
-        ring.scale.set(0.45, 1.0, 1.0);
-        const glow = new THREE.Mesh(
-          new THREE.PlaneGeometry(ringTall * 0.36, ringTall * 0.84),
-          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
-        );
-        grp.add(ring, glow);
 
-        // Solid emitter pedestal beneath elevated jump-through portals (y = 0 .. item.y)
-        if (item.requireAperture && item.y > 0.1) {
-          const pedH = item.y;
-          const pedGeom = new THREE.BoxGeometry(1.06, pedH, 0.72);
-          const pedMat =
-            era === 1
-              ? new THREE.MeshBasicMaterial({ color: 0x06160a })
-              : new THREE.MeshStandardMaterial({
-                  color: 0x0d1b24,
-                  emissive: 0x1a1426,
-                  emissiveIntensity: 0.45,
-                  roughness: 0.45,
-                  metalness: 0.4
-                });
-          const ped = new THREE.Mesh(pedGeom, pedMat);
-          ped.position.y = -ringCenterY + pedH * 0.5;
-          const pedWire = new THREE.LineSegments(
-            new THREE.EdgesGeometry(pedGeom),
-            new THREE.LineBasicMaterial({ color: col })
+        const glowMat = new THREE.MeshBasicMaterial({ color: col });
+        const fieldMat = new THREE.MeshBasicMaterial({
+          color: col,
+          transparent: true,
+          opacity: 0.22,
+          side: THREE.DoubleSide
+        });
+
+        if (era === 1) {
+          // Ch I (1974 CRT): Stark monochrome phosphor oscilloscope gate
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.44, 0.13, 10, 28), glowMat);
+          ring.scale.set(0.45, 1.0, 1.0);
+          const glow = new THREE.Mesh(new THREE.PlaneGeometry(ringTall * 0.36, ringTall * 0.84), fieldMat);
+          grp.add(ring, glow);
+        } else if (era === 2) {
+          // Ch II (1987 Microchip Die): Architectural IC Gate Frame — twin ceramic-copper columns + beveled header + data field!
+          const frameW = 1.28;
+          const colMat = new THREE.MeshStandardMaterial({
+            color: 0x10222a,
+            emissive: 0x1a2838,
+            emissiveIntensity: 0.45,
+            roughness: 0.4,
+            metalness: 0.45
+          });
+          for (const sx of [-frameW * 0.42, frameW * 0.42]) {
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.22, ringTall, 0.68), colMat);
+            pillar.position.x = sx;
+            const trace = new THREE.Mesh(new THREE.BoxGeometry(0.09, ringTall - 0.18, 0.74), glowMat);
+            trace.position.x = sx * 0.72;
+            grp.add(pillar, trace);
+          }
+          // Top & bottom etched IC bridge headers
+          for (const ry of [-ringTall * 0.48, ringTall * 0.48]) {
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(frameW + 0.18, 0.2, 0.76), colMat);
+            cap.position.y = ry;
+            const capEdge = new THREE.Mesh(new THREE.BoxGeometry(frameW + 0.22, 0.08, 0.8), glowMat);
+            capEdge.position.y = ry;
+            grp.add(cap, capEdge);
+          }
+          const field = new THREE.Mesh(new THREE.PlaneGeometry(frameW * 0.68, ringTall * 0.9), fieldMat);
+          grp.add(field);
+        } else if (era === 3) {
+          // Ch III (1998 3D Engine): Crisp Octagonal Beveled 3D Vector Portal (Half-Life / Unreal / Wipeout vibe!)
+          const outerOct = new THREE.Mesh(
+            new THREE.TorusGeometry(ringTall * 0.47, 0.16, 6, 8),
+            new THREE.MeshStandardMaterial({
+              color: 0x1b1844,
+              emissive: 0x123258,
+              emissiveIntensity: 0.55,
+              flatShading: true
+            })
           );
-          pedWire.position.y = ped.position.y;
-          const collar = new THREE.Mesh(
-            new THREE.BoxGeometry(1.22, 0.14, 0.82),
-            new THREE.MeshBasicMaterial({ color: col })
+          outerOct.scale.set(0.5, 1.0, 1.0);
+          const innerOct = new THREE.Mesh(
+            new THREE.TorusGeometry(ringTall * 0.41, 0.08, 6, 8),
+            glowMat
           );
-          collar.position.y = -ringCenterY + pedH - 0.05;
-          grp.add(ped, pedWire, collar);
+          innerOct.scale.set(0.48, 1.0, 1.0);
+          // Angled twin 3D stabilizer pylons
+          for (const sx of [-0.58, 0.58]) {
+            const pylon = new THREE.Mesh(
+              new THREE.BoxGeometry(0.16, ringTall * 0.55, 0.64),
+              new THREE.MeshStandardMaterial({
+                color: 0x181438,
+                emissive: col,
+                emissiveIntensity: 0.25,
+                flatShading: true
+              })
+            );
+            pylon.position.x = sx;
+            grp.add(pylon);
+          }
+          const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.41, 8), fieldMat);
+          field.scale.set(0.48, 1.0, 1.0);
+          grp.add(outerOct, innerOct, field);
+        } else if (era === 4) {
+          // Ch IV (2024 Retina): Sleek Obsidian & Gold Optical Lens Iris Gate
+          const bezel = new THREE.Mesh(
+            new THREE.TorusGeometry(ringTall * 0.46, 0.16, 12, 32),
+            new THREE.MeshStandardMaterial({
+              color: 0x100c1e,
+              emissive: 0x3a2010,
+              emissiveIntensity: 0.45,
+              metalness: 0.88,
+              roughness: 0.16
+            })
+          );
+          bezel.scale.set(0.46, 1.0, 1.0);
+          const innerRing = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.4, 0.075, 10, 32), glowMat);
+          innerRing.scale.set(0.46, 1.0, 1.0);
+          const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.4, 28), fieldMat);
+          field.scale.set(0.46, 1.0, 1.0);
+          grp.add(bezel, innerRing, field);
+        } else if (era === 5) {
+          // Ch V (2038 Veil): Concentric Cosmic Membrane Aperture
+          const outer = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.48, 0.09, 10, 32), glowMat);
+          outer.scale.set(0.48, 1.0, 1.0);
+          const inner = new THREE.Mesh(
+            new THREE.TorusGeometry(ringTall * 0.37, 0.055, 8, 6),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.82 })
+          );
+          inner.scale.set(0.48, 1.0, 1.0);
+          inner.userData.isSpinRing = true;
+          const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.44, 28), fieldMat);
+          field.scale.set(0.48, 1.0, 1.0);
+          grp.add(outer, inner, field);
+        } else {
+          // Ch VI (∞ Mind at Large): Superposition Dual-Frame Gate (1974 Square + ∞ Cosmic Circle)
+          const sq = new THREE.Mesh(
+            new THREE.TorusGeometry(ringTall * 0.48, 0.09, 6, 4),
+            new THREE.MeshBasicMaterial({ color: 0x44ff77 })
+          );
+          sq.rotation.z = Math.PI / 4;
+          sq.scale.set(0.48, 1.0, 1.0);
+          const circ = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.4, 0.08, 10, 32), glowMat);
+          circ.scale.set(0.48, 1.0, 1.0);
+          const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.4, 28), fieldMat);
+          field.scale.set(0.48, 1.0, 1.0);
+          grp.add(sq, circ, field);
+        }
+
+        // Solid emitter pedestal: floor-mounted (dir='up') OR ceiling-mounted (dir='down' for inverted gravity!)
+        if (item.requireAperture) {
+          const isCeil = item.dir === 'down';
+          const pedH = isCeil ? Math.max(0.25, 8.6 - (item.y + item.h)) : item.y;
+          if (pedH > 0.1) {
+            const pedGeom = new THREE.BoxGeometry(1.06, pedH, 0.72);
+            const pedMat =
+              era === 1
+                ? new THREE.MeshBasicMaterial({ color: 0x06160a })
+                : new THREE.MeshStandardMaterial({
+                    color: 0x0d1b24,
+                    emissive: 0x1a1426,
+                    emissiveIntensity: 0.45,
+                    roughness: 0.45,
+                    metalness: 0.4
+                  });
+            const ped = new THREE.Mesh(pedGeom, pedMat);
+            ped.position.y = isCeil
+              ? (item.y + item.h + pedH * 0.5) - ringCenterY
+              : -ringCenterY + pedH * 0.5;
+            const pedWire = new THREE.LineSegments(
+              new THREE.EdgesGeometry(pedGeom),
+              new THREE.LineBasicMaterial({ color: col })
+            );
+            pedWire.position.y = ped.position.y;
+            const collar = new THREE.Mesh(
+              new THREE.BoxGeometry(1.22, 0.14, 0.82),
+              new THREE.MeshBasicMaterial({ color: col })
+            );
+            collar.position.y = isCeil
+              ? (item.y + item.h + 0.05) - ringCenterY
+              : -ringCenterY + pedH - 0.05;
+            grp.add(ped, pedWire, collar);
+          }
         }
 
         // Ch II Silicon Via / Return Via: physical Z-axis copper/violet trace conduit linking Trace A (z=0) & Trace B (z=-4.4)!
@@ -1065,18 +1682,58 @@ export class SceneManager {
       const lanes = item.lanes ?? [0];
       const isLow = item.corridorKind === 'low_bar';
       for (const lane of lanes) {
-        const h = isLow ? 0.9 : 3.4;
-        const m = new THREE.Mesh(
-          new THREE.BoxGeometry(0.9, h, CORRIDOR_LANE_WIDTH * 0.8),
-          new THREE.MeshStandardMaterial({
-            color: isLow ? 0xffd24c : 0xff3b7d,
-            emissive: isLow ? 0xff9900 : 0xff1855,
-            emissiveIntensity: 0.85,
+        const laneZ = lane * CORRIDOR_LANE_WIDTH;
+        if (isLow) {
+          // 1998 Laser Scan Bar: dark emitter posts framing a crisp glowing amber-gold jump bar!
+          const barW = CORRIDOR_LANE_WIDTH * 0.88;
+          const beam = new THREE.Mesh(
+            new THREE.BoxGeometry(0.45, 0.28, barW),
+            new THREE.MeshBasicMaterial({ color: 0xffd24c })
+          );
+          beam.position.set(0, 0.62, laneZ);
+          const lowerWash = new THREE.Mesh(
+            new THREE.BoxGeometry(0.28, 0.52, barW * 0.94),
+            new THREE.MeshBasicMaterial({ color: 0xff8822, transparent: true, opacity: 0.34 })
+          );
+          lowerWash.position.set(0, 0.28, laneZ);
+          const postMat = new THREE.MeshStandardMaterial({
+            color: 0x1a183c,
+            emissive: 0x4a3418,
+            emissiveIntensity: 0.5,
             flatShading: true
-          })
-        );
-        m.position.set(0, h * 0.5, lane * CORRIDOR_LANE_WIDTH);
-        grp.add(m);
+          });
+          for (const pz of [-barW * 0.48, barW * 0.48]) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.24), postMat);
+            post.position.set(0, 0.45, laneZ + pz);
+            grp.add(post);
+          }
+          grp.add(beam, lowerWash);
+        } else {
+          // 1998 3D Vector Monolith Wall: matte dark indigo-crimson block wrapped in razor-sharp crimson wireframe!
+          const h = 3.4;
+          const boxGeom = new THREE.BoxGeometry(0.92, h, CORRIDOR_LANE_WIDTH * 0.82);
+          const wall = new THREE.Mesh(
+            boxGeom,
+            new THREE.MeshStandardMaterial({
+              color: 0x1a1034,
+              emissive: 0x6e1438,
+              emissiveIntensity: 0.65,
+              flatShading: true
+            })
+          );
+          wall.position.set(0, h * 0.5, laneZ);
+          const wire = new THREE.LineSegments(
+            new THREE.EdgesGeometry(boxGeom),
+            new THREE.LineBasicMaterial({ color: 0xff3b7d })
+          );
+          wire.position.copy(wall.position);
+          const topCap = new THREE.Mesh(
+            new THREE.BoxGeometry(0.98, 0.16, CORRIDOR_LANE_WIDTH * 0.86),
+            new THREE.MeshBasicMaterial({ color: 0xff4c8b })
+          );
+          topCap.position.set(0, h - 0.08, laneZ);
+          grp.add(wall, wire, topCap);
+        }
       }
       grp.position.set(cx, 0, 0);
       return { mesh: grp };
@@ -1267,13 +1924,9 @@ export class SceneManager {
     this.skyMat.uniforms.uEpilogue.value = 0.0;
 
     // 1. Hero: Particle Square OR Uncollapsed Wave Ribbon!
-    let hx = hero.x + 0.5;
-    let hy = hero.y + 0.5;
+    const hx = hero.x + 0.5;
+    const hy = hero.y + 0.5;
     const hz = hero.z;
-    if (visualEra === 3 && !hero.waveForm) {
-      hx = Math.round(hx * 24) / 24;
-      hy = Math.round(hy * 24) / 24;
-    }
 
     const blinkHide = hero.invulnTimer > 0 && Math.floor(time * 24) % 2 === 1;
     this.heroGroup.visible = hero.alive && !hero.waveForm && !blinkHide;
@@ -1421,20 +2074,56 @@ export class SceneManager {
         }
       }
 
-      // Ch III OBSERVER PLATFORMS: wireframe outline materializes into solid shaded 3D block as hero approaches!
+      // Ch III OBSERVER PLATFORMS: wireframe outline flares bright white-cyan as it locks into solid 3D geometry!
       if (it.observerMaterialize && v.solidMat && typeof v.solidMat.opacity === 'number') {
         const distAhead = it.x - hero.x;
-        const t = Math.max(0, Math.min(1, 1 - (distAhead - 5.0) / 8.0));
+        const t = Math.max(0, Math.min(1, 1 - (distAhead - 5.0) / 8.5));
         v.solidMat.opacity = 0.06 + t * 0.94;
+        for (const child of v.mesh.children) {
+          if ((child as THREE.LineSegments).isLineSegments) {
+            const lm = (child as THREE.LineSegments).material as THREE.LineBasicMaterial;
+            if (t > 0.15 && t < 0.88) lm.color.setHex(0xa8fcff);
+            else if (t >= 0.88) lm.color.setHex(0x00e5ff);
+            else lm.color.setHex(0x2884a8);
+          }
+        }
       }
 
       if (it.kind === 'qualia') {
         v.mesh.rotation.y = time * 3.2;
         v.mesh.position.y = v.baseY + Math.sin(time * 3.8 + it.id) * 0.14;
+      } else if (it.kind === 'hazard' && visualEra === 2) {
+        // Subtle 1987 chip-clock electrical crackle on Short-Circuit Arcs
+        for (const child of v.mesh.children) {
+          if (child.userData.isArc) {
+            const tick = Math.floor(time * 16 + it.id * 3);
+            child.scale.x = tick % 2 === 0 ? 1 : -1;
+            child.scale.y = 0.9 + (tick % 3) * 0.08;
+          }
+        }
+      } else if (it.kind === 'capacitor') {
+        for (const child of v.mesh.children) {
+          if (child.userData.isPulse) {
+            const by = (child.userData.baseY as number) ?? 0.44;
+            child.position.y = by + Math.sin(time * 5.2 + it.id) * 0.08;
+            child.scale.setScalar(1.0 + spectrum.bass * 0.18);
+          }
+        }
       } else if (it.kind === 'relay' || it.kind === 'resonance_target') {
         v.mesh.rotation.z = time * 2.6;
         v.mesh.scale.setScalar(it.triggered ? 0.01 : 1.0 + spectrum.bass * 0.2);
+        for (const child of v.mesh.children) {
+          if (child.userData.isGimbal) {
+            child.rotation.x = time * 3.4 + it.id;
+            child.rotation.y = time * 2.4;
+          }
+        }
       } else if (it.kind === 'gate') {
+        for (const child of v.mesh.children) {
+          if (child.userData.isSpinRing) {
+            child.rotation.z = time * 1.4;
+          }
+        }
         if (
           it.requireAperture ||
           it.gateKind === 'double_slit' ||
@@ -1489,7 +2178,8 @@ export class SceneManager {
       hero.shatterWaveX,
       hero.shatterWaveTimer,
       false,
-      hero.busLayer
+      hero.busLayer,
+      hero.corridorZOffset
     );
     this.veil.update(dt, time, hero.x, spectrum.bass, veilMembranesLeft, Boolean(chapter.hasVeil) && progress > 0.1);
     this.particles.update(dt * hero.timeScale);

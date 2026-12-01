@@ -15,7 +15,7 @@ export const CH3_META: ChapterMeta = {
   interludeProse:
     'Flat circuits gave way to simulated 3D space. Here, wireframe outlines solidify beneath your gaze—revealing that "solid matter" and "down" are only math computed for an observer.',
   controls: [
-    { keys: 'SPACE / CLICK', action: 'Jump, trigger Relays & surf smoothly in Wave Form' },
+    { keys: 'SPACE / CLICK', action: 'Jump through portals, trigger Relays & surf smoothly in Wave Form' },
     { keys: 'A / D  or  ← / →', action: 'Switch Left / Center / Right lanes inside the 3D Z-Corridor' }
   ]
 };
@@ -23,58 +23,149 @@ export const CH3_META: ChapterMeta = {
 export function buildChapter3(): CompiledChapter {
   const b = new ChapterBuilder(CH3_META);
 
-  b.phase('3.1', 'OBSERVER PLATFORMS', 0, 20, 'Wireframe platforms solidify as light approaches — observer-rendered reality.', () => {
-    b.transmit(0.5, 16.0, 'RENDER_98', 'Z-BUFFER ONLINE. GEOMETRY MATERIALIZES ONLY UNDER OBSERVATION.');
-    b.hint(1.5, 'WIREFRAME PLATFORMS SOLIDIFY AS YOU APPROACH');
-    b.hazard(4.2, 0, 2);
-    b.stairs(6.8, 3, 0.85, 2.9, 2.6, { floating: true, observerMaterialize: true, qualiaOnTop: true });
-    b.relay(13.8, 3.1, 'excite');
-    b.hazard(13.8, 0, 3);
-    b.substrate(15.8, 2.2, 3.8, 0.65, { observerMaterialize: true, bobAmp: 0.3, bobFreq: 3.4, bobPhase: 0 });
-  });
+  // Phase 3.1 — THE OBSERVER CONE · Beats 0 – 20
+  b.phase(
+    '3.1',
+    'THE OBSERVER CONE',
+    0,
+    20,
+    'Ghostly cyan wireframes solidify into shaded 3D polygons as your light observes them—above unrendered floor shards.',
+    () => {
+      b.transmit(0.5, 19.5, 'RENDER_98', 'Z-BUFFER ONLINE. GEOMETRY MATERIALIZES ONLY UNDER OBSERVATION.');
+      b.hint(1.5, 'WIREFRAME PLATFORMS SOLIDIFY AS YOUR LIGHT APPROACHES');
 
-  b.phase('3.2', 'SIGNED GRAVITY', 21, 39, 'Proving "down" is merely a signed variable in memory.', () => {
-    b.transmit(20.5, 37.0, 'RENDER_98', 'Y-AXIS INVERTED (g = -g). WAIT — WHO IS OBSERVING THIS FRAME?');
-    b.gate(21.2, 'invert_y', 2.6);
-    b.ceilingHazard(24.8, 1);
-    b.qualia(27.2, 7.1);
-    b.ceilingSubstrate(28.2, 3.6, 1.1, { observerMaterialize: true });
-    b.gate(31.2, 'restore_y', 5.4);
-    b.hazard(34.2, 0, 2);
-    b.capacitor(36.8, 0, 'boost');
-  });
+      // Crisp opening vector shard wake-up jump
+      b.hazard(4.0, 0, 2);
 
-  b.phase('3.3', 'Z-AXIS FOLD', 40, 68, 'The flat screen pivots 90° into a clean 3-lane 3D vector corridor.', () => {
-    b.transmit(40.0, 63.0, 'RENDER_98', 'CAMERA PIVOT ENGAGED. THE OBSERVER JUST STEPPED BEHIND YOU.');
-    b.hint(39.0, '3D CORRIDOR — USE A/D OR ←/→ FOR LANES · SPACE TO JUMP LOW BARS');
-    b.gate(40.2, 'z_fold');
-    b.gate(41.2, 'overclock');
+      // Ascending 3-step Observer Wireframe staircase suspended over unrendered floor shards
+      b.substrate(6.1, 1.0, 3.6, 0.65, { observerMaterialize: true });
+      b.hazard(6.3, 0, 2);
+      b.substrate(7.6, 1.8, 3.6, 0.65, { observerMaterialize: true });
+      b.hazard(7.8, 0, 2);
+      b.substrate(9.1, 2.6, 3.8, 0.65, { observerMaterialize: true });
+      b.hazard(9.3, 0, 2);
+      // Qualia #1 (OBSERVER VERTEX) crowning the materialized wireframe peak
+      b.qualia(9.45, 3.55);
 
-    b.corridorObstacle(44.2, [0], 'wall');
-    b.corridorObstacle(47.2, [-1, 1], 'wall');
-    b.qualia(47.2, 0.45);
-    b.corridorObstacle(50.2, [-1, 0, 1], 'low_bar');
-    b.corridorObstacle(53.2, [0, 1], 'wall');
-    b.corridorObstacle(56.2, [-1, 0], 'wall');
-    b.corridorObstacle(59.2, [-1, 0, 1], 'low_bar');
-    b.corridorObstacle(62.2, [0], 'wall');
-    b.corridorObstacle(65.0, [-1, 1], 'wall');
+      // Mid-Air Vector Relay over a 3-wide unrendered void onto a bobbing Observer Span
+      b.hazard(11.1, 0, 3);
+      b.relay(11.4, 2.3, 'excite');
+      b.substrate(12.9, 2.0, 3.8, 0.65, {
+        observerMaterialize: true,
+        bobAmp: 0.22,
+        bobFreq: 3.4,
+        bobPhase: 0
+      });
+      b.hazard(13.1, 0, 2);
 
-    b.gate(67.8, 'z_unfold');
-    b.gate(68.4, 'normal_clock');
-  });
+      // High Vector Capacitor launches over shards onto a high Observer Sky-Register feeding the Sign-Flip Portal
+      b.capacitor(15.8, 0, 'high');
+      b.hazard(16.5, 0, 3);
+      b.substrate(17.3, 2.4, 3.8, 0.65, { observerMaterialize: true });
+    }
+  );
 
-  b.phase('3.4', 'VECTOR WAVE ESCAPE', 69, 88, 'Dissolve back into Wave Form to leave the rendered 3D engine behind.', () => {
-    b.transmit(69.5, 86.0, 'SIGNAL', 'The polygons are thinning. Something living is waiting on the other side of the glass.');
-    b.hint(69.5, 'WAVE FORM — HOLD SPACE / CLICK TO GLIDE THROUGH THE ARCHES');
-    b.gate(70.5, 'double_slit');
-    b.gate(71.5, 'overclock');
+  // Phase 3.2 — SIGNED GRAVITY (g = -g) · Beats 20 – 40
+  b.phase(
+    '3.2',
+    'SIGNED GRAVITY (g = -g)',
+    20,
+    40,
+    'Inverting the Y-axis proves "up" and "down" are only signed variables in memory—with inverted Observer Platforms and a ceiling Restore Portal.',
+    () => {
+      b.transmit(20.0, 39.5, 'RENDER_98', 'Y-AXIS INVERTED (g = -g). WAIT — WHO IS OBSERVING THIS FRAME?');
+      b.hint(20.0, 'JUMP THROUGH PORTAL TO INVERT GRAVITY — JUMP DOWNWARD FROM CEILING');
 
-    b.waveChannel(74.8, 2.2, 4.0, 1.5);
-    b.substrate(77.6, 3.3, 1.5, 1.2, { bobAmp: 0.95, bobFreq: 3.3, bobPhase: 0.5 });
-    b.waveChannel(80.6, 1.2, 4.0, 1.5);
-    b.waveChannel(84.0, 2.8, 4.0, 1.5);
-  });
+      // Elevated Coordinate Sign-Flip Portal (jump through to invert g = -1!)
+      b.gate(20.5, 'invert_y', 1.25, 2.9, true);
 
-  return b.compile(88);
+      // First downward ceiling jump over vector shards
+      b.ceilingHazard(24.0, 2);
+
+      // Descending inverted Observer Platforms hanging below ceiling shards (Qualia #2: SIGNED VECTOR)
+      b.substrate(26.2, 6.1, 3.8, 0.65, { observerMaterialize: true });
+      b.ceilingHazard(26.4, 2);
+      b.substrate(27.7, 5.3, 4.0, 0.65, { observerMaterialize: true });
+      b.ceilingHazard(27.9, 2);
+      b.qualia(28.05, 4.3);
+
+      // Inverted Mid-Air Vector Relay over a 3-wide ceiling shard bank onto an inverted bobbing Observer Span
+      b.ceilingHazard(30.5, 3);
+      b.relay(30.8, 5.3, 'excite');
+      b.substrate(32.3, 5.4, 3.8, 0.65, {
+        observerMaterialize: true,
+        bobAmp: 0.22,
+        bobFreq: 3.4,
+        bobPhase: 1.2
+      });
+      b.ceilingHazard(32.5, 2);
+
+      // Final inverted ceiling shard pair leading into the ceiling-mounted Restore Portal
+      b.ceilingHazard(35.2, 2);
+
+      // Ceiling-mounted Restore-Gravity Portal (jump downward off the ceiling through the golden ring!)
+      b.gate(37.6, 'restore_y', 4.45, 2.9, true, 'down');
+    }
+  );
+
+  // Phase 3.3 — THE THIRD AXIS (Z-CORRIDOR) · Beats 40 – 70
+  b.phase(
+    '3.3',
+    'THE THIRD AXIS (Z-CORRIDOR)',
+    40,
+    70,
+    'The flat screen pivots 90° behind you into an escalating 3-lane 3D vector speedway culminating in the vanishing-point Qualia.',
+    () => {
+      b.transmit(40.5, 55.0, 'RENDER_98', 'CAMERA PIVOT ENGAGED. THE OBSERVER JUST STEPPED BEHIND YOU.');
+      b.transmit(55.5, 69.5, 'RENDER_98', 'DEPTH IS NOT OUT THERE. IT IS COMPUTED IN HERE.');
+      b.hint(40.0, '3D Z-CORRIDOR — A/D OR ←/→ SWITCH LANES · SPACE JUMPS LOW SCAN BARS');
+
+      // Elevated Z-Axis Fold Portal (jump through to pivot 90° into the 3D vector corridor!)
+      b.gate(41.0, 'z_fold', 1.25, 2.9, true);
+
+      // Escalating 11-obstacle 3-lane vector choreography
+      b.corridorObstacle(44.2, [0], 'wall');          // Dodge Left or Right
+      b.corridorObstacle(46.4, [-1, 1], 'wall');      // Thread Center
+      b.corridorObstacle(48.6, [-1, 0, 1], 'low_bar');// Jump horizontal laser scan bar
+      b.corridorObstacle(50.8, [0, 1], 'wall');       // Chicane Left
+      b.corridorObstacle(52.8, [-1, 0], 'wall');      // Rapid S-chicane across to Right
+      b.corridorObstacle(55.0, [-1, 0, 1], 'low_bar');// Jump laser scan bar
+      b.corridorObstacle(57.0, [-1, 0], 'wall');      // Hold Right
+      b.corridorObstacle(59.0, [-1, 1], 'wall');      // Snap Center
+      b.corridorObstacle(61.0, [0, 1], 'wall');       // Snap Left
+      b.corridorObstacle(63.0, [-1, 0, 1], 'low_bar');// Jump while realigning Center
+      // Vanishing-Point Center Gate holding Qualia #3 (3D VECTOR PRISM) dead-center!
+      b.corridorObstacle(65.4, [-1, 1], 'wall');
+      b.qualia(65.4, 0.55);
+
+      // Wide 3-Lane Z-Unfold Exit Arch (jump cleanly over the low 3-lane pedestal to unfold back to 2D!)
+      b.gate(68.5, 'z_unfold', 1.25, 3.2, true);
+    }
+  );
+
+  // Phase 3.4 — BREAKING THE VIEWPORT · Beats 70 – 90
+  b.phase(
+    '3.4',
+    'BREAKING THE VIEWPORT',
+    70,
+    90,
+    'Uncollapse into Wave Form to weave through 5 tight receding 1998 Viewport Frames straight out of the monitor glass.',
+    () => {
+      b.transmit(70.5, 89.5, 'SIGNAL', 'The polygons are thinning. Something living is waiting on the other side of the glass.');
+      b.hint(70.5, 'JUMP THROUGH APERTURE — WEAVE THE RECEDING VIEWPORT FRAMES');
+
+      // Elevated Viewport Double-Slit Aperture (jump through to uncollapse into dual-strand cyan-violet Wave!)
+      b.gate(71.2, 'double_slit', 1.35, 3.5, true);
+
+      // Five tight receding 1998 Viewport Frames (3.0–3.1u openings, bold crest/trough sweeps)
+      b.waveChannel(74.0, 1.0, 3.1, 1.5, { visualStyle: 'viewport_frame' }); // Frame 1: Low (1.0..4.1)
+      b.waveChannel(76.8, 4.1, 3.1, 1.5, { visualStyle: 'viewport_frame' }); // Frame 2: High (4.1..7.2)
+      b.waveChannel(79.6, 0.8, 3.0, 1.5, { visualStyle: 'viewport_frame' }); // Frame 3: Deep Low (0.8..3.8)
+      b.waveChannel(82.4, 3.9, 3.0, 1.5, { visualStyle: 'viewport_frame' }); // Frame 4: High (3.9..6.9)
+      b.waveChannel(85.2, 2.4, 3.1, 1.5, { visualStyle: 'viewport_frame' }); // Frame 5: Vanishing Center (2.4..5.5)
+    }
+  );
+
+  // Elevated Monitor Glass Exit Aperture (fly cleanly through into 2024 · THE RETINA!)
+  return b.compile(90, false, { y: 1.4, h: 4.4, requireAperture: true });
 }

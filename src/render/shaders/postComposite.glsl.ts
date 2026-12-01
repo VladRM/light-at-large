@@ -119,13 +119,15 @@ vec3 shade1987Chip(vec2 uv) {
   return col * scan;
 }
 
-vec3 shade1998PS1(vec2 uv) {
-  vec2 pix = vec2(520.0, 292.0);
-  vec2 puv = (floor(uv * pix) + 0.5) / pix;
-  vec3 col = texture2D(tScene, puv).rgb;
-  float d = (bayer4x4(gl_FragCoord.xy) - 0.5) / 16.0;
-  col = floor(clamp(col + d, 0.0, 1.0) * 20.0 + 0.5) / 20.0;
-  return col;
+vec3 shade19983dfx(vec2 uv) {
+  // 1998 3dfx Voodoo / Half-Life / Unreal era: crisp native-res hardware-accelerated 3D!
+  // Smooth bilinear clarity + subtle selective glow + ultra-fine 16-bit micro-dither patina.
+  vec3 col = texture2D(tScene, uv).rgb;
+  col += sampleGlow(uv, 3.2 + uBass * 1.6, 0.52) * 0.42;
+  float d = (bayer4x4(gl_FragCoord.xy) - 0.5) / 56.0;
+  col = floor(clamp(col + d, 0.0, 1.0) * 56.0 + 0.5) / 56.0;
+  vec2 dir = uv - 0.5;
+  return col * (1.0 - dot(dir, dir) * 0.24);
 }
 
 vec3 shade2024Retina(vec2 uv) {
@@ -187,7 +189,7 @@ void main() {
   vec3 col = vec3(0.0);
   if (uEra < 1.5) col = shade1974CRT(uv, smoothstep(0.82, 0.99, uProgress));
   else if (uEra < 2.5) col = shade1987Chip(uv);
-  else if (uEra < 3.5) col = shade1998PS1(uv);
+  else if (uEra < 3.5) col = shade19983dfx(uv);
   else if (uEra < 4.5) col = shade2024Retina(uv);
   else if (uEra < 5.5) col = shade2038Cosmos(uv);
   else {

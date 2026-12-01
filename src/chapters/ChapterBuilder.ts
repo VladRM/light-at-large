@@ -189,7 +189,8 @@ export class ChapterBuilder {
     gateKind: GateKind,
     y = 1.4,
     h = 6.5,
-    requireAperture = false
+    requireAperture = false,
+    dir: 'up' | 'down' = 'up'
   ): this {
     this.items.push({
       id: this.nextId++,
@@ -199,6 +200,7 @@ export class ChapterBuilder {
       y,
       w: 1.25,
       h,
+      dir,
       gateKind,
       requireAperture,
       busLayer: 'both',
@@ -268,9 +270,11 @@ export class ChapterBuilder {
   ): this {
     const x = this.bx(beat);
     if (gapBottom > 0.3) {
+      const withOpening =
+        opts.visualStyle === 'interference_fringe' || opts.visualStyle === 'viewport_frame';
       this.substrateAtX(x, 0, width, gapBottom, {
         ...opts,
-        openingHeight: opts.visualStyle === 'interference_fringe' ? gapHeight : undefined
+        openingHeight: withOpening ? gapHeight : undefined
       });
     }
     const topStart = gapBottom + gapHeight;

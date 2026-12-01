@@ -148,7 +148,8 @@ export class PhysicsEngine {
     this.musicTime += simDt;
 
     const busMult = h.busLayer === 'b' ? 0.92 : 1.0;
-    const targetSpeed = busMult * h.clockBoost;
+    const zMult = h.inCorridor3D ? 1.12 : 1.0;
+    const targetSpeed = busMult * zMult * h.clockBoost;
     h.speedMultiplier += (targetSpeed - h.speedMultiplier) * Math.min(1, dt * 10);
 
     h.targetZ = h.inCorridor3D
@@ -552,7 +553,10 @@ export class PhysicsEngine {
               item.triggered = true;
               this.applyGate(item, events);
             } else if (hRight > item.x + 0.12 && hLeft < item.x + item.w - 0.12) {
-              const hitBase = pTop <= item.y + 0.12;
+              const hitBase =
+                item.dir === 'down'
+                  ? pBottom >= item.y + item.h - 0.12
+                  : pTop <= item.y + 0.12;
               const hitTopHousing =
                 item.gateKind === 'observer_gate' && pBottom >= item.y + item.h - 0.12;
               if (hitBase || hitTopHousing) {

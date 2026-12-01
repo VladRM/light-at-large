@@ -2,18 +2,18 @@ import * as THREE from 'three';
 
 /**
  * Uncollapsed Light Wave Ribbon — renders the hero as a living electromagnetic wave:
- * 1. Dual interlocking counter-phased sine ribbons (primary gold/white + harmonic cyan)
- * 2. Soft translucent |psi|^2 probability envelope wrapping the waveform
- * 3. Concentric forward-facing crescent wavefront arcs (no rigid geometric core)
- * Wavelength and amplitude respond smoothly to vertical velocity & live synth energy.
+ * 1. Continuous differential-phase integration so frequency modulation NEVER tears the sine curve
+ * 2. Prominent, sleek interlocking gold/cyan sine strands (3–4 full crisp wave cycles)
+ * 3. Whisper-soft |psi|^2 probability envelope so the wave stands out without dominating the scene
+ * 4. Concentric forward-facing crescent wavefront arcs
  */
-const MAX_POINTS = 56;
+const MAX_POINTS = 74;
 
 interface WaveSample {
   x: number;
   y: number;
   z: number;
-  freq: number;
+  phase: number;
   amp: number;
 }
 
@@ -63,37 +63,40 @@ export class WaveRibbon {
   private arcs: THREE.Mesh[] = [];
 
   private history: WaveSample[] = [];
+  private headPhase = 0;
   private smoothedAngle = 0;
 
   constructor() {
     this.group = new THREE.Group();
 
-    const env = createRibbonMesh(0x5ef2ff, 0.16);
+    // Whisper-soft probability envelope (keeps the scene calm & uncluttered)
+    const env = createRibbonMesh(0x5ef2ff, 0.09);
     this.envelopeMesh = env.mesh;
     this.envelopePos = env.positions;
 
+    // Sleek, crisp primary & counter-phased harmonic sine strands
     const pri = createRibbonMesh(0xffd24c, 0.96);
     this.primaryMesh = pri.mesh;
     this.primaryPos = pri.positions;
 
-    const har = createRibbonMesh(0x5ef2ff, 0.72);
+    const har = createRibbonMesh(0x5ef2ff, 0.76);
     this.harmonicMesh = har.mesh;
     this.harmonicPos = har.positions;
 
     this.group.add(this.envelopeMesh, this.harmonicMesh, this.primaryMesh);
 
-    // Wavefront Crest Head (forward-propagating ripple arcs instead of a rigid diamond/cube)
+    // Wavefront Crest Head (forward-propagating ripple arcs)
     this.headGroup = new THREE.Group();
     this.focalCore = new THREE.Mesh(
-      new THREE.CircleGeometry(0.22, 18),
+      new THREE.CircleGeometry(0.2, 18),
       new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
     );
     this.focalHalo = new THREE.Mesh(
-      new THREE.CircleGeometry(0.46, 20),
+      new THREE.CircleGeometry(0.42, 20),
       new THREE.MeshBasicMaterial({
         color: 0xffd24c,
         transparent: true,
-        opacity: 0.34,
+        opacity: 0.28,
         side: THREE.DoubleSide,
         depthWrite: false
       })
@@ -101,9 +104,9 @@ export class WaveRibbon {
     this.headGroup.add(this.focalHalo, this.focalCore);
 
     const arcSpecs = [
-      { r: 0.34, thick: 0.08, span: Math.PI * 0.78, opacity: 0.95 },
-      { r: 0.58, thick: 0.065, span: Math.PI * 0.70, opacity: 0.68 },
-      { r: 0.82, thick: 0.05, span: Math.PI * 0.62, opacity: 0.40 }
+      { r: 0.32, thick: 0.075, span: Math.PI * 0.78, opacity: 0.94 },
+      { r: 0.56, thick: 0.06, span: Math.PI * 0.70, opacity: 0.65 },
+      { r: 0.80, thick: 0.045, span: Math.PI * 0.62, opacity: 0.38 }
     ];
     for (const spec of arcSpecs) {
       const arc = new THREE.Mesh(
@@ -126,6 +129,7 @@ export class WaveRibbon {
 
   public reset(): void {
     this.history = [];
+    this.headPhase = 0;
     this.smoothedAngle = 0;
     this.group.visible = false;
   }
@@ -144,6 +148,7 @@ export class WaveRibbon {
     this.group.visible = visible;
     if (!visible) {
       this.history = [];
+      this.headPhase = 0;
       return;
     }
 
@@ -152,31 +157,43 @@ export class WaveRibbon {
     (this.envelopeMesh.material as THREE.MeshBasicMaterial).color.setHex(secondaryHex);
     (this.focalHalo.material as THREE.MeshBasicMaterial).color.setHex(primaryHex);
 
-    // Input-modulated frequency & audio-coupled amplitude
+    // Input-modulated spatial frequency & prominent yet sleek wave amplitude
     const climbNorm = Math.max(-1, Math.min(1, vy / 10.0));
-    const currentFreq = 2.05 + climbNorm * 0.55; // Tighter wave when cresting upward, broader when troughing
-    const currentAmp = (0.48 + Math.abs(climbNorm) * 0.08) * (1.0 + audioPulse * 0.24);
+    const currentFreq = 2.25 + climbNorm * 0.45; // Tighter crests climbing, smoother broader troughs descending
+    const currentAmp = (0.68 + Math.abs(climbNorm) * 0.08) * (1.0 + audioPulse * 0.2);
 
-    // Seed a smooth trailing wave on first visible frame (instant uncollapse bloom + clean preview!)
+    // Seed a smooth trailing wave on first visible frame
     if (this.history.length === 0) {
+      this.headPhase = 0;
+      const spacing = 0.16;
       for (let i = 0; i < MAX_POINTS; i++) {
         this.history.push({
-          x: x - i * 0.16,
+          x: x - i * spacing,
           y,
           z,
-          freq: currentFreq,
+          phase: -i * spacing * currentFreq,
           amp: currentAmp
         });
       }
-    } else if (Math.hypot(x - this.history[0].x, y - this.history[0].y) > 0.14) {
-      this.history.unshift({ x, y, z, freq: currentFreq, amp: currentAmp });
-      if (this.history.length > MAX_POINTS) this.history.pop();
     } else {
+      // Measure from history[1] (the last committed anchor), NEVER history[0],
+      // so 120Hz/144Hz ProMotion displays commit wave samples smoothly!
+      const anchor = this.history[1] ?? this.history[0];
+      const distFromAnchor = Math.hypot(x - anchor.x, y - anchor.y);
+      const livePhase = anchor.phase + distFromAnchor * currentFreq;
+
+      // Always keep history[0] locked to live hero wavefront
       this.history[0].x = x;
       this.history[0].y = y;
       this.history[0].z = z;
-      this.history[0].freq = currentFreq;
+      this.history[0].phase = livePhase;
       this.history[0].amp = currentAmp;
+
+      if (distFromAnchor >= 0.15) {
+        this.headPhase = livePhase;
+        this.history.splice(1, 0, { x, y, z, phase: livePhase, amp: currentAmp });
+        if (this.history.length > MAX_POINTS) this.history.pop();
+      }
     }
 
     // Orient wavefront crescent head smoothly along flight tangent
@@ -193,23 +210,18 @@ export class WaveRibbon {
       arc.position.x = -0.05 + pulsePhase * 0.14;
       const mat = arc.material as THREE.MeshBasicMaterial;
       mat.color.setHex(a === 0 ? 0xffffff : a === 1 ? primaryHex : secondaryHex);
-      mat.opacity = (1.0 - pulsePhase * 0.72) * (a === 0 ? 0.95 : a === 1 ? 0.78 : 0.55);
+      mat.opacity = (1.0 - pulsePhase * 0.72) * (a === 0 ? 0.94 : a === 1 ? 0.76 : 0.52);
     }
 
-    // Build oscillating dual-strand sine ribbons + probability envelope along the path normal
-    let arcDist = 0;
+    // Build unbroken, prominent dual-strand sine ribbons + subtle probability envelope
     for (let i = 0; i < MAX_POINTS; i++) {
       const sample = this.history[Math.min(i, this.history.length - 1)];
-      const prev = this.history[Math.max(0, i - 1)];
-      const next = this.history[Math.min(i + 1, this.history.length - 1)];
+      // Smooth tangent over a ±3 sample window so sharp crest/trough turns NEVER kink the sine ribbon!
+      const prev = this.history[Math.max(0, i - 3)];
+      const next = this.history[Math.min(i + 3, this.history.length - 1)];
 
-      if (i > 0) {
-        arcDist += Math.hypot(prev.x - sample.x, prev.y - sample.y);
-      }
-
-      // Path tangent (pointing forward toward head) and perpendicular normal
-      let tx = prev.x - next.x;
-      let ty = prev.y - next.y;
+      let tx = Math.max(0.25, prev.x - next.x);
+      let ty = (prev.y - next.y) * 0.72;
       const len = Math.hypot(tx, ty);
       if (len > 0.0001) {
         tx /= len;
@@ -222,17 +234,17 @@ export class WaveRibbon {
       const ny = tx;
 
       const t = 1 - i / (MAX_POINTS - 1);
-      // Smoothly emerge from the wavefront focal core (i = 0..4) and taper cleanly toward tail
-      const headRamp = Math.sin(Math.min(1, i / 4.5) * (Math.PI * 0.5));
-      const tailTaper = Math.pow(t, 0.72);
+      // Emerge cleanly from focal point (i = 0..4), sustain prominent wave cycles along most of the tail, taper smoothly at end
+      const headRamp = Math.sin(Math.min(1, i / 3.8) * (Math.PI * 0.5));
+      const tailFade = Math.min(1, t / 0.28);
+      const tailTaper = Math.pow(t, 0.36) * tailFade;
       const waveAmp = sample.amp * headRamp * tailTaper;
 
-      // Traveling sinusoidal phase: visibly ripples backward along the beam
-      const phase = arcDist * sample.freq - time * 14.5;
-      const sVal = Math.sin(phase);
+      // Calm, hypnotic wave oscillation along the frozen world-integrated phase (zero tearing at 60 FPS!)
+      const sVal = Math.sin(sample.phase - time * 5.8);
 
-      // 1. Soft |psi|^2 Probability Envelope
-      const envHalf = (0.58 + audioPulse * 0.12) * Math.pow(t, 0.65) * (0.45 + 0.55 * headRamp);
+      // 1. Subtle |psi|^2 Probability Envelope (stays visually light)
+      const envHalf = (waveAmp + 0.16) * (0.4 + 0.6 * headRamp) * tailFade;
       const idx = i * 6;
       this.envelopePos[idx] = sample.x + nx * envHalf;
       this.envelopePos[idx + 1] = sample.y + ny * envHalf;
@@ -241,9 +253,9 @@ export class WaveRibbon {
       this.envelopePos[idx + 4] = sample.y - ny * envHalf;
       this.envelopePos[idx + 5] = sample.z - 0.02;
 
-      // 2. Primary Carrier Sine Strand (thick, luminous crest)
+      // 2. Primary Carrier Sine Strand (sleek, high-contrast gold crest)
       const priCenter = sVal * waveAmp;
-      const priHalf = (0.115 * t + 0.032);
+      const priHalf = (0.088 * t + 0.028) * tailFade;
       this.primaryPos[idx] = sample.x + nx * (priCenter + priHalf);
       this.primaryPos[idx + 1] = sample.y + ny * (priCenter + priHalf);
       this.primaryPos[idx + 2] = sample.z + 0.03;
@@ -251,9 +263,9 @@ export class WaveRibbon {
       this.primaryPos[idx + 4] = sample.y + ny * (priCenter - priHalf);
       this.primaryPos[idx + 5] = sample.z + 0.03;
 
-      // 3. Counter-phased Harmonic Companion Strand (pi-shifted E/B field complement)
-      const harCenter = -sVal * waveAmp * 0.88;
-      const harHalf = (0.085 * t + 0.024);
+      // 3. Counter-phased Harmonic Companion Strand (pi-shifted cyan E/B wave)
+      const harCenter = -sVal * waveAmp * 0.92;
+      const harHalf = (0.068 * t + 0.022) * tailFade;
       this.harmonicPos[idx] = sample.x + nx * (harCenter + harHalf);
       this.harmonicPos[idx + 1] = sample.y + ny * (harCenter + harHalf);
       this.harmonicPos[idx + 2] = sample.z + 0.01;

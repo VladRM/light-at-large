@@ -19,7 +19,7 @@
 - **Ledge Forgiveness**: `0.52 u` vertical top-lip snap
 - **Smooth Wave Channel Minimum**: `≥ 3.0 u` vertical opening (tight, skill-testing interference passages with generous `0.44 u` lip forgiveness)
 - **Qualia Swept Pickup**: `dx ≤ 1.5 u`, `dy ≤ 1.65 u` — visually grazing any Qualia always collects it
-- **Universal Portal Jump Law (Applies to All Levels)**: Every Phase Gate / Portal (`requireAperture: true`) MUST be mounted elevated above a solid emitter pedestal (`y ≥ 1.25 u`, opening cleanly reachable within a single Particle jump `≤ 3.185 u`, or Wave Form flight window for mid-wave portals) so the player **must actively jump or fly through the luminous portal aperture**—never passively walk underneath. *(Implemented in Chapters I & II; required for Chapters III–VI as each chapter is rebuilt.)*
+- **Universal Portal Jump Law (Applies to All Levels)**: Every Phase Gate / Portal (`requireAperture: true`) MUST be mounted elevated above a solid emitter pedestal (`y ≥ 1.25 u`, opening cleanly reachable within a single Particle jump `≤ 3.185 u`, or Wave Form flight window for mid-wave portals) so the player **must actively jump or fly through the luminous portal aperture**—never passively walk underneath. *(Implemented in Chapters I–III; required for Chapters IV–VI as each chapter is rebuilt.)*
 
 ---
 
@@ -86,13 +86,42 @@
 
 ---
 
-## Chapter III — `THE INTERFACE` (`1998 · Minimalist 3D Engine`) — *Intentional Pillar Spec*
+## Chapter III — `THE INTERFACE` (`1998 · Minimalist 3D Engine`) — *Detailed Item-by-Item Spec*
 
-- **Story Arc**: Silicon now renders whole 3D worlds. Every phase proves a different property of **constructed observer-dependent reality**:
-  - **Phase 3.1 — `THE OBSERVER CONE`**: Platforms exist only as ghostly cyan wireframes until your light approaches and **observes** them into solid shaded polygons—no ground floor safety spikes, only open void beneath trusting that your gaze creates the path.
-  - **Phase 3.2 — `SIGNED GRAVITY (g = -g)`**: A Coordinate Sign-Flip Gate inverts the Y-axis; Observer Platforms appear on the *ceiling* too, demonstrating that "up" and "down" are just signed numbers in memory.
-  - **Phase 3.3 — `THE THIRD AXIS (Z-CORRIDOR)`**: The flat screen pivots 90° so the observer steps *behind* you into Z-depth. Clean, readable 3-lane vector primitives (single walls, chicanes, jumpable scan bars) culminate in **Qualia #3** placed dead-center in the vanishing point.
-  - **Phase 3.4 — `BREAKING THE VIEWPORT`**: Uncollapse into Wave Form to fly through 4 clean receding **Viewport Frames** (breaking straight out of the monitor glass toward the human eye).
+- **BPM / Speed**: `136 BPM` / `11.6 u/s` (~39s, `90` beats; `1.12x` inside 3D Z-Corridor)
+- **Core Story Arc**: Silicon now renders whole 3D worlds. Every phase proves a different property of **constructed observer-dependent reality**: wireframes only solidify under observation, gravity is merely a signed variable (`g = -g`), depth pivots behind the observer along a 3-lane Z-corridor, and finally the Wave breaks straight out of the receding monitor Viewport Frames toward the human eye.
+- **Universal Portal Jump Law**: All 5 Chapter III portals (`invert_y`, ceiling-mounted `restore_y`, `z_fold`, 3-lane-wide `z_unfold`, `double_slit`, plus `chapter_aperture`) enforce `requireAperture: true` above solid emitter pedestals.
+
+### Phase 3.1 — `THE OBSERVER CONE` · Beats `0 – 20`
+- **Telemetry**: `[RENDER_98] Z-BUFFER ONLINE. GEOMETRY MATERIALIZES ONLY UNDER OBSERVATION.`
+- **Items**:
+  1. `beat 4.0`: Opening unrendered vector shard pair (`count = 2`).
+  2. `beats 6.1, 7.6, 9.1`: Ascending 3-step **Observer Wireframe Platforms** (`y = 1.0 → 1.8 → 2.6`, `observerMaterialize: true`, flaring electric white-cyan at lock-in) suspended above floor shards (`6.3, 7.8, 9.3`), crowned by **Qualia #1 (`OBSERVER VERTEX`, `beat 9.45, y = 3.55`)**.
+  3. `beat 11.4`: Mid-Air Vector Relay (`excite`) over a 3-wide void (`11.1`) → Floating Bobbing Observer Span (`12.9, y = 2.0, bobAmp: 0.22`) over floor shards (`13.1`).
+  4. `beat 15.8`: High Vector Capacitor over 3-wide shards (`16.5`) → High Observer Sky-Register (`17.3, y = 2.4`) feeding the elevated Sign-Flip Portal.
+
+### Phase 3.2 — `SIGNED GRAVITY (g = -g)` · Beats `20 – 40`
+- **Telemetry**: `[RENDER_98] Y-AXIS INVERTED (g = -g). WAIT — WHO IS OBSERVING THIS FRAME?`
+- **Items**:
+  1. `beat 20.5`: Elevated **Coordinate Sign-Flip Portal** (`invert_y`, `y = 1.25..4.15`, jump through to invert gravity).
+  2. `beat 24.0`: Ceiling Vector Shards (`ceilingHazard(24.0, 2)`).
+  3. `beats 26.2, 27.7`: Descending **Inverted Observer Platforms** (`y = 6.1 → 5.3`, `observerMaterialize: true`) under ceiling shards (`26.4, 27.9`), holding **Qualia #2 (`SIGNED VECTOR`, `beat 28.05, y = 4.3`)**.
+  4. `beat 30.8`: Inverted Mid-Air Vector Relay (`y = 5.3, excite`) over 3-wide ceiling shards (`30.5`) → Inverted Bobbing Observer Span (`32.3, y = 5.4, bobAmp: 0.22`) under ceiling shards (`32.5`) → Final ceiling shard pair (`35.2`).
+  5. `beat 37.6`: **Ceiling-Mounted Restore-Gravity Portal** (`restore_y`, `dir: 'down'`, `y = 4.45..7.35` hanging below ceiling pedestal `7.35..8.6`)—jump downward off the ceiling through the golden ring to restore `g = +1`.
+
+### Phase 3.3 — `THE THIRD AXIS (Z-CORRIDOR)` · Beats `40 – 70`
+- **Telemetry**: `[RENDER_98] CAMERA PIVOT ENGAGED. THE OBSERVER JUST STEPPED BEHIND YOU.` → `[RENDER_98] DEPTH IS NOT OUT THERE. IT IS COMPUTED IN HERE.`
+- **Items**:
+  1. `beat 41.0`: Elevated **Z-Axis Fold Portal** (`z_fold`, `y = 1.25..4.15`) pivoting camera 90° behind the hero onto the 3-lane vector speedway (`1.12x` speed + active-lane cyan guide strip).
+  2. `beats 44.2 – 65.4`: **11 Escalating 3-Lane Vector Primitives** (wireframe-caged crimson monolith walls, rapid S-chicanes, and glowing amber horizontal laser scan bars) culminating in the **Vanishing-Point Center Gate `[-1, 1]`** (`beat 65.4`) holding **Qualia #3 (`3D VECTOR PRISM`, `y = 0.55`)** dead-center.
+  3. `beat 68.5`: **Wide 3-Lane Z-Unfold Arch** (`z_unfold`, `y = 1.25..4.45` spanning all 3 lanes above a low jumpable pedestal)—jump cleanly from any lane to unfold back to 2D.
+
+### Phase 3.4 — `BREAKING THE VIEWPORT` · Beats `70 – 90`
+- **Telemetry**: `[SIGNAL] The polygons are thinning. Something living is waiting on the other side of the glass.`
+- **Items**:
+  1. `beat 71.2`: Elevated **Viewport Uncollapse Aperture** (`double_slit`, `y = 1.35..4.85`)—jump through to uncollapse into dual-strand cyan-violet `WaveRibbon`.
+  2. `beats 74.0, 76.8, 79.6, 82.4, 85.2`: **5 Tight Receding 1998 Viewport Frames** (`viewport_frame`, `3.0–3.1 u` openings with cyan bezel lips & translucent CRT glass sheen) sweeping Low → High → Deep Low → High → Vanishing Center.
+  3. `beat 90.0`: Elevated **Monitor Glass Exit Aperture** (`chapter_aperture`, `y = 1.4..5.8`) opening directly into Chapter IV (`2024 · THE RETINA`).
 
 ---
 

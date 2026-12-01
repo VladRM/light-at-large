@@ -507,7 +507,8 @@ class LightAtLargeApp {
         this.physics.hero.y,
         this.physics.hero.z,
         this.effectiveVisualEra(),
-        ratio
+        ratio,
+        this.physics.hero.inCorridor3D
       );
     }
   }
