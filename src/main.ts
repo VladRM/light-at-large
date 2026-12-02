@@ -79,6 +79,8 @@ class LightAtLargeApp {
 
   private lastFrame = performance.now();
   private accumulator = 0;
+  // Edge presses not yet delivered to a physics step (a frame can run zero sub-steps).
+  private pendingPress = { primary: false, secondary: false, left: false, right: false };
   private realTime = 0;
   private autoplay: AutoplayFeeder | null = null;
   private autoplayToken = 0;
@@ -178,6 +180,11 @@ class LightAtLargeApp {
     this.hud.showInterlude(era);
   }
 
+  private clearInput(): void {
+    this.input.clearQueues();
+    this.pendingPress = { primary: false, secondary: false, left: false, right: false };
+  }
+
   private confirmInterlude(): void {
     if (this.uiState !== 'interlude') return;
     if (this.interludeElapsed < INTERLUDE_GUARD_SEC) return;
@@ -185,7 +192,7 @@ class LightAtLargeApp {
     this.uiState = 'playing';
     this.hud.setHudVisible(true);
     this.scene.triggerFlash(0.5);
-    this.input.clearQueues();
+    this.clearInput();
   }
 
   // ---- chapter-end closure ------------------------------------------
@@ -212,7 +219,7 @@ class LightAtLargeApp {
     this.closureT = 0;
     this.closureSwapped = false;
     this.closureSinceAdvance = 0;
-    this.input.clearQueues();
+    this.clearInput();
 
     this.scene.triggerFlash(0.35);
     this.synth.fadeOutMaster(this.reducedMotion ? 0.5 : CLOSURE_MUSIC_FADE_SEC);
@@ -250,7 +257,7 @@ class LightAtLargeApp {
         this.hud.hideClosure();
         if (this.closureTarget.kind === 'advanced') this.openAdvanced();
         else this.uiState = this.closureTarget.kind === 'epilogue' ? 'epilogue' : 'interlude';
-        this.input.clearQueues();
+        this.clearInput();
       }
     }
   }
@@ -270,7 +277,7 @@ class LightAtLargeApp {
     this.closurePhase = 'handoff';
     this.closureT = 0;
     this.hud.leaveClosure();
-    this.input.clearQueues();
+    this.clearInput();
   }
 
   /** Show the screen the closure hands off to (it is revealed as the closure overlay fades out). */
@@ -287,7 +294,7 @@ class LightAtLargeApp {
       this.hud.setHudVisible(false);
       this.hud.showEpilogue(this.totalWalkAttempts);
     }
-    this.input.clearQueues();
+    this.clearInput();
   }
 
   /** Skip the rest of the closure and land on the target screen right away. */
@@ -298,7 +305,7 @@ class LightAtLargeApp {
     const k = this.closureTarget.kind;
     this.uiState = k === 'epilogue' ? 'epilogue' : k === 'interlude' ? 'interlude' : 'playing';
     if (k === 'advanced') this.hud.setHudVisible(true);
-    this.input.clearQueues();
+    this.clearInput();
   }
 
   private loadChapter(era: EraId): void {
@@ -313,7 +320,7 @@ class LightAtLargeApp {
     this.ghost.startRun();
     this.scene.buildChapter(this.chapter, this.effectiveVisualEra());
     this.scene.triggerFlash(0.8);
-    this.input.clearQueues();
+    this.clearInput();
   }
 
   private openAdvanced(): void {
@@ -327,7 +334,7 @@ class LightAtLargeApp {
     this.hud.setAdvancedVisible(false, false);
     if (this.uiState === 'playing') {
       this.synth.unlock();
-      this.input.clearQueues();
+      this.clearInput();
     }
   }
 
@@ -383,6 +390,7 @@ class LightAtLargeApp {
         : undefined;
 
     this.physics.reset(this.zenMode, cp);
+    this.pendingPress = { primary: false, secondary: false, left: false, right: false };
     this.scene.resetTrails();
     this.clock.reset();
     if (cp) {
@@ -561,18 +569,22 @@ class LightAtLargeApp {
     this.accumulator += rawDt;
     const events: SimEvent[] = [];
 
-    let first = true;
+    // Edge presses are consumed once per frame, but a frame may run zero fixed sub-steps
+    // (120/144 Hz displays + jitter). Carry them over so a press is never dropped.
+    const pp = this.pendingPress;
+    pp.primary ||= inp.primaryPressed;
+    pp.secondary ||= inp.secondaryPressed;
+    pp.left ||= inp.laneLeftPressed;
+    pp.right ||= inp.laneRightPressed;
     while (this.accumulator >= FIXED_DT) {
-      const sub = first
-        ? { ...inp }
-        : {
-            ...inp,
-            primaryPressed: false,
-            secondaryPressed: false,
-            laneLeftPressed: false,
-            laneRightPressed: false
-          };
-      first = false;
+      const sub = {
+        ...inp,
+        primaryPressed: pp.primary,
+        secondaryPressed: pp.secondary,
+        laneLeftPressed: pp.left,
+        laneRightPressed: pp.right
+      };
+      pp.primary = pp.secondary = pp.left = pp.right = false;
       if (this.autoplay) {
         const h0 = this.physics.hero;
         if (h0.alive && !h0.finished) {
