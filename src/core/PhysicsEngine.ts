@@ -7,12 +7,14 @@ import type {
   SimEvent
 } from './types';
 import type { FrameInput } from './InputManager';
+import { getIrisOpening, IRIS_FORGIVENESS } from './iris';
+
+export { getIrisOpening, IRIS_FORGIVENESS };
 
 export const GRAVITY = 52.0;
 export const JUMP_VY = 18.2;          // Max jump height = 3.185u (generous & crisp)
 export const HIGH_CAPACITOR_VY = 22.8;
 export const RELAY_VY = 17.6;
-export const SHATTER_VY = -36.0;
 
 // Smooth Wave Form kinematics (uncollapsed glowing light ribbon!)
 export const WAVE_CREST_ACCEL = 33.0;
@@ -53,10 +55,13 @@ export function createInitialHero(zenMode: boolean): HeroState {
     corridorLane: 0,
     corridorZOffset: 0,
     mirrorActive: false,
-    mirrorY: 0,
-    shatterActive: false,
-    shatterWaveX: -999,
-    shatterWaveTimer: 0,
+    mirrorY: -1.0,
+    twinY: 0,
+    twinVy: 0,
+    twinGrounded: true,
+    twinRotation: 0,
+    twinDelayBeats: 1,
+    twinPendingJumps: [],
     chronoActive: false,
     chronoEnergy: 1.0,
     quantumPhase: 'cosmic',
@@ -71,10 +76,17 @@ export function createInitialHero(zenMode: boolean): HeroState {
   };
 }
 
+export interface CollapseCause {
+  who: 'hero' | 'twin';
+  item: LevelItem | null;
+}
+
 export class PhysicsEngine {
   public hero: HeroState;
   public musicTime = 0;
   public veilMembranesLeft = 3;
+  /** Diagnostics: what caused the most recent collapse (or shield absorb). */
+  public lastCollapse: CollapseCause | null = null;
 
   constructor(zenMode = false) {
     this.hero = createInitialHero(zenMode);
@@ -84,6 +96,7 @@ export class PhysicsEngine {
     this.hero = createInitialHero(zenMode);
     this.musicTime = 0;
     this.veilMembranesLeft = 3;
+    this.lastCollapse = null;
     if (checkpoint) {
       const h = this.hero;
       h.x = checkpoint.x;
@@ -99,6 +112,12 @@ export class PhysicsEngine {
       h.corridorLane = checkpoint.corridorLane;
       h.corridorZOffset = checkpoint.corridorLane * CORRIDOR_LANE_WIDTH;
       h.mirrorActive = checkpoint.mirrorActive;
+      h.twinDelayBeats = checkpoint.twinDelayBeats;
+      h.twinY = 0;
+      h.twinVy = 0;
+      h.twinGrounded = true;
+      h.twinPendingJumps = [];
+      h.mirrorY = -1.0;
       h.quantumPhase = checkpoint.quantumPhase;
       h.chronoEnergy = checkpoint.chronoEnergy;
       this.musicTime = checkpoint.musicTime;
@@ -118,6 +137,7 @@ export class PhysicsEngine {
       inCorridor3D: h.inCorridor3D,
       corridorLane: h.corridorLane,
       mirrorActive: h.mirrorActive,
+      twinDelayBeats: h.twinDelayBeats,
       quantumPhase: h.quantumPhase,
       musicTime: this.musicTime,
       chronoEnergy: h.chronoEnergy
@@ -163,11 +183,6 @@ export class PhysicsEngine {
 
     if (h.invulnTimer > 0) h.invulnTimer = Math.max(0, h.invulnTimer - dt);
     if (h.phaseCooldown > 0) h.phaseCooldown = Math.max(0, h.phaseCooldown - dt);
-    if (h.shatterWaveTimer > 0) {
-      h.shatterWaveTimer = Math.max(0, h.shatterWaveTimer - dt);
-      h.shatterWaveX += 40.0 * simDt;
-      this.checkHarmonicShatter(chapter, events);
-    }
 
     if (input.primaryPressed) h.jumpBufferTimer = JUMP_BUFFER_TIME;
     else if (h.jumpBufferTimer > 0) h.jumpBufferTimer = Math.max(0, h.jumpBufferTimer - dt);
@@ -202,18 +217,19 @@ export class PhysicsEngine {
           h.grounded = false;
           h.coyoteTimer = 0;
           h.jumpBufferTimer = 0;
-          h.shatterActive = false;
           if (era >= 2) {
             h.scaleX = 0.8;
             h.scaleY = 1.22;
           }
           events.push({ type: 'jump', x: h.x, y: h.y, z: h.z });
+          // Echo Twin: ground jumps (incl. coyote) queue a twin jump in Echo (>0) / Sync (=0) modes
+          if (h.mirrorActive && h.twinDelayBeats >= 0) {
+            h.twinPendingJumps.push(this.musicTime + h.twinDelayBeats * (60 / chapter.meta.bpm));
+          }
         }
       }
 
-      if (!h.shatterActive) {
-        h.vy -= GRAVITY * h.gravityDir * simDt;
-      }
+      h.vy -= GRAVITY * h.gravityDir * simDt;
       h.vy = Math.max(-38, Math.min(38, h.vy));
       h.y += h.vy * simDt;
 
@@ -236,8 +252,9 @@ export class PhysicsEngine {
 
     this.resolveBounds(era, events, wasGrounded);
     this.resolveItems(chapter, prevX, prevY, events, wasGrounded);
+    if (h.alive) this.updateTwin(dt, simDt, chapter, prevX, events);
 
-    h.mirrorY = -h.y - 1.0;
+    h.mirrorY = -h.twinY - 1.0;
 
     // Chapter V: The Veil dissolves 1 concentric membrane per completed phase!
     if (chapter.hasVeil) {
@@ -271,15 +288,6 @@ export class PhysicsEngine {
         h.corridorLane = (h.corridorLane + 1) as -1 | 0 | 1;
         events.push({ type: 'lane_switch', x: h.x, y: h.y, z: h.z, detail: 'right' });
       }
-    }
-
-    // Chapter IV: Harmonic Shatter while airborne in Particle Form
-    if (era === 4 && !h.waveForm && input.secondaryPressed && !h.grounded && !h.shatterActive) {
-      h.shatterActive = true;
-      h.vy = SHATTER_VY * h.gravityDir;
-      h.scaleX = 0.65;
-      h.scaleY = 1.45;
-      events.push({ type: 'shatter_start', x: h.x, y: h.y, z: h.z });
     }
 
     // Chapter V: Chrono-Dilate (hold Shift / Right-Click to bend subjective time)
@@ -356,21 +364,12 @@ export class PhysicsEngine {
       h.scaleX = 1.22;
       h.scaleY = 0.8;
     }
-    if (h.shatterActive) {
-      h.shatterActive = false;
-      h.shatterWaveX = h.x;
-      h.shatterWaveTimer = 0.65;
-      h.scaleX = 1.46;
-      h.scaleY = 0.58;
-      events.push({ type: 'shatter_impact', x: h.x, y: h.y, z: h.z });
-    } else {
-      events.push({ type: 'land', x: h.x, y: h.y, z: h.z });
-    }
+    events.push({ type: 'land', x: h.x, y: h.y, z: h.z });
   }
 
   private isItemActive(item: LevelItem): boolean {
     const h = this.hero;
-    if (item.shattered || item.collected) return false;
+    if (item.collected) return false;
     if (item.kind === 'qualia') {
       if (item.busLayer && item.busLayer !== 'both' && item.busLayer !== h.busLayer) return false;
       return true;
@@ -396,7 +395,6 @@ export class PhysicsEngine {
       if (dx * dx + dy * dy <= 1.6 * 1.6) {
         item.triggered = true;
         h.jumpBufferTimer = 0;
-        h.shatterActive = false;
         if (item.relayKind === 'polarity') {
           h.gravityDir = h.gravityDir === 1 ? -1 : 1;
           h.vy = 11.5 * h.gravityDir;
@@ -414,13 +412,140 @@ export class PhysicsEngine {
     return false;
   }
 
-  private checkHarmonicShatter(chapter: CompiledChapter, events: SimEvent[]): void {
+  /**
+   * Echo Twin: lives on its own flat plane under the glass at the hero's x.
+   * Twin space: y = height above the twin floor (>= 0); world bottom = -twinY - 1.
+   */
+  private updateTwin(
+    dt: number,
+    simDt: number,
+    chapter: CompiledChapter,
+    prevX: number,
+    events: SimEvent[]
+  ): void {
+    const h = this.hero;
+
+    if (!h.mirrorActive) {
+      h.twinY = 0;
+      h.twinVy = 0;
+      h.twinGrounded = true;
+      h.twinPendingJumps.length = 0;
+      h.twinRotation = 0;
+      return;
+    }
+
+    // Lead mode cues (crossed by the hero's x); cues crossed in other modes are consumed silently.
+    for (const item of chapter.items) {
+      if (item.kind !== 'twin_cue' || item.triggered) continue;
+      if (prevX < item.x && h.x >= item.x) {
+        item.triggered = true;
+        if (h.twinDelayBeats < 0 && !h.waveForm) h.twinPendingJumps.push(this.musicTime);
+      }
+    }
+
+    const prevTwinY = h.twinY;
+
+    if (h.waveForm) {
+      // Wave Form: the twin mirrors the hero exactly; no twin hazard collisions.
+      h.twinY = Math.max(0, h.y);
+      h.twinVy = h.vy;
+      h.twinGrounded = h.grounded;
+      h.twinRotation = h.rotation;
+      h.twinPendingJumps.length = 0;
+      this.collectTwinQualia(chapter, prevX, prevTwinY, events);
+      return;
+    }
+
+    // Resolve due jumps (keep a missed one pending up to JUMP_BUFFER_TIME, then drop it).
+    let jumped = false;
+    const pend = h.twinPendingJumps;
+    for (let i = 0; i < pend.length; ) {
+      const due = pend[i];
+      if (this.musicTime + 1e-6 < due) {
+        i++;
+        continue;
+      }
+      if (!jumped && h.twinGrounded) {
+        h.twinVy = JUMP_VY;
+        h.twinGrounded = false;
+        jumped = true;
+        pend.splice(i, 1);
+        events.push({ type: 'twin_jump', x: h.x, y: -h.twinY - 1.0, z: h.z });
+        continue;
+      }
+      if (this.musicTime - due > JUMP_BUFFER_TIME) {
+        pend.splice(i, 1);
+        continue;
+      }
+      i++;
+    }
+
+    h.twinVy -= GRAVITY * simDt;
+    h.twinVy = Math.max(-38, Math.min(38, h.twinVy));
+    h.twinY += h.twinVy * simDt;
+    if (h.twinY <= 0) {
+      h.twinY = 0;
+      h.twinVy = 0;
+      h.twinGrounded = true;
+    } else {
+      h.twinGrounded = false;
+    }
+
+    if (!h.twinGrounded) {
+      h.twinRotation -= 6.6 * simDt;
+    } else {
+      const snap = Math.round(h.twinRotation / (Math.PI / 2)) * (Math.PI / 2);
+      h.twinRotation += (snap - h.twinRotation) * Math.min(1, dt * 22);
+    }
+
+    // Twin hazards: mirror 'bottom' hazards are authored in twin space (y = 0 on the twin floor).
+    const hLeft = h.x + 0.24;
+    const hRight = h.x + 0.76;
+    const tBottom = h.twinY + 0.18;
+    const tTop = h.twinY + 0.82;
+    for (const item of chapter.items) {
+      if (item.kind !== 'hazard' || item.mirror !== 'bottom') continue;
+      if (item.x + item.w < h.x - 2.4 || item.x > h.x + 3.4) continue;
+      if (!this.isItemActive(item)) continue;
+      const iy = getItemY(item, this.musicTime);
+      const sLeft = item.x + item.w * 0.25;
+      const sRight = item.x + item.w * 0.75;
+      const sBottom = iy + (item.dir === 'down' ? item.h * 0.28 : 0.04);
+      const sTop = iy + (item.dir === 'down' ? item.h - 0.04 : item.h * 0.72);
+      if (hRight > sLeft && hLeft < sRight && tTop > sBottom && tBottom < sTop) {
+        this.handleCollapse(events, 'twin', item);
+        return;
+      }
+    }
+
+    this.collectTwinQualia(chapter, prevX, prevTwinY, events);
+  }
+
+  private collectTwinQualia(
+    chapter: CompiledChapter,
+    prevX: number,
+    prevTwinY: number,
+    events: SimEvent[]
+  ): void {
     const h = this.hero;
     for (const item of chapter.items) {
-      if (item.kind !== 'decoherence_wall' || item.shattered) continue;
-      if (item.x >= h.x - 1.0 && item.x <= h.shatterWaveX + 3.2) {
-        item.shattered = true;
-        events.push({ type: 'harmonic_bloom', x: item.x, y: item.y + item.h * 0.5, z: h.z });
+      if (item.kind !== 'qualia' || item.mirror !== 'bottom') continue;
+      if (item.x + item.w < h.x - 2.4 || item.x > h.x + 3.4) continue;
+      if (!this.isItemActive(item)) continue;
+      const iy = getItemY(item, this.musicTime);
+      const cx = item.x + item.w * 0.5;
+      const cy = iy + item.h * 0.5;
+      const minPx = Math.min(prevX, h.x) + 0.5;
+      const maxPx = Math.max(prevX, h.x) + 0.5;
+      const minPy = Math.min(prevTwinY, h.twinY) + 0.5;
+      const maxPy = Math.max(prevTwinY, h.twinY) + 0.5;
+      const nearX = Math.max(minPx, Math.min(cx, maxPx));
+      const nearY = Math.max(minPy, Math.min(cy, maxPy));
+      if (Math.abs(nearX - cx) <= 1.5 && Math.abs(nearY - cy) <= 1.65) {
+        item.collected = true;
+        h.qualiaCollected += 1;
+        // World-space position of the twin-space pickup (twin space y = s -> world y = -s)
+        events.push({ type: 'qualia', x: cx, y: -cy, z: h.z, detail: 'twin' });
       }
     }
   }
@@ -452,6 +577,7 @@ export class PhysicsEngine {
       const iy = getItemY(item, this.musicTime);
 
       if (item.kind === 'qualia') {
+        if (item.mirror === 'bottom') continue; // collected by the Echo Twin
         const cx = item.x + item.w * 0.5;
         const cy = iy + item.h * 0.5;
         const minPx = Math.min(prevX, h.x) + 0.5;
@@ -486,7 +612,7 @@ export class PhysicsEngine {
               h.y = bBottom - 1.0;
               h.vy = Math.min(0, h.vy);
             } else {
-              this.handleCollapse(events);
+              this.handleCollapse(events, 'hero', item);
               return;
             }
             continue;
@@ -509,16 +635,15 @@ export class PhysicsEngine {
             h.y = bTop;
             h.vy = Math.max(0, h.vy);
           } else {
-            this.handleCollapse(events);
+            this.handleCollapse(events, 'hero', item);
             return;
           }
         }
       } else if (item.kind === 'hazard') {
-        const isMirrorHazard = item.mirror === 'bottom';
-        if (isMirrorHazard && !h.mirrorActive) continue;
-
-        const targetBottom = isMirrorHazard ? -h.y - 1.0 + 0.18 : hBottom;
-        const targetTop = isMirrorHazard ? -h.y - 0.18 : hTop;
+        // mirror 'bottom' hazards live in twin space and only hit the Echo Twin (see updateTwin)
+        if (item.mirror === 'bottom') continue;
+        const targetBottom = hBottom;
+        const targetTop = hTop;
 
         const sLeft = item.x + item.w * 0.25;
         const sRight = item.x + item.w * 0.75;
@@ -526,14 +651,13 @@ export class PhysicsEngine {
         const sTop = iy + (item.dir === 'down' ? item.h - 0.04 : item.h * 0.72);
 
         if (hRight > sLeft && hLeft < sRight && targetTop > sBottom && targetBottom < sTop) {
-          this.handleCollapse(events);
+          this.handleCollapse(events, 'hero', item);
           return;
         }
       } else if (item.kind === 'capacitor' && !item.triggered) {
         if (pRight > item.x && pLeft < item.x + item.w && pTop > iy && pBottom < iy + item.h + 0.35) {
           item.triggered = true;
           h.grounded = false;
-          h.shatterActive = false;
           if (item.capacitorKind === 'polarity') {
             h.gravityDir = h.gravityDir === 1 ? -1 : 1;
             h.vy = 13.5 * h.gravityDir;
@@ -560,7 +684,7 @@ export class PhysicsEngine {
               const hitTopHousing =
                 item.gateKind === 'observer_gate' && pBottom >= item.y + item.h - 0.12;
               if (hitBase || hitTopHousing) {
-                this.handleCollapse(events);
+                this.handleCollapse(events, 'hero', item);
                 return;
               }
             }
@@ -573,23 +697,29 @@ export class PhysicsEngine {
         if (hRight > item.x && hLeft < item.x + item.w && item.lanes?.includes(h.corridorLane)) {
           if (item.corridorKind === 'low_bar') {
             if (hBottom < 1.0) {
-              this.handleCollapse(events);
+              this.handleCollapse(events, 'hero', item);
               return;
             }
           } else if (hBottom < iy + item.h) {
-            this.handleCollapse(events);
+            this.handleCollapse(events, 'hero', item);
             return;
           }
         }
-      } else if (item.kind === 'decoherence_wall' && !item.shattered) {
-        if (hRight > item.x && hLeft < item.x + item.w && hTop > iy && hBottom < iy + item.h) {
-          if (h.shatterActive || h.shatterWaveTimer > 0) {
-            item.shattered = true;
-            events.push({ type: 'harmonic_bloom', x: item.x, y: iy + item.h * 0.5, z: h.z });
-          } else {
-            this.handleCollapse(events);
+      } else if (item.kind === 'iris_gate') {
+        // Floor-to-ceiling membrane; the hero's box must fit the breathing pupil while overlapping it.
+        if (hRight > item.x && hLeft < item.x + item.w) {
+          const half = getIrisOpening(item, this.musicTime, chapter.meta.bpm) * 0.5;
+          const lo = iy - half - IRIS_FORGIVENESS;
+          const hi = iy + half + IRIS_FORGIVENESS;
+          if (pBottom < lo || pTop > hi) {
+            this.handleCollapse(events, 'hero', item);
             return;
           }
+        }
+        // The hero's whole box has just cleared the membrane: the light is through the pupil (once per crossing).
+        const exitX = item.x + item.w;
+        if (pLeft >= exitX && prevX + 0.08 < exitX) {
+          events.push({ type: 'iris_pass', x: exitX, y: iy, z: h.z });
         }
       } else if (item.kind === 'veil_beam' || item.kind === 'veil_pillar') {
         const lLeft = item.x + 0.14;
@@ -597,7 +727,7 @@ export class PhysicsEngine {
         const lBottom = iy + 0.12;
         const lTop = iy + item.h - 0.12;
         if (hRight > lLeft && hLeft < lRight && hTop > lBottom && hBottom < lTop) {
-          this.handleCollapse(events);
+          this.handleCollapse(events, 'hero', item);
           return;
         }
       }
@@ -610,7 +740,6 @@ export class PhysicsEngine {
       case 'double_slit':
         h.waveForm = true;
         h.gravityDir = 1;
-        h.shatterActive = false;
         h.vy = Math.max(2.0, h.vy * 0.35);
         break;
       case 'observer_gate':
@@ -643,6 +772,15 @@ export class PhysicsEngine {
         break;
       case 'mirror_sync':
         h.mirrorActive = true;
+        h.twinDelayBeats = item.twinDelay ?? 1;
+        h.twinY = 0;
+        h.twinVy = 0;
+        h.twinGrounded = true;
+        h.twinPendingJumps.length = 0;
+        break;
+      case 'twin_shift':
+        h.twinDelayBeats = item.twinDelay ?? h.twinDelayBeats;
+        h.twinPendingJumps.length = 0;
         break;
       case 'mirror_end':
         h.mirrorActive = false;
@@ -665,9 +803,14 @@ export class PhysicsEngine {
     events.push({ type: 'gate', x: item.x, y: h.y, z: h.z, detail: item.gateKind });
   }
 
-  private handleCollapse(events: SimEvent[]): void {
+  private handleCollapse(
+    events: SimEvent[],
+    who: 'hero' | 'twin' = 'hero',
+    item: LevelItem | null = null
+  ): void {
     const h = this.hero;
     if (h.invulnTimer > 0) return;
+    this.lastCollapse = { who, item };
 
     if (h.shieldCharges > 0) {
       h.shieldCharges -= 1;
@@ -679,6 +822,12 @@ export class PhysicsEngine {
 
     h.alive = false;
     h.deathTimer = 0;
-    events.push({ type: 'collapse', x: h.x, y: h.y, z: h.z });
+    events.push({
+      type: 'collapse',
+      x: h.x,
+      y: who === 'twin' ? -h.twinY - 1.0 : h.y,
+      z: h.z,
+      detail: who === 'twin' ? 'twin' : undefined
+    });
   }
 }

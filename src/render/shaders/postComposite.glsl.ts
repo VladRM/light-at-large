@@ -21,6 +21,8 @@ uniform float uChrono;
 uniform float uFlash;
 uniform float uRiftSplitX;
 uniform float uViewportTilt;
+uniform float uLensFlare;
+uniform vec2 uLensFlarePos;
 
 float hash12(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -111,11 +113,12 @@ vec3 shade1974CRT(vec2 uv, float bleed) {
 }
 
 vec3 shade1987Chip(vec2 uv) {
-  vec2 pix = vec2(440.0, 248.0);
+  // Hint of 8/16-bit chip-era raster: fine pixel grid (~2px), soft 24-level posterize, faint scanlines.
+  vec2 pix = vec2(640.0, 360.0);
   vec2 puv = (floor(uv * pix) + 0.5) / pix;
   vec3 col = texture2D(tScene, puv).rgb;
-  col = floor(col * 14.0 + 0.5) / 14.0;
-  float scan = 0.94 + 0.06 * sin(uv.y * 248.0 * 6.28318);
+  col = floor(col * 24.0 + 0.5) / 24.0;
+  float scan = 0.97 + 0.03 * sin(uv.y * 360.0 * 6.28318);
   return col * scan;
 }
 
@@ -165,6 +168,33 @@ vec3 shade2038Cosmos(vec2 uv) {
   return col * (1.0 - dot(dir, dir) * 0.36);
 }
 
+// Ch IV aperture crossing: warm anamorphic streak + bloom at the pupil, and faint octagonal ghosts (the 8-blade
+// aperture's own shape, as a real lens flare would show it) mirrored through the screen centre.
+float octagon(vec2 p) {
+  p = abs(p);
+  float d = max(p.x, p.y);
+  return max(d, (p.x + p.y) * 0.70710678);
+}
+vec3 apertureFlare(vec2 uv) {
+  float aspect = uResolution.x / uResolution.y;
+  vec2 dv = (uv - uLensFlarePos) * vec2(aspect, 1.0);
+  float dist = length(dv);
+  float streak = exp(-abs(dv.y) * 70.0) * exp(-abs(dv.x) * 1.6);
+  float bloom = exp(-dist * 6.5);
+  float core = exp(-dist * 26.0);
+  vec3 col = vec3(1.0, 0.86, 0.6) * (streak * 0.55 + bloom * 0.35) + vec3(1.0, 0.95, 0.85) * core * 0.7;
+  vec2 axis = vec2(0.5) - uLensFlarePos;
+  for (int i = 0; i < 3; i++) {
+    float k = i == 0 ? 0.7 : (i == 1 ? 1.35 : 1.9);
+    float rad = i == 0 ? 0.05 : (i == 1 ? 0.09 : 0.035);
+    vec2 g = (uv - (uLensFlarePos + axis * k)) * vec2(aspect, 1.0);
+    float o = octagon(g);
+    float ghost = smoothstep(rad, rad * 0.75, o) * (0.35 + 0.65 * smoothstep(rad * 0.4, rad, o));
+    col += vec3(0.95, 0.62, 0.55) * ghost * 0.09;
+  }
+  return col * uLensFlare;
+}
+
 void main() {
   vec2 uv = vUv;
 
@@ -183,7 +213,8 @@ void main() {
   if (uFlash > 0.02) {
     float band = floor(uv.y * 28.0);
     float n = hash12(vec2(band, floor(uTime * 30.0)));
-    if (n > 0.64) uv.x += (n - 0.8) * 0.12 * uFlash;
+    float tearK = (uEra > 1.5 && uEra < 2.5) ? 0.2 : 1.0; // Ch II: barely-there row tearing
+    if (n > 0.64) uv.x += (n - 0.8) * 0.12 * uFlash * tearK;
   }
 
   vec3 col = vec3(0.0);
@@ -202,7 +233,8 @@ void main() {
     col += vec3(1.0) * exp(-rd * 190.0) * 1.35;
   }
 
-  col += vec3(0.85, 0.95, 1.0) * uFlash * 0.42;
+  if (uLensFlare > 0.002) col += apertureFlare(uv);
+  col += vec3(0.85, 0.95, 1.0) * uFlash * 0.42 * ((uEra > 1.5 && uEra < 2.5) ? 0.6 : 1.0);
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;

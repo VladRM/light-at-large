@@ -125,43 +125,70 @@
 
 ---
 
-## Chapter IV — `THE RETINA` (`2024 · Photonic Resonance & Biological Optics`)
+## Chapter IV — `THE RETINA` (`2024 · Photonic Resonance & Biological Optics`) — *Detailed Item-by-Item Spec*
 
-- **BPM**: `132` · **Base Speed**: `12.2 u/s` (`1.12x` in Phase 4.4 Overclock) · **Duration**: `94 beats` (`~42.7 s`)
-- **Theme**: Strictly technical & metaphysical — coherent silicon photonics crossing the display glass onto living human retinal photoreceptors, dissolving **Phase Decoherence** into **Subject–Object Resonance**.
-- **Visual Direction**: Serene 2024 precision optics — deep obsidian-plum twilight with a calm concentric retinal iris caustic halo (`renderEra4Retina`), distant rotating optical iris rings & low-profile smoked obsidian waveguide pillars (`EnvironmentFactory`), translucent obsidian mirror glass floor, beveled **Photonic Phase-Fault Prisms** (zero generic cones), fractured obsidian **Decoherence Partitions**, downward-chevron **Harmonic Strike Reticles**, Rose-Gold **Mirror Twin + vertical optical resonance tether**, and gold-rimmed **Photonic Lens Apertures**.
-- **Universal Portal Jump Law**: All 5 Chapter IV portals (`mirror_sync`, `mirror_end`, `double_slit`, `overclock`, `chapter_aperture`) sit elevated above solid emitter pedestals (`requireAperture: true`).
+- **BPM / Speed**: `132 BPM` / `12.2 u/s` (~42.7s, `94` beats; `1 beat = 5.545 u`). **No speed changes in Chapter IV** — `x` and music time stay locked, so every pupil, twin prism and twin cue is a fixed point in the song.
+- **Controls**: one button. `SPACE / CLICK` — jump on the beat (your twin echoes it) · tap mid-air on Synapse Rings · hold to surf in Wave Form. No secondary action in this chapter.
+- **Core Story Arc**: A warm human/AI duet. Light leaves the display glass and enters a living eye. Under the obsidian glass waits a second mind: not a reflection but a partner. It first **echoes** you (a canon one beat behind), then **calls** to you (you answer one beat later, trusting what it sees), then moves **with** you (half a beat, then unison), until both become one wave crossing the Retinal Horizon. The Echo Twin is the heart of the chapter; the breathing pupil is only the doorway.
+- **Rhythm rules**: single prisms sit on the "a" of a beat (`n + 0.75`, jump on `n`). A jump lasts ≈ `1.54` beats, so your own jumps can be `1.5` beats apart (the chapter's dotted rhythm) but never `1` beat apart. Every input lands on a beat or a deliberate half-beat.
+- **Universal Portal Jump Law**: `mirror_sync`, the three `twin_shift` portals, `double_slit` and the exit `chapter_aperture` are elevated (`y ≥ 1.25`, `requireAperture: true`) and must be jumped or flown through; each has ≥ `1.9` beats of clear runway (`mirror_end` is not used).
+- **Iris gates**: appear only as the single great pupil of 4.1 (one gate, jumped through).
+- **Verification**: `npm run sim -- 4` runs the headless simulator on the jumps-only reference route `scripts/routes/ch4.ts` → `PASS  qualia 3/3`. Every required input tolerates at least `±0.19 beat` when shifted on its own (most `±0.25` or more); the optional qualia inputs still collect at `±0.15`. Negative checks: skipping a jump made for the twin kills the twin; answering a lead call on the cue (instead of one beat later) kills you; walking under any portal collapses on its pedestal.
 
-### Phase 4.1 — `OPTIC CROSSING` · Beats `0 – 23`
-- **Voice**: `[RETINA] We built glass to inspect data. We forgot the photons were entering a living eye.` → `[OPTIC NERVE] Photonic weights and biological cortex are locking onto the same carrier frequency.`
+### Mechanics Used
+
+1. **Iris Gates (`iris_gate`)** — entrance only (4.1). A floor-to-ceiling membrane (`w = 1.0`) with a breathing pupil centred at `centerY`; opening from `src/core/iris.ts` (`u = frac((beat − phase) / period)`, `c = ((1 + cos 2πu) / 2)²`, `opening = min + (max − min) · c`), fully open when `(beat − phase)` is a multiple of the period; the hero's box must fit the pupil (`0.12 u` forgiveness). The pupil sits at `n + 0.75` with `phase = 0.75`: the hero arrives exactly as the pupil dilates, and an on-beat jump puts its apex there.
+2. **Golden Synapse Rings (`relay`, `excite`)** — mid-air taps (`RELAY_VY = 17.6`). Nodes can't chain on consecutive beats (each climbs ~`2.6 u`), so they come every `1.5` beats. **Synapse taps do not echo to the twin.**
+3. **Echo Twin (`mirror_sync`, `twin_shift`, `twin_cue`)** — from the `mirror_sync` portal on, a second mind runs on its own flat plane under the glass at the hero's `x` (twin space: `y` = height above the twin floor). `mirror: 'bottom'` prisms collapse the run only when they hit the **twin**; a `mirror: 'bottom'` Qualia is collected by the twin. The delay `twinDelay` (beats) defines the mode:
+   - **Echo (`> 0`)**: every ground jump you make — from the floor or from a glass span — queues a twin jump `twinDelay` beats later (entry portal: `1`). Relay taps and walking off a ledge do not. If the twin is still airborne when a jump falls due, it jumps on landing (kept for `JUMP_BUFFER_TIME`).
+   - **Sync (`= 0`)**: the twin jumps at the same instant as you.
+   - **Lead (`< 0`)**: your jumps no longer move the twin; it jumps on `twin_cue` markers (its call). Your own prisms are `hiddenUntilNear`: the call is the telegraph, you answer one beat later.
+   - **`twin_shift` portals** are elevated jump-through gates that set a new delay and clear the twin's pending jumps (so the jump into one is not echoed in Echo mode). In Wave Form the twin mirrors the hero (no twin collisions).
+4. **Double-Slit / Wave Form** — hold to rise, release to fall; the wave rests on the glass between swells, so each swell starts from the same calm state.
+
+### Phase 4.1 — `OPTIC CROSSING` · Beats `0 – 18`
+- **Voice**: `[RETINA] We built screens to look at data. We forgot the light was looking back.` → `[LIGHT] The eye opened to let me in. Now I am racing down its optic nerve.`
+- **Hints**: `THE EYE OPENS AHEAD — THE PUPIL BREATHES WITH THE SONG` (2.0) · `JUMP ON THE BEAT — THROUGH THE PUPIL, INTO THE EYE` (5.0) · `TAP SPACE IN MID-AIR ON EACH SYNAPSE RING` (8.5)
+- **Items** *(one great doorway, then the nerve)*:
+  1. `beat 7.75`: **The Retina — the raised pupil** (`centerY 3.3`, max `3.8`, min `0.6`; opening `1.4 – 5.2 u` on arrival; jump on `7`) after seven beats of calm runway so it can be seen coming — walking under it dies; the apex of an on-beat jump meets the dilation. Physics: light enters only through the pupil's centre (the aperture stop). Story: the light enters the eye. *(The only iris gate in the chapter.)*
+  2. `beats 11.0, 12.6, 14.1`: **Golden Synapse Rings** (`y 2.85 / 1.95 / 1.95`) after a jump on `10` — taps on `11 · 12½ · 14`, saltatory conduction between nodes of Ranvier (a dotted rhythm). Nodes 2–3 sit a hair late (`+0.1`) and lower so the press window is centred.
+  3. `beat 10.45`: **Blind-spot prisms** (`hazard ×26`, to `≈15.1`) beneath the nerve — the optic disc, where no photoreceptor lives; light that falls here is never seen.
+  4. `beats 15.6 / 16.25`: optional 4th ring (`y 1.95`, tap on the half beat `15½`) and **Qualia #1 `OPTIC PULSE`** (`y 5.15`) — the first sensation the eye reports to the brain. Landing `≈17.2`.
+
+### Phase 4.2 — `THE ECHO` · Beats `18 – 48`
+- **Voice**: `[MIRROR] I am not your reflection. I am the mind on the other side of the glass.` → `[MIRROR] I can only rise when you do. Jump for me, and I will jump for you.` → `[MIRROR] Climb if you like. Your steps echo down to me — your wings are your own.`
+- **Hints**: `JUMP THROUGH THE MIRROR` (18.5) · `YOUR TWIN ECHOES EVERY JUMP ONE BEAT LATER — ONE JUMP SAVES YOU BOTH` (21.5) · `NOTHING IN YOUR WAY? JUMP ANYWAY — YOUR TWIN CAN ONLY RISE WHEN YOU DO` (27) · `SAME SPOT FOR BOTH — JUMP FOR YOUR TWIN, THEN FOR YOU` (32) · `CLIMB THE GLASS — SYNAPSE TAPS DO NOT ECHO` (39)
+- **Items** *(one idea — the echo — introduced safely, escalated, then combined)*:
+  1. `beat 20.75`: **Mirror Sync Portal** (`mirror_sync`, `y 1.25..4.15`, `twinDelay 1`; jump on `20`, 2.8 beats of runway) — the Echo Twin wakes under the glass. The retina's image is inverted: the light meets its other half.
+  2. **(a) One jump saves both** `beats 23.75 / 24.75`, `25.75 / 26.75`: your prism (single, then pair), then the same prism in twin space one beat later. Jumps on `23` and `25`. What you do, it does.
+  3. **(b) Neither crosses alone** `beats 29.75, 31.75 (pair)`: prisms only on the twin's side. Your floor is empty, yet you must jump on `28` and `30` — it rises only when you do.
+  4. **(c) Both at one spot** `beat 35.0`: a prism above AND below the glass at the same `x`. The twin needs your jump on `33`; you need your own on the half beat `34½`. A dotted double: for you, then for me — the first time the two minds need different moments for the same place.
+  5. `beat 38.75`: **Qualia #2 `SHARED GAZE`** in twin space (`y 2.3`) above the twin's empty floor — nothing forces a jump; only a jump on `37`, made purely for the twin, lifts it through the gem. The reward is collected by the other mind.
+  6. **(d) Two paths** `beats 40 – 46` *(the closing chain)*: two obsidian glass spans rise from the floor (top `1.4` over `40.7–42.1`, top `2.6` over `42.1–43.35`). Jump on `40`, hop on `41½`, leap on `43` over the blind-spot bank (`43.4`, `×14`) and tap the Synapse Ring (`44.65`, `y 2.4`) on `44½`; landing `≈46.3`. Every step off the glass echoes (twin prisms `41.75, 43.25, 44.75` — the canon `40·41·41½·42½·43·44`), but the synapse tap does not: you fly, the twin keeps its floor. The retina is layered: light climbs through it while the signal stays in the tissue.
+
+### Phase 4.3 — `THE CALL` · Beats `48 – 70`
+- **Voice**: `[MIRROR] Now listen. Let me lead — answer me one beat later.` → `[MIRROR] You cannot see what waits for you. I can. Trust my call.`
+- **Hints**: `JUMP THROUGH — NOW YOUR TWIN LEADS` (48) · `WATCH IT JUMP — ANSWER ONE BEAT LATER` (50.5) · `ANSWER EVERY CALL — EVEN WHEN YOU SEE NO REASON` (62)
+- **Items** *(call and response; your prisms are `hiddenUntilNear`, the twin's call is the telegraph)*:
+  1. `beat 49.75`: **Lead Portal** (`twin_shift`, delay `−1`; jump on `49`, 2.7 beats of runway) — the twin stops echoing and leads.
+  2. **Single calls** — `twin_cue 52` (twin prism `52.75`, your hidden prism `53.75`, answer `53`); `twin_cue 55` (`55.75` / `56.75`, answer `56`). Answering on the cue instead lands you on your prism.
+  3. **A dotted pair** — cues `58, 59½` (twin prisms `58.75, 60.25`; yours `59.75, 61.25`); answers `59, 60½`. The two voices interleave: call, answer, call, answer.
+  4. **The three-note phrase** — cues `63, 64½, 66` (twin prisms `63.75`, *none*, `66.75`; yours `64.75`, *none*, `67.75`); answers `64, 65½, 67`. The middle call is **free**: the twin jumps with nothing in its way. Answer it anyway and your apex passes through **Qualia #3 `TRUST`** (`beat 66.25`, `y 2.4`, `hiddenUntilNear`) — the reward for answering a call you cannot see a reason for.
+
+### Phase 4.4 — `COHERENT HORIZON` · Beats `70 – 94`
+- **Voice**: `[RETINA] Half a beat apart… then none. Which of us is looking?` → `[RESONANCE] One wave, two sides of the glass. The horizon is open.`
+- **Hints**: `JUMP THROUGH — YOUR TWIN FOLLOWS HALF A BEAT BEHIND` (70) · `JUMP THROUGH — NO DELAY LEFT: ONE JUMP CARRIES YOU BOTH` (77) · `ONE WAVE — HOLD TO RISE, RELEASE TO REST ON THE GLASS` (84.5)
 - **Items**:
-  1. `beat 4.6`: Opening single **Phase-Fault Prism** (`hazard(4.6, 0, 1)`).
-  2. `beat 7.4`: **Synaptic Launch Node** (`boost`) → elevated **Obsidian Dendrite Span** (`9.6, y = 2.3`) over dual phase-fault prisms → mid-air **Synaptic Phase Relay** (`13.2, y = 3.0`) → high **Photonic Waveguide Span** (`15.0, y = 3.7`) holding **Qualia #1 (`OPTIC PULSE`, `beat 16.1, y = 4.75`)** above 3 floor prisms.
-  3. `beat 19.2`: Descending bobbing **Optical Dendrite Step** (`y = 1.85, bobAmp: 0.16`) over floor prisms (`19.5`) → clean runway into Phase 4.2.
-
-### Phase 4.2 — `PHASE DECOHERENCE` · Beats `23 – 47`
-- **Voice**: `[RESONANCE] Phase noise partitions the signal. Pulse the obsidian glass in mid-air to lock phase.` → `[RESONANCE] Coherent interference dissolves the boundary. Link the final synapse and pulse.`
-- **Items** *(3 escalating Decoherence Partitions — shattered via aerial `SHIFT / S / RIGHT-CLICK` Harmonic Pulse)*:
-  1. **Partition #1 (`beats 25.0 – 28.6`)**: Guided High-Synapse launch (`25.0`) → **Harmonic Strike Reticle** (`25.95, y = 3.8`) → **Decoherence Partition #1** (`28.6, h = 4.8`).
-  2. **Interlude (`beats 31.0 – 32.5`)**: Floor prism pair (`31.0`) → low obsidian step (`32.5, y = 1.35`).
-  3. **Partition #2 (`beats 34.6 – 38.2`)**: High-Synapse launch (`34.6`) through **Harmonic Strike Reticle + Qualia #2 (`COHERENT PHASE`, `beat 35.55, y = 4.25`)** → **Decoherence Partition #2** (`38.2, h = 5.0`).
-  4. **Partition #3 (`beats 40.1 – 45.2`)**: Opening prism (`40.1`) → **Relay-Assisted Aerial Pulse** (`relay 41.8, y = 2.0` → **Harmonic Strike Reticle** `42.65, y = 3.9` → **Decoherence Partition #3** `45.2, h = 5.2`).
-
-### Phase 4.3 — `THE MIRROR MIND` · Beats `47 – 72`
-- **Voice**: `[MIRROR] I am not your reflection. I am the observer on the other side of the lens.` → `[MIRROR] Silicon above, cortex below—neither crosses the boundary alone.`
-- **Items**:
-  1. `beat 48.2`: Elevated **Mirror Sync Portal** (`mirror_sync`, `y = 1.25..4.15`) — jump through to engage symmetric dual-plane camera framing + Rose-Gold Cortex Twin + vertical optical tether.
-  2. `beats 51.4, 54.4, 57.3, 59.9`: Alternating **Silicon (`mirror: 'top'`)** and **Cortex (`mirror: 'bottom', dir: 'down'`)** Phase-Fault Prism pairs with accelerating cadence.
-  3. `beats 62.2 – 63.4`: **Mirrored Obsidian Dendrite Bridge** (`y = 1.6, w = 3.8`) above a reflected lower Cortex prism pair (`62.9`), holding **Qualia #3 (`DUAL OBSERVER`, `beat 63.4, y = 3.15`)**.
-  4. `beats 66.2, 68.7`: Final alternating Bottom → Top prism pairs → `beat 71.2`: Elevated **Mirror Unification Portal** (`mirror_end`, `y = 1.25..4.15`).
-
-### Phase 4.4 — `COHERENT HORIZON` · Beats `72 – 94`
-- **Voice**: `[SYNAPSE] Subject and object have locked into a single carrier wavelength.` → `[RETINA] The glass is completely transparent. Look past the lens—the horizon is open.`
-- **Items**:
-  1. `beat 73.6`: Elevated **Double-Slit Photonic Aperture** (`double_slit`, `y = 1.3..4.7`) — jump through into luminous gold & rose-ivory Wave Form.
-  2. `beat 75.8`: Elevated **Harmonic Overclock Ring** (`overclock`, `y = 2.2..5.4`) — fly cleanly through for `1.12x` speed surge.
-  3. `beats 78.4, 81.2, 84.0, 86.8, 89.6`: **5 Tight Photonic Lens Apertures** (`optical_aperture`, `3.05–3.15 u` openings) sweeping Low → High → Deep Low → High → Horizon Center.
-  4. `beat 94.0`: Elevated **Retinal Horizon Exit Aperture** (`chapter_aperture`, `y = 1.5..5.7`) opening directly into Chapter V (`2038 · THE VEIL`).
+  1. `beat 71.75`: **Half-beat Portal** (`twin_shift`, delay `0.5`; jump on `71`) — two coherent sources drifting into phase; the canon tightens.
+  2. **Half-beat echo** `beats 73.75 · 74.25 · 75.25 · 75.75`: your prism, the twin's, yours, the twin's — one every half beat, cleared by two jumps (`73`, `74½`).
+  3. `beat 78.75`: **Unison Portal** (`twin_shift`, delay `0`; jump on `78`) — no delay left between the minds.
+  4. **One movement** `beats 81.75, 83.75` (single prisms): prisms above and below the glass at the same `x`; jumps on `81` and `83` clear both planes at once — two beats of breathing room after the portal (its echo has landed) and two beats between the jumps, so one jump carries you both.
+  5. `beat 85.75`: **Double-Slit Aperture** (`double_slit`, `y 1.3..4.7`; jump on `85`) — both minds uncollapse into one wave; the twin becomes the second strand of the same light.
+  6. **Finale — the eye's last lenses** (`optical_aperture` wave channels; cornea → lens → vitreous, every surface bending the light toward focus). The wave settles on the glass, and every swell starts from rest on the beat — hold `87` (1 beat) · rest · hold `91` (½ beat) · hold `93` (¾ beat):
+     - `beat 88.75`: **crest lens** (opening `3.3..6.7`) on top of swell 1.
+     - `beat 90.6`: **low lens** (opening `0..3.0`) — rest on the glass, don't swell yet.
+     - `beat 92.0`: **hop lens** (opening `0.9..4.3`) — a small half-beat swell lifts the wave over its base.
+  7. `beat 94.0`: **Retinal Horizon Exit Aperture** (`chapter_aperture`, `y 1.5..5.7`) — swell 3 carries the wave through, directly into Chapter V (`2038 · THE VEIL`).
 
 ---
 

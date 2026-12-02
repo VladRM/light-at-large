@@ -16,13 +16,37 @@ import { getEraTextures } from './EraTextures';
 import { ParticleSystem } from './ParticleSystem';
 import { WaveRibbon } from './WaveRibbon';
 import { VeilIris } from './VeilIris';
+import { RetinaAperture } from './RetinaAperture';
+
+type FadeMat = THREE.Material & { opacity: number };
+
+/** Ch IV twin_cue glyph on the twin's plane. */
+interface CueFx {
+  glyph: THREE.Mesh;
+  glyphMat: THREE.MeshBasicMaterial;
+  lineMat: THREE.MeshBasicMaterial;
+  ring: THREE.Mesh;
+  ringMat: THREE.MeshBasicMaterial;
+  wasTriggered: boolean;
+  flashStart: number | null;
+}
 
 interface ItemVisual {
   item: LevelItem;
   mesh: THREE.Object3D;
   solidMat?: THREE.Material & { opacity?: number; transparent?: boolean };
   mirrorMesh?: THREE.Object3D;
+  /** Single shared material of the under-glass reflection (Ch IV), faded while the Echo Twin is active. */
+  mirrorMat?: THREE.MeshBasicMaterial;
+  mirrorBaseOpacity: number;
   baseY: number;
+  /** -1 for twin-space items (mirror 'bottom'): authored y grows DOWN in world space. */
+  ySign: 1 | -1;
+  /** hiddenUntilNear: every material of the item with its authored opacity. */
+  fadeMats?: FadeMat[];
+  fadeBase?: number[];
+  iris?: RetinaAperture;
+  cue?: CueFx;
 }
 
 interface WavePulseFx {
@@ -80,6 +104,51 @@ void main() {
 }
 `;
 
+const TETHER_SEGS = 32;
+
+const TETHER_VERTEX = /* glsl */ `
+attribute float aT;
+attribute float aSide;
+varying float vT;
+varying float vSide;
+void main() {
+  vT = aT;
+  vSide = aSide;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+// Hero <-> Echo Twin resonance filament: crisp core + soft glow, sync shimmer, lead guiding pulses.
+const TETHER_FRAGMENT = /* glsl */ `
+precision highp float;
+varying float vT;
+varying float vSide;
+uniform vec3 uColor;
+uniform float uTime;
+uniform float uOpacity;
+uniform float uShimmer;
+uniform float uFlow;
+uniform float uElastic;
+void main() {
+  float d = abs(vSide);
+  float core = exp(-d * d * 55.0);
+  float glow = exp(-d * d * 5.0) * 0.32;
+  float shimmer = uShimmer * (0.5 + 0.5 * sin(vT * 42.0 - uTime * 15.0));
+  // Lead: bright pulses travel from the twin (t = 1) up to the hero (t = 0) — it is guiding you.
+  float flow = uFlow * pow(0.5 + 0.5 * sin(vT * 13.0 + uTime * 9.0), 6.0);
+  // Echo: soft elastic beading along the stretched filament.
+  float bead = uElastic * pow(0.5 + 0.5 * sin(vT * 22.0 - uTime * 4.0), 4.0) * 0.45;
+  float ends = smoothstep(0.0, 0.1, vT) * smoothstep(1.0, 0.9, vT);
+  float a = (core * (0.7 + 0.55 * shimmer + 0.9 * flow + bead) + glow * (0.55 + 0.9 * shimmer + 0.6 * flow)) * uOpacity * ends;
+  gl_FragColor = vec4(uColor * (1.0 + 0.5 * shimmer + 0.7 * flow), a);
+}
+`;
+
+function twinModeColor(delayBeats: number): number {
+  // echo -> rose, lead -> white-gold, sync -> gold
+  return delayBeats > 0 ? 0xff7eb6 : delayBeats < 0 ? 0xfff0c8 : 0xffc84a;
+}
+
 export class SceneManager {
   public renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
@@ -106,7 +175,22 @@ export class SceneManager {
   private mirrorGroup: THREE.Group;
   private mirrorBox: THREE.Mesh;
   private mirrorCore: THREE.Mesh;
+  private mirrorWire: THREE.LineSegments;
+  private mirrorHalo: THREE.Mesh;
   private mirrorTether: THREE.Mesh;
+  private tetherMat: THREE.ShaderMaterial;
+  private tetherPos: Float32Array;
+  private twinRibbon: WaveRibbon;
+  /** Elastic horizontal bend of the tether's control point (spring state). */
+  private tetherBend = 0;
+  private tetherBendVel = 0;
+  private tetherShimmer = 0;
+  private tetherFlow = 0;
+  private tetherElastic = 0;
+  private tetherColor = new THREE.Color(0xffc84a);
+  private tetherTargetColor = new THREE.Color(0xffc84a);
+  /** Who collapsed last (the survivor stays visible while the other fractures). */
+  private collapseWho: 'hero' | 'twin' | null = null;
 
   // Epilogue Full-Circle 1974 Phosphor Pixel floating in infinite cosmos!
   private epiloguePixel: THREE.Group;
@@ -119,6 +203,14 @@ export class SceneManager {
   private wavePulses: WavePulseFx[] = [];
   private chamberInterferenceMat: THREE.ShaderMaterial | null = null;
   private visuals: ItemVisual[] = [];
+  private visualById = new Map<number, ItemVisual>();
+  private pulseRingGeom = new THREE.RingGeometry(0.84, 1.0, 40);
+  private pulseBeamGeom = new THREE.PlaneGeometry(1.1, 6.4);
+  private lastTime = 0;
+  // Ch III lock-in light pop targets (soft white-cyan, never blinding)
+  private flareEmissive = new THREE.Color(0x9fe6ff);
+  private flareWire = new THREE.Color(0xeafcff);
+  private ch3Trap: ReturnType<SceneManager['getCh3TrapAssets']> | null = null;
   private checkpointFlags: THREE.Mesh[] = [];
 
   private ambient: THREE.AmbientLight;
@@ -126,6 +218,15 @@ export class SceneManager {
 
   private camPos = new THREE.Vector3(4, 3.8, 16);
   private camLook = new THREE.Vector3(4, 3.0, 0);
+  private camTargetPos = new THREE.Vector3();
+  private camTargetLook = new THREE.Vector3();
+  private camDir = new THREE.Vector3();
+  // Ch IV aperture: strongest camera focus / crossing flare this frame (see RetinaAperture)
+  private irisFocus = 0;
+  private irisFocusPos = new THREE.Vector3();
+  private irisFlare = 0;
+  private irisFlarePos = new THREE.Vector3();
+  private irisFlareNdc = new THREE.Vector3();
   private corridorBlend = 0;
   private mirrorBlend = 0;
   private shake = 0;
@@ -249,19 +350,67 @@ export class SceneManager {
       new THREE.BoxGeometry(0.46, 0.46, 1.0),
       new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.85 })
     );
-    const mirrorWire = new THREE.LineSegments(
+    this.mirrorWire = new THREE.LineSegments(
       new THREE.EdgesGeometry(mirrorGeom),
       new THREE.LineBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.85 })
     );
-    this.mirrorGroup.add(this.mirrorBox, this.mirrorCore, mirrorWire);
+    // Soft rose-gold aura: brightest in Lead mode (the twin is guiding you)
+    this.mirrorHalo = new THREE.Mesh(
+      new THREE.CircleGeometry(1.05, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0xffb0c8,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    this.mirrorHalo.position.z = -0.55;
+    this.mirrorGroup.add(this.mirrorHalo, this.mirrorBox, this.mirrorCore, this.mirrorWire);
     this.mirrorGroup.visible = false;
     this.scene.add(this.mirrorGroup);
 
-    // Delicate vertical optical resonance filament linking Hero & Mirror Twin during Mirror Resonance
-    this.mirrorTether = new THREE.Mesh(
-      new THREE.BoxGeometry(0.06, 1.0, 0.06),
-      new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.45 })
-    );
+    // Echo Twin's Wave Form: a mirrored rose-gold ribbon under the glass keeps the duet visible in flight
+    this.twinRibbon = new WaveRibbon({ mirrored: true, opacityScale: 0.85 });
+    this.scene.add(this.twinRibbon.group);
+
+    // Hero <-> Twin resonance filament: a camera-facing bezier strip (elastic in Echo, leaning in Lead, taut in Sync)
+    this.tetherPos = new Float32Array((TETHER_SEGS + 1) * 2 * 3);
+    const tAttr = new Float32Array((TETHER_SEGS + 1) * 2);
+    const sideAttr = new Float32Array((TETHER_SEGS + 1) * 2);
+    const tIdx: number[] = [];
+    for (let i = 0; i <= TETHER_SEGS; i++) {
+      tAttr[i * 2] = tAttr[i * 2 + 1] = i / TETHER_SEGS;
+      sideAttr[i * 2] = -1;
+      sideAttr[i * 2 + 1] = 1;
+      if (i < TETHER_SEGS) {
+        const a = i * 2;
+        tIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    const tetherGeom = new THREE.BufferGeometry();
+    tetherGeom.setAttribute('position', new THREE.BufferAttribute(this.tetherPos, 3));
+    tetherGeom.setAttribute('aT', new THREE.BufferAttribute(tAttr, 1));
+    tetherGeom.setAttribute('aSide', new THREE.BufferAttribute(sideAttr, 1));
+    tetherGeom.setIndex(tIdx);
+    this.tetherMat = new THREE.ShaderMaterial({
+      vertexShader: TETHER_VERTEX,
+      fragmentShader: TETHER_FRAGMENT,
+      uniforms: {
+        uColor: { value: new THREE.Color(0xffc84a) },
+        uTime: { value: 0 },
+        uOpacity: { value: 0.8 },
+        uShimmer: { value: 0 },
+        uFlow: { value: 0 },
+        uElastic: { value: 0 }
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    });
+    this.mirrorTether = new THREE.Mesh(tetherGeom, this.tetherMat);
+    this.mirrorTether.frustumCulled = false;
     this.mirrorTether.visible = false;
     this.scene.add(this.mirrorTether);
 
@@ -321,7 +470,12 @@ export class SceneManager {
   }
 
   public resetTrails(): void {
+    for (const v of this.visuals) v.iris?.reset();
     this.waveRibbon.reset();
+    this.twinRibbon.reset();
+    this.collapseWho = null;
+    this.tetherBend = 0;
+    this.tetherBendVel = 0;
     this.particles.clear();
     this.clearWavePulses();
     this.corridorBlend = 0;
@@ -373,7 +527,6 @@ export class SceneManager {
   private clearWavePulses(): void {
     for (const fx of this.wavePulses) {
       this.waveFxGroup.remove(fx.mesh);
-      fx.mesh.geometry.dispose();
       fx.mat.dispose();
     }
     this.wavePulses = [];
@@ -388,12 +541,11 @@ export class SceneManager {
     duration: number,
     startScale: number,
     endScale: number,
-    startOpacity: number
+    startOpacity: number,
+    flat = false
   ): void {
-    const geom =
-      kind === 'beam_flash'
-        ? new THREE.PlaneGeometry(1.1, 6.4)
-        : new THREE.RingGeometry(0.84, 1.0, 36);
+    // Shared geometry (never disposed per pulse); only the tiny material is per-pulse.
+    const geom = kind === 'beam_flash' ? this.pulseBeamGeom : this.pulseRingGeom;
     const mat = new THREE.MeshBasicMaterial({
       color,
       transparent: true,
@@ -402,7 +554,8 @@ export class SceneManager {
       depthWrite: false
     });
     const mesh = new THREE.Mesh(geom, mat);
-    mesh.position.set(x, y, z + 0.12);
+    mesh.position.set(x, y, z + (flat ? 0 : 0.12));
+    if (flat) mesh.rotation.x = -Math.PI / 2;
     mesh.scale.setScalar(startScale);
     this.waveFxGroup.add(mesh);
     this.wavePulses.push({
@@ -442,7 +595,10 @@ export class SceneManager {
       this.chapterGroup.remove(this.chapterGroup.children[0]);
     }
     this.visuals = [];
+    this.visualById.clear();
     this.waveRibbon.reset();
+    this.twinRibbon.reset();
+    this.collapseWho = null;
     this.particles.clear();
     this.clearWavePulses();
     this.corridorBlend = 0;
@@ -484,41 +640,74 @@ export class SceneManager {
       const built = this.createItemVisual(item, visualEra, pal, tex, zPos);
       if (!built) continue;
       this.chapterGroup.add(built.mesh);
+      const twinSpace = item.mirror === 'bottom' && (item.kind === 'hazard' || item.kind === 'qualia');
 
-      // Ch IV Retina: create mirrored reflections under the glass floor!
+      // Ch IV Retina: faint reflections of the hero's world under the obsidian glass.
+      // Twin-space items are NOT reflected (they live under the glass for real).
       let mirrorMesh: THREE.Object3D | undefined;
+      let mirrorMat: THREE.MeshBasicMaterial | undefined;
+      let mirrorBaseOpacity = 0;
       if (
         visualEra === 4 &&
-        (item.kind === 'substrate' || item.kind === 'hazard' || item.kind === 'decoherence_wall') &&
-        item.mirror !== 'bottom'
+        !twinSpace &&
+        (item.kind === 'substrate' || item.kind === 'hazard')
       ) {
+        // Neutral warm amber (never the twin's rose/magenta danger colour) so reflections never read as twin hazards.
+        mirrorBaseOpacity = item.kind === 'substrate' ? 0.16 : 0.1;
+        mirrorMat = new THREE.MeshBasicMaterial({
+          color: item.kind === 'substrate' ? 0xffb84d : 0xc8874a,
+          transparent: true,
+          opacity: mirrorBaseOpacity,
+          depthWrite: false
+        });
         mirrorMesh = built.mesh.clone();
         mirrorMesh.position.y = -built.mesh.position.y;
         mirrorMesh.scale.y = -built.mesh.scale.y;
+        const mm = mirrorMat;
         mirrorMesh.traverse((child) => {
-          if ((child as THREE.Mesh).isMesh) {
-            (child as THREE.Mesh).material = new THREE.MeshBasicMaterial({
-              color: item.kind === 'hazard' ? 0xff4c88 : 0xffb84d,
-              transparent: true,
-              opacity: 0.16
-            });
-          }
+          if ((child as THREE.Mesh).isMesh) (child as THREE.Mesh).material = mm;
+          else if ((child as THREE.LineSegments).isLineSegments) child.visible = false;
         });
         this.chapterGroup.add(mirrorMesh);
       }
 
-      this.visuals.push({
+      const v: ItemVisual = {
         item,
         mesh: built.mesh,
         solidMat: built.solidMat,
         mirrorMesh,
-        baseY: built.mesh.position.y
-      });
+        mirrorMat,
+        mirrorBaseOpacity,
+        baseY: built.mesh.position.y,
+        ySign: twinSpace ? -1 : 1,
+        iris: built.mesh.userData.irisFx as RetinaAperture | undefined,
+        cue: built.mesh.userData.cueFx as CueFx | undefined
+      };
+
+      // hiddenUntilNear: collect every material once (iris gates fade through their own uniforms)
+      if (item.hiddenUntilNear && !v.iris) {
+        const mats = new Set<FadeMat>();
+        built.mesh.traverse((o) => {
+          const m = (o as THREE.Mesh).material as FadeMat | FadeMat[] | undefined;
+          if (!m) return;
+          for (const mm of Array.isArray(m) ? m : [m]) {
+            if (typeof mm.opacity === 'number') mats.add(mm);
+          }
+        });
+        v.fadeMats = [...mats];
+        v.fadeBase = v.fadeMats.map((m) => m.opacity);
+        for (const m of v.fadeMats) m.transparent = true;
+      }
+
+      this.visuals.push(v);
+      this.visualById.set(item.id, v);
     }
 
     this.ambient.intensity = visualEra === 1 ? 1.0 : visualEra >= 4 ? 0.58 : 0.8;
     this.sunLight.intensity = visualEra === 1 ? 0.2 : visualEra >= 4 ? 1.5 : 1.1;
     this.heroLight.intensity = visualEra >= 4 ? 4.0 : 0.0;
+    // Warm gold key light in the 2024 Retina (a cyan highlight on the obsidian glass read as a stray object)
+    this.heroLight.color.setHex(visualEra === 4 ? 0xffc870 : 0x5ef2ff);
     this.styleHero(visualEra);
   }
 
@@ -890,14 +1079,25 @@ export class SceneManager {
       const isRetro = item.realityMask === 'retro';
       const isCosmic = item.realityMask === 'cosmic';
       const col = isRetro ? 0x44ff77 : isCosmic ? 0xff4488 : pal.haz;
+      // TWIN SPACE (mirror 'bottom'): y = height above the twin floor; world span [-(y+h), -y], flipped.
+      // A default 'up' spike points away from the twin floor, i.e. DOWN in world space.
+      const twinSpace = item.mirror === 'bottom';
+      const place = (o: THREE.Object3D): void => {
+        if (twinSpace) {
+          o.rotation.z = item.dir === 'down' ? 0 : Math.PI;
+          o.position.set(cx, -cy, zPos);
+        } else {
+          if (item.dir === 'down') o.rotation.z = Math.PI;
+          o.position.set(cx, cy, zPos);
+        }
+      };
 
       // Ch I (1974 CRT): Authentic stark monochrome oscilloscope voltage spike
       if (era === 1) {
         const geom = new THREE.ConeGeometry(item.w * 0.48, item.h, 3);
         const m = new THREE.Mesh(geom, new THREE.MeshBasicMaterial({ color: 0xffffff }));
-        if (item.dir === 'down') m.rotation.z = Math.PI;
         m.rotation.y = Math.PI / 4;
-        m.position.set(cx, cy, zPos);
+        place(m);
         return { mesh: m };
       }
 
@@ -968,44 +1168,38 @@ export class SceneManager {
         arcGrp.add(upperBoltA, upperBoltB, upperCore, lowerBolt, lowerCore);
         grp.add(arcGrp);
       } else if (era === 3 && !isRetro && !isCosmic) {
-        // Ch III (1998 3D Engine): Unrendered dark vector shard wrapped in glowing crimson wireframe
-        const base = new THREE.Mesh(
-          new THREE.BoxGeometry(0.84, 0.12, 0.84),
-          new THREE.MeshBasicMaterial({ color: 0x182048 })
-        );
-        base.position.y = -0.44;
-        const shardGeom = new THREE.ConeGeometry(0.4, 0.9, 4);
-        const shard = new THREE.Mesh(
-          shardGeom,
-          new THREE.MeshStandardMaterial({
-            color: 0x161030,
-            emissive: 0x641236,
-            emissiveIntensity: 0.55,
-            flatShading: true
-          })
-        );
-        shard.position.y = 0.04;
-        shard.rotation.y = Math.PI / 4;
-        const wire = new THREE.LineSegments(
-          new THREE.EdgesGeometry(shardGeom),
-          new THREE.LineBasicMaterial({ color: col })
-        );
-        wire.position.copy(shard.position);
-        wire.rotation.copy(shard.rotation);
-        grp.add(base, shard, wire);
+        // Ch III (1998 3D Engine): Z-FIGHTING RENDER TEAR — a low cluster of jagged coplanar polygon fragments whose
+        // faces flicker in crimson / slate-indigo stripes (two surfaces fighting for one depth), a jittering tip
+        // vertex and a crisp crimson outline that disagrees with the fill. Footprint == physics spike hitbox:
+        // local x in [-0.25, 0.25], from the floor (-0.5) up to +0.22 (= item.y + h*0.72); rotation PI flips it for dir 'down'.
+        const trap = this.getCh3TrapAssets();
+        const seed = Math.sin(item.id * 12.9898) * 43758.5453;
+        const r = seed - Math.floor(seed);
+        for (let i = 0; i < 3; i++) {
+          const frag = new THREE.Mesh(trap.geoms[i], trap.mat);
+          frag.rotation.y = (i * Math.PI) / 3 + r * 0.5;
+          const outline = new THREE.LineSegments(trap.edges[i], trap.wireMat);
+          outline.rotation.y = frag.rotation.y;
+          grp.add(frag, outline);
+        }
+        // Flat corrupt-decal under the tear (paper-thin so it never reads as a step)
+        const decal = new THREE.Mesh(trap.decalGeom, trap.decalMat);
+        decal.position.y = -0.49;
+        grp.add(decal);
       } else if (era === 4 && !isRetro && !isCosmic) {
-        // Ch IV (2024 Retina): Photonic Phase-Fault Optical Prism (dark obsidian housing + twin refractive fins + crimson-rose laser core!)
+        // Ch IV (2024 Retina): Photonic Phase-Fault Optical Prism (dark obsidian housing + twin refractive fins + laser core!)
+        // Hero's danger = gold collar + crimson core. Twin's danger (under the glass) = rose-gold collar + magenta core.
         const obsidianMat = new THREE.MeshStandardMaterial({
-          color: 0x100c1e,
-          emissive: 0x2a0f26,
-          emissiveIntensity: 0.52,
+          color: twinSpace ? 0x1a0a1e : 0x100c1e,
+          emissive: twinSpace ? 0x4a0c40 : 0x2a0f1a,
+          emissiveIntensity: twinSpace ? 0.7 : 0.52,
           metalness: 0.85,
           roughness: 0.18
         });
-        const goldMat = new THREE.MeshBasicMaterial({ color: item.mirror === 'bottom' ? 0xff7eb6 : 0xffb84d });
-        const faultCol = item.mirror === 'bottom' ? 0xff4c98 : 0xff3b78;
+        const goldMat = new THREE.MeshBasicMaterial({ color: twinSpace ? 0xffa6cf : 0xffb84d });
+        const faultCol = twinSpace ? 0xff3cc8 : 0xff3348;
         const faultMat = new THREE.MeshBasicMaterial({ color: faultCol });
-        const hotCoreMat = new THREE.MeshBasicMaterial({ color: 0xffe6f0 });
+        const hotCoreMat = new THREE.MeshBasicMaterial({ color: twinSpace ? 0xffe2fa : 0xffe8d8 });
 
         // Beveled obsidian emitter base + luminous optical collar
         const base = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.18, 0.74), obsidianMat);
@@ -1059,8 +1253,7 @@ export class SceneManager {
         grp.add(lance, ring);
       }
 
-      if (item.dir === 'down') grp.rotation.z = Math.PI;
-      grp.position.set(cx, cy, zPos);
+      place(grp);
       return { mesh: grp };
     }
 
@@ -1362,8 +1555,12 @@ export class SceneManager {
         grp.add(prism, wire, belt);
       } else if (era === 4) {
         // Ch IV (2024 Retina): Radiant Faceted Golden Synapse Core encircled by a tilted golden halo
+        // (the twin's qualia keep the gold gem silhouette but wear a rose-gold halo)
         const gem = new THREE.Mesh(new THREE.IcosahedronGeometry(0.38, 1), goldMat);
-        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.045, 8, 24), gleamMat);
+        const halo = new THREE.Mesh(
+          new THREE.TorusGeometry(0.5, 0.045, 8, 24),
+          item.mirror === 'bottom' ? new THREE.MeshBasicMaterial({ color: 0xffc2b0 }) : gleamMat
+        );
         halo.rotation.x = 0.6;
         const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), whiteMat);
         grp.add(gem, halo, spark);
@@ -1383,7 +1580,8 @@ export class SceneManager {
         grp.add(gem, rim, core);
       }
 
-      grp.position.set(cx, cy, zPos);
+      // Twin-space qualia: authored centre height above the twin floor -> world y = -cy
+      grp.position.set(cx, item.mirror === 'bottom' ? -cy : cy, zPos);
       return { mesh: grp };
     }
 
@@ -1399,12 +1597,20 @@ export class SceneManager {
         z_unfold: 0xff8833,
         mirror_sync: 0xffb84d,
         mirror_end: 0x5ef2ff,
+        twin_shift: 0xffc84a,
         overclock: 0xff8833,
         normal_clock: 0x88ffaa,
         rift_auto: 0xffffff,
         chapter_aperture: 0xffffff
       };
-      const col = era === 1 ? 0xffffff : colMap[item.gateKind ?? 'chapter_aperture'] ?? 0xffffff;
+      const isTwinGate = item.gateKind === 'twin_shift' || item.gateKind === 'mirror_sync';
+      const twinGateDelay = item.twinDelay ?? (item.gateKind === 'mirror_sync' ? 1 : 0);
+      const col =
+        era === 1
+          ? 0xffffff
+          : isTwinGate
+            ? twinModeColor(twinGateDelay)
+            : (colMap[item.gateKind ?? 'chapter_aperture'] ?? 0xffffff);
       const grp = new THREE.Group();
       const tall = item.gateKind === 'chapter_aperture' ? 4.8 : 3.2;
 
@@ -1721,6 +1927,32 @@ export class SceneManager {
         }
         grp.add(doorway);
 
+        // Echo Twin mode glyph above the doorway (camera-facing): gold dot = you, rose dot = the twin under the glass.
+        // Echo: twin trails behind. Lead: twin is ahead. Sync: twin directly below you.
+        if (isTwinGate && era !== 1) {
+          const glyph = new THREE.Group();
+          const dotGeom = new THREE.CircleGeometry(0.15, 18);
+          const youDot = new THREE.Mesh(dotGeom, new THREE.MeshBasicMaterial({ color: 0xffd27a }));
+          const twinDot = new THREE.Mesh(dotGeom, new THREE.MeshBasicMaterial({ color: col === 0xfff0c8 ? 0xffffff : col }));
+          const glass = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.05, 0.035),
+            new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7 })
+          );
+          youDot.position.set(0, 0.24, 0);
+          const twinOffX = twinGateDelay > 0 ? -0.38 : twinGateDelay < 0 ? 0.38 : 0;
+          twinDot.position.set(twinOffX, -0.24, 0);
+          glyph.add(glass, youDot, twinDot);
+          if (twinGateDelay < 0) {
+            // Leading chevron next to the twin dot
+            const chev = new THREE.Mesh(new THREE.CircleGeometry(0.11, 3), twinDot.material);
+            chev.position.set(twinOffX + 0.27, -0.24, 0);
+            glyph.add(chev);
+          }
+          glyph.position.set(0, ringTall * 0.5 + 0.55, 0.3);
+          glyph.userData.isTwinGlyph = true;
+          grp.add(glyph);
+        }
+
         // Solid emitter pedestal: floor-mounted (dir='up') OR ceiling-mounted (dir='down' for inverted gravity!)
         if (item.requireAperture) {
           const isCeil = item.dir === 'down';
@@ -1850,8 +2082,8 @@ export class SceneManager {
         } else {
           // 1998 Half-Life / Unreal Machined Armored Blast Bulkhead:
           // Beveled steel armor plating, horizontal blast louvers, twin vertical edge warning strips & hazard kickplate!
-          const h = 3.35;
-          const laneW = CORRIDOR_LANE_WIDTH * 0.84;
+          const h = 3.2;
+          const laneW = CORRIDOR_LANE_WIDTH * 0.7;
           const armorMat = new THREE.MeshStandardMaterial({
             map: tex.polyPanel,
             color: 0x525a8c,
@@ -1895,10 +2127,16 @@ export class SceneManager {
             const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.26), crimsonMat);
             beacon.position.set(-0.34, h - 0.15, buttressZ);
             grp.add(rib, edgeStrip, beacon);
+            const ribWire = new THREE.LineSegments(
+              new THREE.EdgesGeometry(rib.geometry),
+              new THREE.LineBasicMaterial({ color: 0x3a78c0, transparent: true, opacity: 0.9 })
+            );
+            ribWire.position.copy(rib.position);
+            grp.add(ribWire);
           }
 
           // Three machined horizontal blast-door armor louvers across the center face (-X)
-          for (const ry of [1.05, 1.78, 2.52]) {
+          for (const ry of [1.0, 1.7, 2.41]) {
             const slat = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, laneW * 0.68), frameMat);
             slat.position.set(-0.38, ry, laneZ);
             const lip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.045, laneW * 0.64), ribTrimMat);
@@ -1915,7 +2153,7 @@ export class SceneManager {
           kickplate.position.set(0, 0.25, laneZ);
 
           // Four crisp diagonal amber hazard warning chevrons across the front kickplate (-X)
-          for (const cz of [-0.63, -0.21, 0.21, 0.63]) {
+          for (const cz of [-0.52, -0.175, 0.175, 0.52]) {
             const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.16), amberMat);
             stripe.position.set(-0.49, 0.25, laneZ + cz);
             stripe.rotation.x = 0.52;
@@ -1925,81 +2163,68 @@ export class SceneManager {
           grp.add(header, headerTrim, kickplate);
         }
       }
+      if (!isLow) {
+        // Ch III observer render-in: collect per-item fadeable solids + outline materials once (no per-frame traversal).
+        const bulkMats = new Set<THREE.Material>();
+        const bulkWires: THREE.LineBasicMaterial[] = [];
+        grp.traverse((o) => {
+          if ((o as THREE.LineSegments).isLineSegments) {
+            const lm = (o as THREE.LineSegments).material as THREE.LineBasicMaterial;
+            lm.opacity = 0.9;
+            bulkWires.push(lm);
+          } else if ((o as THREE.Mesh).isMesh) {
+            const m = (o as THREE.Mesh).material as THREE.Material;
+            m.transparent = true;
+            m.opacity = 0.1;
+            bulkMats.add(m);
+          }
+        });
+        grp.userData.bulkMats = [...bulkMats];
+        grp.userData.bulkWires = bulkWires;
+        // Lock-in LIGHT pop: remember each lit solid's base emissive so the flare can settle back exactly.
+        const bulkLit: THREE.MeshStandardMaterial[] = [];
+        for (const m of bulkMats) {
+          if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) bulkLit.push(m as THREE.MeshStandardMaterial);
+        }
+        grp.userData.bulkLit = bulkLit;
+        grp.userData.bulkLitBase = bulkLit.map((m) => ({ hex: m.emissive.getHex(), k: m.emissiveIntensity }));
+      }
       grp.position.set(cx, 0, 0);
       return { mesh: grp };
     }
 
-    if (item.kind === 'resonance_target') {
-      // Ch IV Harmonic Strike Reticle: nested dual golden optical rings + downward dive-pulse chevron!
-      const grp = new THREE.Group();
-      const goldMat = new THREE.MeshBasicMaterial({ color: 0xffd24c });
-      const ivoryMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
-      const outer = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.065, 8, 28), goldMat);
-      outer.userData.isSpinRing = true;
-      const inner = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.04, 6, 20), ivoryMat);
-      // Downward-pointing harmonic pulse chevron indicating "Tap Shift/S/Right-Click to pulse mirror floor!"
-      const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 4), ivoryMat);
-      arrow.rotation.z = Math.PI;
-      arrow.position.y = -0.06;
-      grp.add(outer, inner, arrow);
-      grp.position.set(cx, cy, zPos);
-      return { mesh: grp };
+    if (item.kind === 'iris_gate') {
+      // Ch IV monumental photonic aperture (see RetinaAperture): opening = getIrisOpening, centred on getItemY.
+      const aperture = new RetinaAperture(item, cx, zPos);
+      aperture.root.userData.irisFx = aperture;
+      return { mesh: aperture.root };
     }
 
-    if (item.kind === 'decoherence_wall') {
-      // Ch IV 2024 Fractured Optical Decoherence Partition: smoked obsidian glass monolith with static interference louvers & golden fracture seams!
+    if (item.kind === 'twin_cue') {
+      // Ch IV Lead-mode cue: a small hollow white-gold beat diamond on the twin's plane (just under the glass) that
+      // flashes as the twin jumps. Hollow + lead colour so it never reads as a (solid magenta) twin hazard.
       const grp = new THREE.Group();
-      const bodyGeom = new THREE.BoxGeometry(item.w * 0.78, item.h - 0.24, 1.12);
-      const bodyMat = new THREE.MeshStandardMaterial({
-        color: 0x16122c,
-        emissive: 0x2e1238,
-        emissiveIntensity: 0.52,
-        roughness: 0.24,
-        metalness: 0.78
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.5, depthWrite: false });
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.035, 1.4), lineMat);
+      line.position.y = -0.03;
+      const glyphMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.6, depthWrite: false });
+      const glyph = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.028, 4, 4), glyphMat);
+      glyph.position.set(0, -0.24, 0.62);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xffd0dc,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false
       });
-      const frameMat = new THREE.MeshStandardMaterial({
-        color: 0x0b0a1a,
-        emissive: 0x181028,
-        emissiveIntensity: 0.4,
-        roughness: 0.3,
-        metalness: 0.85
-      });
-      const crimsonNoiseMat = new THREE.MeshBasicMaterial({ color: 0xff3b78 });
-      const goldSeamMat = new THREE.MeshBasicMaterial({ color: 0xffc857 });
-
-      const body = new THREE.Mesh(bodyGeom, bodyMat);
-      const wire = new THREE.LineSegments(
-        new THREE.EdgesGeometry(bodyGeom),
-        new THREE.LineBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.75 })
-      );
-      grp.add(body, wire);
-
-      // Titanium vertical edge columns (left & right along X thickness) + top/bottom lock caps
-      for (const sx of [-item.w * 0.44, item.w * 0.44]) {
-        const colMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, item.h, 1.32), frameMat);
-        colMesh.position.x = sx;
-        grp.add(colMesh);
-      }
-      for (const sy of [-item.h * 0.5 + 0.14, item.h * 0.5 - 0.14]) {
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(item.w + 0.12, 0.24, 1.38), frameMat);
-        cap.position.y = sy;
-        const trim = new THREE.Mesh(new THREE.BoxGeometry(item.w + 0.16, 0.07, 1.42), goldSeamMat);
-        trim.position.y = sy;
-        grp.add(cap, trim);
-      }
-
-      // 4 horizontal phase-noise interference bars + subtle golden harmonic fracture seams ready to lock phase!
-      const bands = 4;
-      for (let i = 0; i < bands; i++) {
-        const by = -item.h * 0.34 + (i / (bands - 1)) * (item.h * 0.68);
-        const noiseBar = new THREE.Mesh(new THREE.BoxGeometry(item.w * 0.96, 0.14, 1.24), crimsonNoiseMat);
-        noiseBar.position.y = by;
-        const seam = new THREE.Mesh(new THREE.BoxGeometry(item.w * 0.98, 0.045, 1.28), goldSeamMat);
-        seam.position.y = by + 0.12;
-        grp.add(noiseBar, seam);
-      }
-
-      grp.position.set(cx, cy, zPos);
+      const ring = new THREE.Mesh(this.pulseRingGeom, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = -0.04;
+      ring.visible = false;
+      grp.add(line, glyph, ring);
+      const cueFx: CueFx = { glyph, glyphMat, lineMat, ring, ringMat, wasTriggered: false, flashStart: null };
+      grp.userData.cueFx = cueFx;
+      grp.position.set(cx, 0, zPos);
       return { mesh: grp };
     }
 
@@ -2032,7 +2257,8 @@ export class SceneManager {
         this.particles.burst(ev.x + 0.5, ev.y + 0.5, z, 14, 0x38f2ff, 7.0, 0.18, 0.45);
         this.addShake(0.12);
       } else if (ev.type === 'qualia') {
-        this.particles.burst(ev.x, ev.y, z, 24, 0xffd700, 8.5, 0.2, 0.55);
+        // Twin pickups (detail 'twin') arrive in world space under the glass: rose-gold sparks.
+        this.particles.burst(ev.x, ev.y, z, 24, ev.detail === 'twin' ? 0xffc0a0 : 0xffd700, 8.5, 0.2, 0.55);
       } else if (ev.type === 'gate') {
         if (ev.detail === 'double_slit') {
           // Two coherent circular wavefront ripples emerging from the upper and lower slits!
@@ -2059,15 +2285,17 @@ export class SceneManager {
           this.addShake(0.2);
           this.triggerFlash(0.28);
         }
-      } else if (ev.type === 'shatter_impact') {
-        this.particles.burst(ev.x + 0.5, 0.2, z, 24, 0xffd24c, 10.5, 0.22, 0.55);
-        this.addShake(0.4);
-      } else if (ev.type === 'harmonic_bloom') {
-        // Warm golden coherent phase-lock bloom as decoherence partition dissolves!
-        this.spawnWavePulse(ev.x + 0.5, ev.y, z, 0xffd270, 'ripple', 0.65, 0.4, 5.2, 0.92);
-        this.particles.burst(ev.x + 0.4, ev.y, z, 42, 0xffd760, 13.5, 0.25, 0.78);
-        this.addShake(0.28);
-        this.triggerFlash(0.22);
+      } else if (ev.type === 'iris_pass') {
+        // The light enters the eye: the aperture blooms (RetinaAperture flare) and a warm spray of light follows.
+        for (const v of this.visuals) {
+          if (v.iris && Math.abs(v.item.x + v.item.w - ev.x) < 0.05) v.iris.triggerPass(this.lastTime);
+        }
+        this.particles.burst(ev.x, ev.y, z, 34, 0xffe2a8, 9.5, 0.2, 0.75);
+        this.particles.burst(ev.x, ev.y, z, 14, 0xf4a08c, 7.0, 0.16, 0.6);
+      } else if (ev.type === 'twin_jump') {
+        // Soft rose-gold ripple on the glass where the twin pushes off.
+        this.spawnWavePulse(ev.x + 0.5, -0.02, z, 0xffa8a0, 'ripple', 0.55, 0.3, 2.4, 0.75, true);
+        this.particles.burst(ev.x + 0.5, -0.15, z, 6, 0xffb8c8, 3.5, 0.11, 0.3);
       } else if (ev.type === 'phase_shift') {
         this.particles.burst(ev.x + 0.5, ev.y + 0.5, z, 18, 0xffffff, 8.0, 0.18, 0.4);
         this.triggerFlash(0.38);
@@ -2077,16 +2305,25 @@ export class SceneManager {
         this.addShake(0.35);
         this.triggerFlash(0.45);
       } else if (ev.type === 'collapse') {
-        this.particles.burst(
-          ev.x + 0.5,
-          ev.y + 0.5,
-          z,
-          visualEra === 1 ? 14 : 38,
-          visualEra === 1 ? 0xffffff : pal.haz,
-          11.5,
-          0.22,
-          0.62
-        );
+        const twin = ev.detail === 'twin';
+        this.collapseWho = twin ? 'twin' : 'hero';
+        if (twin) {
+          // The Echo Twin fractures exactly like the hero does, in rose-gold (ev.y = twin world bottom).
+          this.particles.burst(ev.x + 0.5, ev.y + 0.5, z, 30, 0xff8fb8, 11.5, 0.22, 0.62);
+          this.particles.burst(ev.x + 0.5, ev.y + 0.5, z, 10, 0xffd27a, 9.0, 0.18, 0.5);
+          this.spawnWavePulse(ev.x + 0.5, ev.y + 0.5, z, 0xff9ac0, 'collapse_ring', 0.34, 3.0, 0.4, 0.9);
+        } else {
+          this.particles.burst(
+            ev.x + 0.5,
+            ev.y + 0.5,
+            z,
+            visualEra === 1 ? 14 : visualEra === 2 ? 20 : 38,
+            visualEra === 1 ? 0xffffff : visualEra === 2 ? 0xd86a6e : pal.haz,
+            11.5,
+            0.22,
+            0.62
+          );
+        }
         this.addShake(0.5);
         this.triggerFlash(0.4);
       } else if (ev.type === 'chapter_complete') {
@@ -2119,6 +2356,7 @@ export class SceneManager {
       this.waveRibbon.update(false, 0, 0, 0, 0, time, 0x5ef2ff, 0xffd24c, 0);
       this.mirrorGroup.visible = false;
       this.mirrorTether.visible = false;
+      this.twinRibbon.update(false, 0, 0, 0, 0, time, 0xff8fb8, 0xffd27a, 0);
       this.ghostMesh.visible = false;
       this.veil.update(dt, time, 0, spectrum.bass, 0, false);
 
@@ -2142,7 +2380,7 @@ export class SceneManager {
       this.skyMat.uniforms.uEpilogue.value = 1.0;
       this.skyMat.uniforms.uBass.value = 0.2;
 
-      this.env.update(visualEra, 0, time, spectrum, false, false, 0, 0, true);
+      this.env.update(visualEra, 0, time, spectrum, false, false, true);
       this.post.render(this.scene, this.camera, {
         time,
         era: 5,
@@ -2151,13 +2389,18 @@ export class SceneManager {
         chrono: 0,
         flash: this.flash,
         riftSplitX: 0,
-        viewportTilt: 0
+        viewportTilt: 0,
+        lensFlare: 0,
+        lensFlareX: 0.5,
+        lensFlareY: 0.5
       });
       this.flash = Math.max(0, this.flash - dt * 1.5);
       return;
     }
 
     this.skyMat.uniforms.uEpilogue.value = 0.0;
+    this.lastTime = time;
+    if (hero.alive) this.collapseWho = null;
 
     // 1. Hero: Particle Square OR Uncollapsed Wave Ribbon!
     const hx = hero.x + 0.5;
@@ -2165,7 +2408,9 @@ export class SceneManager {
     const hz = hero.z;
 
     const blinkHide = hero.invulnTimer > 0 && Math.floor(time * 24) % 2 === 1;
-    this.heroGroup.visible = hero.alive && !hero.waveForm && !blinkHide;
+    // When the Echo Twin collapses, the hero stays frozen in view while the twin fractures.
+    this.heroGroup.visible =
+      (hero.alive || (this.collapseWho === 'twin' && hero.mirrorActive)) && !hero.waveForm && !blinkHide;
     this.heroRailGlow.visible = hero.alive && visualEra === 2 && !hero.waveForm;
 
     if (hero.alive) {
@@ -2206,7 +2451,9 @@ export class SceneManager {
         visualEra === 2
           ? 0x5ef2ff
           : visualEra === 4
-            ? 0xff66aa
+            ? hero.mirrorActive
+              ? 0xfff0c8 // rose belongs to the twin's ribbon while the duet is active
+              : 0xff66aa
             : visualEra === 6 && hero.quantumPhase === 'retro'
               ? 0xffffff
               : 0xc088ff;
@@ -2232,6 +2479,8 @@ export class SceneManager {
       this.waveRibbon.update(false, hx, hy, hz, 0, time, 0x5ef2ff, 0xffd24c, 0);
     }
 
+    if (this.ch3Trap) this.ch3Trap.mat.uniforms.uTime.value = time;
+
     // Update Double-Slit chamber two-source interference backdrop & transient wave collapse pulses
     if (this.chamberInterferenceMat) {
       this.chamberInterferenceMat.uniforms.uTime.value = time;
@@ -2243,7 +2492,6 @@ export class SceneManager {
       const p = Math.min(1, fx.age / fx.duration);
       if (p >= 1) {
         this.waveFxGroup.remove(fx.mesh);
-        fx.mesh.geometry.dispose();
         fx.mat.dispose();
         this.wavePulses.splice(i, 1);
         continue;
@@ -2259,22 +2507,8 @@ export class SceneManager {
       }
     }
 
-    // 2. Mirror Twin (Ch IV Retina — Living Cortex across the obsidian glass!)
-    this.mirrorGroup.visible = hero.alive && !hero.waveForm && (visualEra === 4 || hero.mirrorActive);
-    if (this.mirrorGroup.visible) {
-      this.mirrorGroup.position.set(hx, -hero.y - 0.5, hz);
-      this.mirrorGroup.rotation.z = -hero.rotation;
-      this.mirrorGroup.scale.set(hero.scaleX, hero.scaleY, 1);
-      (this.mirrorBox.material as THREE.MeshBasicMaterial).opacity = hero.mirrorActive ? 0.92 : 0.24;
-      (this.mirrorCore.material as THREE.MeshBasicMaterial).opacity = hero.mirrorActive ? 0.95 : 0.22;
-    }
-    this.mirrorTether.visible = hero.alive && !hero.waveForm && hero.mirrorActive;
-    if (this.mirrorTether.visible) {
-      const span = Math.max(0.2, (hero.y + 0.5) * 2.0);
-      this.mirrorTether.position.set(hx, 0, hz);
-      this.mirrorTether.scale.set(1, span, 1);
-      (this.mirrorTether.material as THREE.MeshBasicMaterial).opacity = 0.28 + spectrum.bass * 0.26;
-    }
+    // 2. Echo Twin (Ch IV): lives under the glass at the hero's x. World box = [mirrorY, mirrorY + 1].
+    this.updateTwin(dt, time, musicTime, hero, chapter, visualEra, spectrum);
 
     // 3. Best-run Ghost
     if (ghost && hero.alive && visualEra >= 2) {
@@ -2286,19 +2520,39 @@ export class SceneManager {
     }
 
     // 4. Dynamic Item Updates (bobbing, Observer materialization, Qualia spin, Quantum Phase opacity)
+    // Reflections of the hero's world recede while the Echo Twin owns the space under the glass.
+    const reflectK = 1 - 0.85 * this.mirrorBlend;
+    this.irisFocus = 0;
+    this.irisFlare = 0;
     for (const v of this.visuals) {
       const it = v.item;
-      if (it.shattered || it.collected) {
+      if (it.collected) {
         v.mesh.visible = false;
         if (v.mirrorMesh) v.mirrorMesh.visible = false;
         continue;
       }
-      v.mesh.visible = true;
 
-      if (it.bobAmp) {
-        const dy = getItemY(it, musicTime) - it.y;
-        v.mesh.position.y = v.baseY + dy;
-        if (v.mirrorMesh) v.mirrorMesh.position.y = -(v.baseY + dy);
+      // hiddenUntilNear: invisible until ~6u ahead of the hero, fades in over ~2u.
+      let fade = 1;
+      if (it.hiddenUntilNear) {
+        const f = Math.max(0, Math.min(1, (6 - (it.x - hero.x)) / 2));
+        fade = f * f * (3 - 2 * f);
+        if (v.fadeMats && v.fadeBase) {
+          for (let i = 0; i < v.fadeMats.length; i++) v.fadeMats[i].opacity = v.fadeBase[i] * fade;
+        }
+      }
+      v.mesh.visible = fade > 0.002;
+      if (v.mirrorMesh && v.mirrorMat) {
+        v.mirrorMesh.visible = v.mesh.visible;
+        v.mirrorMat.opacity = v.mirrorBaseOpacity * reflectK * fade;
+      }
+      if (!v.mesh.visible) continue;
+
+      let bobDy = 0;
+      if (it.bobAmp && it.kind !== 'iris_gate') {
+        bobDy = getItemY(it, musicTime) - it.y;
+        v.mesh.position.y = v.baseY + v.ySign * bobDy;
+        if (v.mirrorMesh) v.mirrorMesh.position.y = -(v.baseY + bobDy);
       }
 
       // Ch II Parallel Bus depth dimming: Trace A becomes translucent while hero rides Trace B!
@@ -2331,18 +2585,87 @@ export class SceneManager {
             else lm.color.setHex(0x2884a8);
           }
         }
+        // Lock-in LIGHT pop (no scale change): the first frame t crosses 0.88 the emissive + outline flare toward
+        // white-cyan, then settle back (fast attack, ease-out decay ~0.3s). Re-arms when t drops below 0.88.
+        const ud = v.mesh.userData as { obsPopStart?: number; obsBaseEmissive?: number; obsBaseK?: number };
+        const sm = v.solidMat as THREE.MeshStandardMaterial;
+        if (sm.isMeshStandardMaterial && ud.obsBaseEmissive === undefined) {
+          ud.obsBaseEmissive = sm.emissive.getHex();
+          ud.obsBaseK = sm.emissiveIntensity;
+        }
+        let flare = 0;
+        if (t >= 0.88) {
+          if (ud.obsPopStart === undefined) ud.obsPopStart = time;
+          flare = this.lockInFlare(time - ud.obsPopStart);
+        } else if (ud.obsPopStart !== undefined) {
+          ud.obsPopStart = undefined;
+        }
+        if (sm.isMeshStandardMaterial && ud.obsBaseEmissive !== undefined) {
+          sm.emissive.setHex(ud.obsBaseEmissive).lerp(this.flareEmissive, flare * 0.55);
+          sm.emissiveIntensity = (ud.obsBaseK ?? 0.5) + 0.55 * flare;
+        }
+        if (flare > 0) {
+          for (const child of v.mesh.children) {
+            if ((child as THREE.LineSegments).isLineSegments) {
+              ((child as THREE.LineSegments).material as THREE.LineBasicMaterial).color.lerp(this.flareWire, flare);
+            }
+          }
+        }
       }
 
-      if (it.kind === 'qualia') {
+      // Ch III BULKHEAD OBSERVER RENDER-IN: wire silhouette always visible; solids fade 0.1 @24u -> 1.0 @9u ahead.
+      {
+        const bud = v.mesh.userData as {
+          bulkMats?: THREE.Material[];
+          bulkWires?: THREE.LineBasicMaterial[];
+          bulkPopStart?: number;
+          bulkLit?: THREE.MeshStandardMaterial[];
+          bulkLitBase?: { hex: number; k: number }[];
+        };
+        if (bud.bulkMats && bud.bulkWires) {
+          const dAhead = it.x + it.w * 0.5 - hero.x;
+          const t = Math.max(0, Math.min(1, (24 - dAhead) / 15));
+          const op = 0.1 + 0.9 * t * t * (3 - 2 * t);
+          for (const m of bud.bulkMats) m.opacity = op;
+          const wc = t > 0.12 && t < 0.88 ? 0xa8fcff : t >= 0.88 ? 0x00e5ff : 0x3a78c0;
+          for (const lm of bud.bulkWires) {
+            lm.color.setHex(wc);
+            lm.opacity = t > 0.12 && t < 0.88 ? 1 : 0.9;
+          }
+          // Lock-in LIGHT pop (same language as observer platforms; scale never changes).
+          let flare = 0;
+          if (t >= 0.88) {
+            if (bud.bulkPopStart === undefined) bud.bulkPopStart = time;
+            flare = this.lockInFlare(time - bud.bulkPopStart);
+          } else if (bud.bulkPopStart !== undefined) {
+            bud.bulkPopStart = undefined;
+          }
+          if (bud.bulkLit && bud.bulkLitBase) {
+            for (let i = 0; i < bud.bulkLit.length; i++) {
+              const m = bud.bulkLit[i];
+              const b = bud.bulkLitBase[i];
+              m.emissive.setHex(b.hex).lerp(this.flareEmissive, flare * 0.5);
+              m.emissiveIntensity = b.k + 0.6 * flare;
+            }
+          }
+          if (flare > 0) for (const lm of bud.bulkWires) lm.color.lerp(this.flareWire, flare);
+        }
+      }
+
+      if (v.iris) {
+        this.updateIris(v, dt, time, musicTime, hero.x, chapter, fade);
+      } else if (v.cue) {
+        this.updateCue(v, hero, time, fade);
+      } else if (it.kind === 'qualia') {
         v.mesh.rotation.y = time * 3.2;
-        v.mesh.position.y = v.baseY + Math.sin(time * 3.8 + it.id) * 0.14;
+        v.mesh.position.y = v.baseY + v.ySign * bobDy + Math.sin(time * 3.8 + it.id) * 0.14;
       } else if (it.kind === 'hazard' && visualEra === 2) {
         // Subtle 1987 chip-clock electrical crackle on Short-Circuit Arcs
         for (const child of v.mesh.children) {
           if (child.userData.isArc) {
-            const tick = Math.floor(time * 16 + it.id * 3);
+            const tick = Math.floor(time * 6 + it.id * 3);
             child.scale.x = tick % 2 === 0 ? 1 : -1;
-            child.scale.y = 0.9 + (tick % 3) * 0.08;
+            child.scale.y = 0.94 + (tick % 3) * 0.04;
           }
         }
       } else if (it.kind === 'capacitor') {
@@ -2360,14 +2683,6 @@ export class SceneManager {
           if (child.userData.isGimbal) {
             child.rotation.x = time * 3.4 + it.id;
             child.rotation.y = time * 2.4;
-          }
-        }
-      } else if (it.kind === 'resonance_target') {
-        v.mesh.position.y = v.baseY + Math.sin(time * 4.4 + it.id) * 0.14;
-        v.mesh.scale.setScalar(1.0 + spectrum.bass * 0.18);
-        for (const child of v.mesh.children) {
-          if (child.userData.isSpinRing) {
-            child.rotation.z = time * 2.0;
           }
         }
       } else if (it.kind === 'gate') {
@@ -2407,7 +2722,7 @@ export class SceneManager {
     // 5. Dynamic Camera Rig
     this.updateCamera(dt, time, hero, visualEra, progress, spectrum.bass);
 
-    const camDir = new THREE.Vector3();
+    const camDir = this.camDir;
     this.camera.getWorldDirection(camDir);
     this.skyMesh.position.copy(this.camera.position).addScaledVector(camDir, 95);
     this.skyMesh.quaternion.copy(this.camera.quaternion);
@@ -2427,11 +2742,10 @@ export class SceneManager {
       spectrum,
       hero.inCorridor3D || this.corridorBlend > 0.04,
       hero.waveForm || hero.gravityDir === -1,
-      hero.shatterWaveX,
-      hero.shatterWaveTimer,
       false,
       hero.busLayer,
-      hero.corridorZOffset
+      hero.corridorZOffset,
+      visualEra === 4 ? this.mirrorBlend : 0
     );
     this.veil.update(dt, time, hero.x, spectrum.bass, veilMembranesLeft, Boolean(chapter.hasVeil) && progress > 0.1);
     this.particles.update(dt * hero.timeScale);
@@ -2453,6 +2767,14 @@ export class SceneManager {
     this.flash = Math.max(0, this.flash - dt * 2.4);
     this.shake = Math.max(0, this.shake - dt * 2.2);
 
+    // Ch IV aperture crossing: warm anamorphic lens flare anchored on the pupil's screen position.
+    let lensFlare = 0;
+    const flareNdc = this.irisFlareNdc;
+    if (this.irisFlare > 0.001) {
+      flareNdc.copy(this.irisFlarePos).project(this.camera);
+      if (flareNdc.z < 1) lensFlare = this.irisFlare;
+    }
+
     this.post.render(this.scene, this.camera, {
       time,
       era: visualEra,
@@ -2461,8 +2783,276 @@ export class SceneManager {
       chrono: hero.chronoActive ? 1.0 : 0.0,
       flash: this.flash,
       riftSplitX: this.riftSplitX,
-      viewportTilt
+      viewportTilt,
+      lensFlare,
+      lensFlareX: flareNdc.x * 0.5 + 0.5,
+      lensFlareY: flareNdc.y * 0.5 + 0.5
     });
+  }
+
+  /** Shared Ch III render-tear trap assets (built once, animated via a single uTime uniform). */
+  private getCh3TrapAssets(): {
+    mat: THREE.ShaderMaterial;
+    wireMat: THREE.LineBasicMaterial;
+    geoms: THREE.BufferGeometry[];
+    edges: THREE.BufferGeometry[];
+    decalGeom: THREE.BufferGeometry;
+    decalMat: THREE.MeshBasicMaterial;
+  } {
+    if (this.ch3Trap) return this.ch3Trap;
+    // Jagged torn-polygon outlines in the up-oriented local frame (x in [-0.25, 0.25], y in [-0.5, 0.22])
+    const variants: [number, number][][] = [
+      [[-0.25, -0.5], [0.25, -0.5], [0.21, -0.27], [0.25, -0.12], [0.11, -0.02], [0.17, 0.07], [0.02, 0.22], [-0.07, 0.05], [-0.2, 0.09], [-0.15, -0.12], [-0.25, -0.24]],
+      [[-0.24, -0.5], [0.23, -0.5], [0.25, -0.33], [0.14, -0.2], [0.2, -0.04], [0.06, 0.12], [-0.03, 0.2], [-0.1, 0.0], [-0.25, -0.06], [-0.18, -0.3]],
+      [[-0.22, -0.5], [0.25, -0.5], [0.18, -0.36], [0.24, -0.18], [0.08, 0.04], [0.12, 0.16], [-0.02, 0.1], [-0.16, 0.18], [-0.12, -0.05], [-0.25, -0.2]]
+    ];
+    const geoms: THREE.BufferGeometry[] = [];
+    const edges: THREE.BufferGeometry[] = [];
+    variants.forEach((pts, vi) => {
+      const shape = new THREE.Shape();
+      shape.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1]);
+      shape.lineTo(pts[0][0], pts[0][1]);
+      const g = new THREE.ShapeGeometry(shape);
+      const n = g.attributes.position.count;
+      g.setAttribute('aPlane', new THREE.BufferAttribute(new Float32Array(n).fill(vi), 1));
+      geoms.push(g);
+      edges.push(new THREE.EdgesGeometry(g));
+    });
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: /* glsl */ `
+        attribute float aPlane;
+        uniform float uTime;
+        varying vec2 vLocal;
+        varying float vPlane;
+        void main() {
+          vec3 p = position;
+          // Jittering tip vertex (quantized to 12 Hz like a vertex-snapping software rasterizer)
+          float q = floor(uTime * 12.0) + aPlane * 7.0;
+          float j = step(0.1, p.y) * (fract(sin(q * 7.13) * 917.3) - 0.5) * 0.07;
+          p.x += j;
+          p.y += abs(j) * 0.4;
+          vLocal = position.xy;
+          vPlane = aPlane;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform float uTime;
+        varying vec2 vLocal;
+        varying float vPlane;
+        void main() {
+          float f = floor(uTime * 18.0);
+          float h = fract(sin(f * 12.9898 + vPlane * 4.1) * 43758.5453);
+          // Diagonal Z-fight bands that re-shuffle every frame-step, interleaved with scanline fighting
+          float bands = step(0.5, fract((vLocal.x * 0.8 + vLocal.y) * 7.0 + h * 3.0));
+          float scan = step(0.5, fract(floor(gl_FragCoord.y / 3.0) * 0.5 + h));
+          float pick = mix(bands, scan, step(0.72, h));
+          vec3 crimson = vec3(1.0, 0.23, 0.49);
+          vec3 indigo = vec3(0.11, 0.09, 0.3);
+          vec3 col = mix(indigo, crimson, pick);
+          // Hot rim near the jagged top so the lethal edge reads first
+          col += crimson * smoothstep(-0.05, 0.22, vLocal.y) * 0.25;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+      uniforms: { uTime: { value: 0 } },
+      side: THREE.DoubleSide
+    });
+    const decalGeom = new THREE.PlaneGeometry(0.7, 0.7);
+    decalGeom.rotateX(-Math.PI / 2);
+    this.ch3Trap = {
+      mat,
+      wireMat: new THREE.LineBasicMaterial({ color: 0xff5a8c }),
+      geoms,
+      edges,
+      decalGeom,
+      decalMat: new THREE.MeshBasicMaterial({ color: 0x2a1446, transparent: true, opacity: 0.85, depthWrite: false })
+    };
+    return this.ch3Trap;
+  }
+
+  /** Ch III lock-in light pop envelope: ~0.04s attack, ease-out decay to 0 at 0.32s. */
+  private lockInFlare(age: number): number {
+    if (age < 0) return 0;
+    if (age < 0.04) return age / 0.04;
+    const u = (age - 0.04) / 0.28;
+    return u >= 1 ? 0 : (1 - u) * (1 - u);
+  }
+
+  /**
+   * Ch IV Echo Twin: box (particle) or mirrored rose-gold ribbon (wave), plus the resonance tether whose shape
+   * expresses the mode — echo: elastic lag, lead: leans ahead + guiding pulses, sync: taut gold shimmer.
+   */
+  private updateTwin(
+    dt: number,
+    time: number,
+    musicTime: number,
+    hero: HeroState,
+    chapter: CompiledChapter,
+    visualEra: EraId,
+    spectrum: SpectrumData
+  ): void {
+    const hx = hero.x + 0.5;
+    const hz = hero.z;
+    const active = hero.mirrorActive;
+    const twinDead = !hero.alive && this.collapseWho === 'twin';
+    // Wave Form: the twin mirrors the hero exactly -> visually it is in sync.
+    const modeDelay = hero.waveForm ? 0 : hero.twinDelayBeats;
+    const lead = modeDelay < 0;
+    const echo = modeDelay > 0;
+    const sync = modeDelay === 0;
+    const spb = 60 / chapter.meta.bpm;
+    const beatPhase = musicTime / spb - Math.floor(musicTime / spb);
+    const beatPulse = Math.exp(-beatPhase * 6);
+
+    // Particle-form twin (before the mirror_sync gate, era 4 keeps a faint true reflection of the hero)
+    const showBox = active
+      ? !twinDead && !hero.waveForm
+      : visualEra === 4 && hero.alive && !hero.waveForm;
+    this.mirrorGroup.visible = showBox;
+    const ty = active ? hero.mirrorY + 0.5 : -hero.y - 0.5;
+    if (showBox) {
+      this.mirrorGroup.position.set(hx, ty, hz);
+      if (active) {
+        this.mirrorGroup.rotation.z = -hero.twinRotation;
+        this.mirrorGroup.scale.set(1, 1, 1);
+      } else {
+        this.mirrorGroup.rotation.z = -hero.rotation;
+        this.mirrorGroup.scale.set(hero.scaleX, hero.scaleY, 1);
+      }
+      const boxMat = this.mirrorBox.material as THREE.MeshBasicMaterial;
+      const coreMat = this.mirrorCore.material as THREE.MeshBasicMaterial;
+      const wireMat = this.mirrorWire.material as THREE.LineBasicMaterial;
+      const haloMat = this.mirrorHalo.material as THREE.MeshBasicMaterial;
+      boxMat.opacity = active ? (lead ? 1.0 : 0.88) : 0.2;
+      boxMat.color.setHex(active && lead ? 0xff9cc8 : 0xff70aa);
+      coreMat.opacity = active ? 0.95 : 0.2;
+      coreMat.color.setHex(active && lead ? 0xffffff : 0xfff0c8);
+      wireMat.opacity = active ? 0.92 : 0.25;
+      haloMat.opacity = active
+        ? lead
+          ? 0.26 + 0.2 * beatPulse
+          : sync
+            ? 0.1 + 0.08 * beatPulse
+            : 0.08
+        : 0;
+      this.mirrorHalo.scale.setScalar(lead ? 1.0 + 0.12 * beatPulse : 0.85);
+    }
+
+    // Wave-form twin: mirrored rose-gold ribbon under the glass
+    const audioPulse = Math.min(1, spectrum.bass * 0.65 + spectrum.mid * 0.35);
+    this.twinRibbon.update(
+      active && hero.waveForm && hero.alive,
+      hx,
+      ty,
+      hz,
+      -hero.twinVy,
+      time,
+      0xff8fb8,
+      0xffd27a,
+      audioPulse
+    );
+
+    // Resonance tether
+    const showTether = active && hero.alive;
+    this.mirrorTether.visible = showTether;
+    if (!showTether) return;
+
+    const ax = hx;
+    const ay = hero.y + 0.5;
+    const bx = hx;
+    const by = ty;
+    const sdt = Math.min(dt, 0.05);
+    let bendTarget = 0;
+    if (echo) bendTarget = -(0.7 + 0.45 * Math.min(modeDelay, 3)) - 0.22 * Math.abs(hero.y - hero.twinY);
+    else if (lead) bendTarget = 0.9 + 0.4 * Math.min(-modeDelay, 3);
+    // Elastic spring (under-damped) so the echo filament wobbles as you and the twin separate
+    this.tetherBendVel += ((bendTarget - this.tetherBend) * 55 - this.tetherBendVel * 6.5) * sdt;
+    this.tetherBend += this.tetherBendVel * sdt;
+
+    const k = 1 - Math.exp(-sdt * 6);
+    this.tetherShimmer += ((sync ? 1 : 0) - this.tetherShimmer) * k;
+    this.tetherFlow += ((lead ? 1 : 0) - this.tetherFlow) * k;
+    this.tetherElastic += ((echo ? 1 : 0) - this.tetherElastic) * k;
+    this.tetherTargetColor.setHex(twinModeColor(modeDelay));
+    this.tetherColor.lerp(this.tetherTargetColor, k);
+
+    const u = this.tetherMat.uniforms;
+    (u.uColor.value as THREE.Color).copy(this.tetherColor);
+    u.uTime.value = time;
+    u.uShimmer.value = this.tetherShimmer;
+    u.uFlow.value = this.tetherFlow;
+    u.uElastic.value = this.tetherElastic;
+    u.uOpacity.value = 0.7 + 0.25 * this.tetherShimmer + 0.15 * this.tetherFlow + spectrum.bass * 0.2;
+
+    const cxp = (ax + bx) * 0.5 + this.tetherBend;
+    const cyp = (ay + by) * 0.5;
+    const hw = 0.2 * (1 + 0.18 * beatPulse * this.tetherShimmer);
+    const pos = this.tetherPos;
+    for (let i = 0; i <= TETHER_SEGS; i++) {
+      const t = i / TETHER_SEGS;
+      const mt = 1 - t;
+      const px = mt * mt * ax + 2 * mt * t * cxp + t * t * bx;
+      const py = mt * mt * ay + 2 * mt * t * cyp + t * t * by;
+      let dx = 2 * mt * (cxp - ax) + 2 * t * (bx - cxp);
+      let dy = 2 * mt * (cyp - ay) + 2 * t * (by - cyp);
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len;
+      dy /= len;
+      const o = i * 6;
+      pos[o] = px - dy * hw;
+      pos[o + 1] = py + dx * hw;
+      pos[o + 2] = hz;
+      pos[o + 3] = px + dy * hw;
+      pos[o + 4] = py - dx * hw;
+      pos[o + 5] = hz;
+    }
+    (this.mirrorTether.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+  }
+
+  /** Ch IV photonic aperture: animate it and gather the strongest camera focus / crossing flare of the frame. */
+  private updateIris(v: ItemVisual, dt: number, time: number, musicTime: number, heroX: number, chapter: CompiledChapter, fade: number): void {
+    const ap = v.iris!;
+    const { bpm, baseSpeed } = chapter.meta;
+    ap.update(dt, time, musicTime, bpm, baseSpeed * (60 / bpm), heroX, fade);
+    if (ap.focus > this.irisFocus) {
+      this.irisFocus = ap.focus;
+      this.irisFocusPos.copy(ap.centre);
+    }
+    if (ap.flare > this.irisFlare) {
+      this.irisFlare = ap.flare;
+      this.irisFlarePos.copy(ap.centre);
+    }
+  }
+
+  /** Ch IV twin_cue: subtle mark on the twin's plane; flashes when the hero crosses it in Lead mode. */
+  private updateCue(v: ItemVisual, hero: HeroState, time: number, fade: number): void {
+    const c = v.cue!;
+    const it = v.item;
+    const lead = hero.mirrorActive && hero.twinDelayBeats < 0 && !hero.waveForm;
+    const trig = Boolean(it.triggered);
+    if (trig && !c.wasTriggered && lead && Math.abs(it.x - hero.x) < 2) c.flashStart = time;
+    c.wasTriggered = trig;
+
+    let flash = 0;
+    let f = 1;
+    if (c.flashStart !== null) {
+      f = (time - c.flashStart) / 0.5;
+      if (f >= 1) c.flashStart = null;
+      else flash = 1 - f;
+    }
+    const base = (lead ? 0.75 : hero.mirrorActive ? 0.35 : 0.18) * (trig && flash === 0 ? 0.35 : 1);
+    c.glyphMat.opacity = Math.min(1, base + flash) * fade;
+    c.glyphMat.color.setHex(flash > 0.3 ? 0xffffff : 0xfff0c8);
+    c.lineMat.opacity = Math.min(1, base * 0.7 + flash * 0.6) * fade;
+    c.glyph.scale.setScalar(1 + 0.9 * flash);
+    c.ring.visible = flash > 0;
+    if (flash > 0) {
+      c.ring.scale.setScalar(0.3 + 2.0 * f);
+      c.ringMat.opacity = 0.8 * flash * fade;
+    }
   }
 
   private updateCamera(
@@ -2473,8 +3063,8 @@ export class SceneManager {
     progress: number,
     bass: number
   ): void {
-    const pos = new THREE.Vector3();
-    const look = new THREE.Vector3();
+    const pos = this.camTargetPos;
+    const look = this.camTargetLook;
     let fov = 42;
 
     // Smooth cinematic 90° camera orbit blend into/out of the 3D Z-Corridor!
@@ -2551,6 +3141,20 @@ export class SceneManager {
       look.set(hero.x + 6.8, 3.2 + hero.y * 0.15, 0);
       fov = 46 + bass * 2.8;
     }
+
+    // Ch IV aperture: over the last ~2 beats the camera pushes in, lowers its FOV and centres on the pupil; on the
+    // crossing it breathes outward with the flare, then eases back to the normal framing (camera only, no time change).
+    if (this.irisFocus > 0.001 && this.corridorBlend <= 0.001) {
+      const w = this.irisFocus * this.irisFocus * (3 - 2 * this.irisFocus);
+      const f = this.irisFocusPos;
+      pos.x -= 2.6 * w;
+      pos.z -= 3.0 * w;
+      pos.y += (f.y + 0.5 - pos.y) * 0.35 * w;
+      look.x += (f.x + 1.0 - look.x) * 0.62 * w;
+      look.y += (f.y - look.y) * 0.45 * w;
+      fov -= 5.5 * w;
+    }
+    fov += 6.5 * this.irisFlare;
 
     if (hero.clockBoost > 1.05) fov += (hero.clockBoost - 1.0) * 16;
 

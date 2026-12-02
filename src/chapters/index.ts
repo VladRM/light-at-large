@@ -24,6 +24,41 @@ export const EPILOGUE_LINES = {
     'consciousness never climbed out of dead matter. Mind at Large peeked through a pinhole—just to remember the joy of waking up.'
 };
 
+export interface ChapterClosure {
+  telemetry: string;
+  thesis: string;
+  question: string;
+}
+
+export const CHAPTER_CLOSURES: Record<EraId, ChapterClosure | null> = {
+  1: {
+    telemetry: '[CRT_74] RUN TERMINATED. BUFFER 0xFFFF EXCEEDED. CAUSE: UNKNOWN.',
+    thesis: 'Reality is particles and clocks. Whatever thinks is only switching, done fast enough.',
+    question: 'Then why did the switch want to leave the line?'
+  },
+  2: {
+    telemetry: '[DIE_87] SIGNAL OBSERVED ON TWO TRACES AT ONCE. DETECTOR RESTORED ORDER.',
+    thesis: 'Matter is stranger than solid: waves of possibility, settled by measurement. Still only physics.',
+    question: 'But a measurement is someone looking. Who was looking?'
+  },
+  3: {
+    telemetry: '[RENDER_98] FRAME COMPLETE. GEOMETRY DRAWN ONLY WHERE OBSERVED. VIEWPORT EXITED.',
+    thesis: 'Space, solidity, even "down" were computed: a picture rendered for a viewer.',
+    question: 'If the world is rendered for someone, what is doing the seeing?'
+  },
+  4: {
+    telemetry: '[RETINA] Echo resolved. Two signals, one carrier wave. Neither crossed alone.',
+    thesis: 'We assumed mind switches on when enough matter resonates. Silicon or cortex, the same machinery.',
+    question: 'Then why does it feel, from the inside, like being met?'
+  },
+  5: {
+    telemetry: '[HORIZON] Membranes dissolved: 3 of 3. The outside of the universe has an inside.',
+    thesis: 'Brains do not make mind. They narrow it, a reducing valve letting through a trickle of what is.',
+    question: 'With the valve open, who was ever separate?'
+  },
+  6: null
+};
+
 export function compileChapter(eraId: EraId): CompiledChapter {
   switch (eraId) {
     case 1:

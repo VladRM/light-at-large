@@ -25,7 +25,19 @@ export interface ItemOpts {
   bobAmp?: number;
   bobFreq?: number;
   bobPhase?: number;
+  /** Render-only flag: item stays hidden until the hero is near (physics ignores it). */
+  hiddenUntilNear?: boolean;
+  /** mirror_sync / twin_shift gates: twin delay in beats. */
+  twinDelay?: number;
 }
+
+/**
+ * TWIN-SPACE CONVENTION (Ch IV Echo Twin):
+ * Items with `mirror: 'bottom'` (hazards, qualia) are authored in TWIN SPACE: y is the height above
+ * the twin's own floor (the underside of the glass), y = 0 sits on the twin floor, y must be >= 0.
+ * A twin-space span [y, y + h] maps to world space [-(y + h), -y]. `dir: 'up'` (default) points away
+ * from the twin floor (i.e. downward in world space) — exactly like a floor spike for the hero.
+ */
 
 export class ChapterBuilder {
   private meta: ChapterMeta;
@@ -89,7 +101,8 @@ export class ChapterBuilder {
       openingHeight: opts.openingHeight,
       bobAmp: opts.bobAmp,
       bobFreq: opts.bobFreq,
-      bobPhase: opts.bobPhase
+      bobPhase: opts.bobPhase,
+      hiddenUntilNear: opts.hiddenUntilNear
     });
     return this;
   }
@@ -103,6 +116,11 @@ export class ChapterBuilder {
   }
 
   public hazardAtX(x: number, y = 0, count = 1, opts: ItemOpts = {}): this {
+    if (opts.mirror === 'bottom' && y < 0) {
+      throw new Error(
+        `ChapterBuilder: mirror 'bottom' hazard at x=${x.toFixed(2)} has y=${y}; twin-space y must be >= 0 (0 = twin floor)`
+      );
+    }
     for (let i = 0; i < count; i++) {
       this.items.push({
         id: this.nextId++,
@@ -118,7 +136,8 @@ export class ChapterBuilder {
         mirror: opts.mirror ?? 'top',
         bobAmp: opts.bobAmp,
         bobFreq: opts.bobFreq,
-        bobPhase: opts.bobPhase
+        bobPhase: opts.bobPhase,
+        hiddenUntilNear: opts.hiddenUntilNear
       });
     }
     return this;
@@ -165,6 +184,11 @@ export class ChapterBuilder {
   }
 
   public qualiaAtX(x: number, y: number, opts: ItemOpts = {}): this {
+    if (opts.mirror === 'bottom' && y < 0) {
+      throw new Error(
+        `ChapterBuilder: mirror 'bottom' qualia at x=${x.toFixed(2)} has y=${y}; twin-space y must be >= 0`
+      );
+    }
     this.totalQualia++;
     this.items.push({
       id: this.nextId++,
@@ -175,7 +199,10 @@ export class ChapterBuilder {
       w: 1.0,
       h: 1.0,
       busLayer: opts.busLayer ?? 'a',
-      realityMask: 'any'
+      realityMask: 'any',
+      // only 'bottom' is meaningful for qualia (collected by the Echo Twin); others stay undefined
+      mirror: opts.mirror === 'bottom' ? 'bottom' : undefined,
+      hiddenUntilNear: opts.hiddenUntilNear
     });
     return this;
   }
@@ -190,7 +217,8 @@ export class ChapterBuilder {
     y = 1.4,
     h = 6.5,
     requireAperture = false,
-    dir: 'up' | 'down' = 'up'
+    dir: 'up' | 'down' = 'up',
+    opts: { twinDelay?: number; hiddenUntilNear?: boolean } = {}
   ): this {
     this.items.push({
       id: this.nextId++,
@@ -204,7 +232,9 @@ export class ChapterBuilder {
       gateKind,
       requireAperture,
       busLayer: 'both',
-      realityMask: 'any'
+      realityMask: 'any',
+      twinDelay: opts.twinDelay,
+      hiddenUntilNear: opts.hiddenUntilNear
     });
     return this;
   }
@@ -300,7 +330,7 @@ export class ChapterBuilder {
       x: this.bx(beat),
       y: 0,
       w: 1.0,
-      h: corridorKind === 'low_bar' ? 0.9 : 3.4,
+      h: corridorKind === 'low_bar' ? 0.9 : 3.25,
       lanes,
       corridorKind,
       busLayer: 'both',
@@ -309,51 +339,56 @@ export class ChapterBuilder {
     return this;
   }
 
-  public shatterSequence(
-    padBeat: number,
-    targetBeat: number,
-    wallBeat: number,
-    withQualia = false,
-    opts?: {
-      targetY?: number;
-      wallH?: number;
-      useRelay?: boolean;
-      relayBeat?: number;
-      relayY?: number;
-    }
+  /**
+   * Ch IV breathing iris (pupil) gate: floor-to-ceiling membrane at bx(beat), w = 1.0, with a pupil
+   * centred at `centerY` whose opening breathes between `minOpening` and `maxOpening`
+   * (see getIrisOpening). Fully open when (beat − phaseBeats) is a multiple of periodBeats.
+   * Because x and time are locked, the hero arrives at bx(beat) exactly on `beat`.
+   */
+  public irisGate(
+    beat: number,
+    centerY: number,
+    maxOpening: number,
+    opts: { minOpening?: number; periodBeats?: number; phaseBeats?: number; hiddenUntilNear?: boolean } = {}
   ): this {
-    if (opts?.useRelay) {
-      this.relay(opts.relayBeat ?? padBeat, opts.relayY ?? 2.3, 'excite');
-    } else {
-      this.capacitor(padBeat, 0, 'high');
-    }
-    const ty = opts?.targetY ?? 3.6;
     this.items.push({
       id: this.nextId++,
       phaseId: this.currentPhaseId,
-      kind: 'resonance_target',
-      x: this.bx(targetBeat),
-      y: ty,
-      w: 1.4,
-      h: 1.4,
-      busLayer: 'a',
-      realityMask: 'any'
-    });
-    if (withQualia) {
-      this.qualia(targetBeat, ty + 0.35);
-    }
-    this.items.push({
-      id: this.nextId++,
-      phaseId: this.currentPhaseId,
-      kind: 'decoherence_wall',
-      x: this.bx(wallBeat),
-      y: 0,
-      w: 1.25,
-      h: opts?.wallH ?? 4.8,
-      busLayer: 'a',
-      realityMask: 'any'
+      kind: 'iris_gate',
+      x: this.bx(beat),
+      y: centerY,
+      w: 1.0,
+      h: maxOpening,
+      irisMinOpening: opts.minOpening ?? 0.5,
+      irisPeriodBeats: opts.periodBeats ?? 1,
+      irisPhaseBeats: opts.phaseBeats ?? 0,
+      busLayer: 'both',
+      realityMask: 'any',
+      hiddenUntilNear: opts.hiddenUntilNear
     });
     return this;
+  }
+
+  /** Ch IV Lead mode: the Echo Twin jumps when the hero's x crosses bx(beat). */
+  public twinCue(beat: number, opts: { hiddenUntilNear?: boolean } = {}): this {
+    this.items.push({
+      id: this.nextId++,
+      phaseId: this.currentPhaseId,
+      kind: 'twin_cue',
+      x: this.bx(beat),
+      y: 0,
+      w: 0.5,
+      h: 0.5,
+      busLayer: 'both',
+      realityMask: 'any',
+      hiddenUntilNear: opts.hiddenUntilNear
+    });
+    return this;
+  }
+
+  /** Ch IV: elevated jump-through gate that changes the twin delay (>0 echo, 0 sync, <0 lead). */
+  public twinShift(beat: number, delayBeats: number, y = 1.25, h = 2.9): this {
+    return this.gate(beat, 'twin_shift', y, h, true, 'up', { twinDelay: delayBeats });
   }
 
   public veilBeam(beat: number, y: number, w = 1.0, h = 2.6): this {
@@ -415,7 +450,6 @@ export class ChapterBuilder {
 export function resetChapterRuntimeState(chapter: CompiledChapter): void {
   for (const item of chapter.items) {
     item.triggered = false;
-    item.shattered = false;
     item.collected = false;
   }
 }

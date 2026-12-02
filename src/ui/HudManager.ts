@@ -1,5 +1,5 @@
 import type { EraId, RuntimeSnapshot } from '../core/types';
-import { CHAPTER_CATALOG, EPILOGUE_LINES } from '../chapters';
+import { CHAPTER_CATALOG, CHAPTER_CLOSURES, EPILOGUE_LINES } from '../chapters';
 
 export interface HudCallbacks {
   onBeginWalk: () => void;
@@ -13,6 +13,7 @@ export interface HudCallbacks {
   onReturnTitle: () => void;
   onRestart: () => void;
   onConfirmInterlude: () => void;
+  onAdvanceClosure: () => void;
 }
 
 export class HudManager {
@@ -47,6 +48,14 @@ export class HudManager {
   private interludeYear!: HTMLElement;
   private interludeProse!: HTMLElement;
   private interludeControls!: HTMLElement;
+
+  private closureOverlay!: HTMLElement;
+  private closureEls!: Record<'eyebrow' | 'title' | 'telemetry' | 'thesis' | 'question' | 'stats' | 'continue', HTMLElement>;
+  private closureText: { telemetry: string; thesis: string; question: string } | null = null;
+  private closureT = 0;
+  private closureRunning = false;
+  private closureReduced = false;
+  private closureLeaveTimer = 0;
 
   private epilogueOverlay!: HTMLElement;
   private epilogueStats!: HTMLElement;
@@ -108,6 +117,19 @@ export class HudManager {
         <div class="interlude-continue">[ PRESS SPACE OR CLICK TO BEGIN CHAPTER ]</div>
       </div>
 
+      <!-- CHAPTER-END CLOSURE CARD -->
+      <div class="closure-overlay hidden" id="closure-overlay">
+        <div class="closure-card" id="closure-card">
+          <div class="closure-eyebrow" id="closure-eyebrow"></div>
+          <div class="closure-title"><span id="closure-title"></span><span class="closure-mark">— CLOSED</span></div>
+          <p class="closure-line closure-telemetry" id="closure-telemetry"></p>
+          <p class="closure-line closure-thesis" id="closure-thesis"></p>
+          <p class="closure-line closure-question" id="closure-question"></p>
+          <div class="closure-line closure-stats" id="closure-stats"></div>
+          <div class="closure-line closure-continue" id="closure-continue">[ SPACE / CLICK TO CONTINUE ]</div>
+        </div>
+      </div>
+
       <!-- SPOILER-FREE 1974 STORY TITLE SCREEN -->
       <div class="title-overlay" id="title-overlay">
         <div class="title-hero">
@@ -161,7 +183,7 @@ export class HudManager {
           <div class="controls-footer">
             <span><kbd>SPACE</kbd> / <kbd>CLICK</kbd> Jump, Relays & Wave Crest</span>
             <span><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> 3D Z-Corridor Lanes</span>
-            <span><kbd>SHIFT</kbd> / <kbd>R-CLICK</kbd> Harmonic Shatter · Chrono-Dilate · Quantum Phase</span>
+            <span><kbd>SHIFT</kbd> / <kbd>R-CLICK</kbd> Chrono-Dilate · Quantum Phase</span>
             <span><kbd>P</kbd> Practice · <kbd>C</kbd>/<kbd>X</kbd> Checkpoint · <kbd>ESC</kbd> Menu</span>
           </div>
         </div>
@@ -209,6 +231,18 @@ export class HudManager {
     this.interludeYear = this.root.querySelector('#interlude-year')!;
     this.interludeProse = this.root.querySelector('#interlude-prose')!;
     this.interludeControls = this.root.querySelector('#interlude-controls')!;
+
+    this.closureOverlay = this.root.querySelector('#closure-overlay')!;
+    const cq = (id: string) => this.root.querySelector(`#closure-${id}`) as HTMLElement;
+    this.closureEls = {
+      eyebrow: cq('eyebrow'),
+      title: cq('title'),
+      telemetry: cq('telemetry'),
+      thesis: cq('thesis'),
+      question: cq('question'),
+      stats: cq('stats'),
+      continue: cq('continue')
+    };
 
     this.epilogueOverlay = this.root.querySelector('#epilogue-overlay')!;
     this.epilogueStats = this.root.querySelector('#epilogue-stats')!;
@@ -268,6 +302,7 @@ export class HudManager {
     this.root.querySelector('#btn-menu-hud')!.addEventListener('click', () => this.cb.onOpenAdvanced());
 
     this.interludeOverlay.addEventListener('click', () => this.cb.onConfirmInterlude());
+    this.closureOverlay.addEventListener('click', () => this.cb.onAdvanceClosure());
 
     this.root.querySelector('#btn-epilogue-replay')!.addEventListener('click', () => {
       this.hideEpilogue();
@@ -324,6 +359,115 @@ export class HudManager {
   public hideInterlude(): void {
     this.interludeOverlay.classList.remove('visible');
     this.interludeOverlay.classList.add('hidden');
+  }
+
+  // ---- closure card -------------------------------------------------
+  private static readonly CLOSURE_CHAR_SEC = 0.035;
+
+  private closureTimes(): { type: number; thesis: number; question: number; footer: number } {
+    const text = this.closureText;
+    const k = this.closureReduced ? 0.3 : 1;
+    const type = text && !this.closureReduced ? text.telemetry.length * HudManager.CLOSURE_CHAR_SEC : 0;
+    const thesis = type + 0.6 * k;
+    const question = thesis + 1.2 * k;
+    return { type, thesis, question, footer: question + 0.9 * k };
+  }
+
+  /** Fade the closure overlay in. `stats` null (or no closure text for the era) shows only the dark fade. */
+  public showClosure(eraId: EraId, stats: string | null, reduced: boolean): void {
+    window.clearTimeout(this.closureLeaveTimer);
+    const m = CHAPTER_CATALOG[eraId];
+    const text = CHAPTER_CLOSURES[eraId];
+    this.closureText = text;
+    this.closureReduced = reduced;
+    this.closureT = 0;
+    this.closureRunning = false;
+    this.closureOverlay.style.setProperty('--accent', m.accentHex);
+    this.closureOverlay.classList.remove('leaving');
+    this.closureOverlay.classList.toggle('no-card', !text);
+    const e = this.closureEls;
+    e.eyebrow.textContent = `${m.chapterNum} · ${m.year}`;
+    e.title.textContent = m.title;
+    e.telemetry.textContent = '';
+    e.thesis.textContent = text?.thesis ?? '';
+    e.question.textContent = text?.question ?? '';
+    e.stats.textContent = stats ?? '';
+    for (const k of ['telemetry', 'thesis', 'question', 'stats', 'continue'] as const) e[k].classList.remove('shown');
+    this.closureOverlay.classList.remove('hidden');
+    requestAnimationFrame(() => this.closureOverlay.classList.add('visible'));
+  }
+
+  /** Begin the typed/staggered text timeline (called once the overlay is fully in). */
+  public startClosureText(): void {
+    this.closureRunning = !!this.closureText;
+    this.closureT = 0;
+    this.renderClosure();
+  }
+
+  public tickClosure(dt: number): void {
+    if (!this.closureRunning) return;
+    this.closureT += dt;
+    this.renderClosure();
+  }
+
+  private renderClosure(): void {
+    const text = this.closureText;
+    if (!text) return;
+    const t = this.closureTimes();
+    const e = this.closureEls;
+    const n = this.closureReduced
+      ? text.telemetry.length
+      : Math.min(text.telemetry.length, Math.floor(this.closureT / HudManager.CLOSURE_CHAR_SEC));
+    if (e.telemetry.textContent !== text.telemetry.slice(0, n)) e.telemetry.textContent = text.telemetry.slice(0, n);
+    e.telemetry.classList.add('shown');
+    e.thesis.classList.toggle('shown', this.closureT >= t.thesis);
+    e.question.classList.toggle('shown', this.closureT >= t.question);
+    const footer = this.closureT >= t.footer;
+    e.stats.classList.toggle('shown', footer);
+    e.continue.classList.toggle('shown', footer);
+  }
+
+  /** Jump to the fully-revealed state. */
+  public skipClosureText(): void {
+    if (!this.closureRunning) return;
+    this.closureT = Math.max(this.closureT, this.closureTimes().footer);
+    this.renderClosure();
+  }
+
+  public closureAllShown(): boolean {
+    return !this.closureText || (this.closureRunning && this.closureT >= this.closureTimes().footer);
+  }
+
+  public closureElapsed(): number {
+    return this.closureT;
+  }
+
+  /** Seconds since the last (question) line appeared; negative before that. */
+  public closureQuestionAge(): number {
+    return this.closureT - this.closureTimes().question;
+  }
+
+  /** Fade the card content out (hand-off, first half). */
+  public leaveClosure(): void {
+    this.closureOverlay.classList.add('leaving');
+  }
+
+  /** Fade the whole overlay out, or drop it instantly. */
+  public hideClosure(instant = false): void {
+    this.closureRunning = false;
+    window.clearTimeout(this.closureLeaveTimer);
+    const o = this.closureOverlay;
+    if (instant) {
+      o.style.transition = 'none';
+      o.classList.remove('visible', 'leaving');
+      o.classList.add('hidden');
+      void o.offsetWidth;
+      o.style.transition = '';
+      return;
+    }
+    o.classList.remove('visible');
+    o.classList.add('hidden');
+    this.closureLeaveTimer = window.setTimeout(() => o.classList.remove('leaving'), 600);
   }
 
   public showEpilogue(totalAttempts: number): void {

@@ -39,8 +39,8 @@ export type ItemKind =
   | 'gate'
   | 'qualia'
   | 'corridor_obstacle'
-  | 'resonance_target'
-  | 'decoherence_wall'
+  | 'iris_gate'
+  | 'twin_cue'
   | 'veil_beam'
   | 'veil_pillar';
 
@@ -55,6 +55,7 @@ export type GateKind =
   | 'z_unfold'
   | 'mirror_sync'
   | 'mirror_end'
+  | 'twin_shift'
   | 'overclock'
   | 'normal_clock'
   | 'rift_auto'
@@ -92,9 +93,18 @@ export interface LevelItem {
   bobAmp?: number;
   bobFreq?: number;
   bobPhase?: number;
+  /** mirror_sync / twin_shift gates: twin echo delay in beats (>0 echo, 0 sync, <0 lead). */
+  twinDelay?: number;
+  /** iris_gate: opening at full contraction (h = opening at full dilation, y = pupil centre). */
+  irisMinOpening?: number;
+  /** iris_gate: beats per breathing cycle (default 1). */
+  irisPeriodBeats?: number;
+  /** iris_gate: fully open when (beat − irisPhaseBeats) is a multiple of irisPeriodBeats (default 0). */
+  irisPhaseBeats?: number;
+  /** Render-only: item stays hidden until the hero is near. Physics ignores it. */
+  hiddenUntilNear?: boolean;
   // Runtime mutable state
   triggered?: boolean;
-  shattered?: boolean;
   collected?: boolean;
 }
 
@@ -134,6 +144,7 @@ export interface CheckpointState {
   inCorridor3D: boolean;
   corridorLane: -1 | 0 | 1;
   mirrorActive: boolean;
+  twinDelayBeats: number;
   quantumPhase: 'cosmic' | 'retro';
   musicTime: number;
   chronoEnergy: number;
@@ -160,10 +171,17 @@ export interface HeroState {
   corridorLane: -1 | 0 | 1;
   corridorZOffset: number;
   mirrorActive: boolean;
+  /** World-space bottom of the Echo Twin's box (= -twinY - 1). */
   mirrorY: number;
-  shatterActive: boolean;
-  shatterWaveX: number;
-  shatterWaveTimer: number;
+  /** Echo Twin height above its own (glass) floor, twin space, >= 0. */
+  twinY: number;
+  twinVy: number;
+  twinGrounded: boolean;
+  twinRotation: number;
+  /** >0 echo (twin jumps N beats after hero), 0 sync, <0 lead (twin jumps on twin_cue items). */
+  twinDelayBeats: number;
+  /** musicTime stamps at which queued twin jumps become due. */
+  twinPendingJumps: number[];
   chronoActive: boolean;
   chronoEnergy: number;
   quantumPhase: 'cosmic' | 'retro';
@@ -184,10 +202,9 @@ export interface SimEvent {
     | 'relay'
     | 'capacitor'
     | 'gate'
+    | 'iris_pass'
     | 'qualia'
-    | 'shatter_start'
-    | 'shatter_impact'
-    | 'harmonic_bloom'
+    | 'twin_jump'
     | 'phase_shift'
     | 'lane_switch'
     | 'shield_absorb'

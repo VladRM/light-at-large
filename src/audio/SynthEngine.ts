@@ -82,6 +82,26 @@ export class SynthEngine {
     }
   }
 
+  /** Smoothly fade the master output to silence (chapter-end closure). */
+  public fadeOutMaster(seconds: number): void {
+    if (!this.masterGain || !this.ctx) return;
+    const g = this.masterGain.gain;
+    const t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(0, t + Math.max(0.05, seconds));
+  }
+
+  /** Bring the master output back to its normal level (respects mute). */
+  public restoreMaster(seconds = 0.3): void {
+    if (!this.masterGain || !this.ctx) return;
+    const g = this.masterGain.gain;
+    const t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(this.muted ? 0 : 0.72, t + Math.max(0.02, seconds));
+  }
+
   public isMuted(): boolean {
     return this.muted;
   }

@@ -10,6 +10,10 @@ export interface PostState {
   flash: number;
   riftSplitX: number;
   viewportTilt: number;
+  /** Ch IV aperture crossing flare (0..1) and its screen position (uv). */
+  lensFlare: number;
+  lensFlareX: number;
+  lensFlareY: number;
 }
 
 export class PostPipeline {
@@ -44,7 +48,9 @@ export class PostPipeline {
         uChrono: { value: 0 },
         uFlash: { value: 0 },
         uRiftSplitX: { value: 0.15 },
-        uViewportTilt: { value: 0 }
+        uViewportTilt: { value: 0 },
+        uLensFlare: { value: 0 },
+        uLensFlarePos: { value: new THREE.Vector2(0.5, 0.5) }
       },
       depthTest: false,
       depthWrite: false
@@ -74,6 +80,8 @@ export class PostPipeline {
     u.uFlash.value = state.flash;
     u.uRiftSplitX.value = state.riftSplitX;
     u.uViewportTilt.value = state.viewportTilt;
+    u.uLensFlare.value = state.lensFlare;
+    (u.uLensFlarePos.value as THREE.Vector2).set(state.lensFlareX, state.lensFlareY);
 
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.scene, this.camera);

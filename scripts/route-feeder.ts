@@ -1,0 +1,55 @@
+import type { RouteStep } from './routes/types';
+
+/** Subset of FrameInput the route drives. */
+export interface RouteInputFlags {
+  primaryHeld: boolean;
+  primaryPressed: boolean;
+  secondaryHeld: boolean;
+  secondaryPressed: boolean;
+}
+
+/**
+ * Converts a RouteStep[] into per-120Hz-step button flags. Shared by scripts/sim-core.ts and the
+ * dev-only autoplay in src/main.ts so both behave identically: a press lands on the first fixed
+ * step whose end time reaches beat * 60/bpm; held for 1 step unless `hold` (in beats).
+ */
+export class RouteFeeder {
+  private steps: RouteStep[];
+  private next = 0;
+  private primaryHoldUntil = -1;
+  private secondaryHoldUntil = -1;
+  private readonly spb: number;
+
+  constructor(route: RouteStep[], bpm: number) {
+    this.steps = [...route].sort((a, b) => a.beat - b.beat);
+    this.spb = 60 / bpm;
+  }
+
+  /** Restart the cursor at `musicTime`, skipping steps whose beat is already past. */
+  seek(musicTime: number): void {
+    this.next = 0;
+    while (this.next < this.steps.length && this.steps[this.next].beat * this.spb < musicTime - 1e-9) this.next++;
+    this.primaryHoldUntil = -1;
+    this.secondaryHoldUntil = -1;
+  }
+
+  /** Merge the scripted flags for the step ending at `stepEnd` (music seconds) into `input`. */
+  apply(stepEnd: number, input: RouteInputFlags): void {
+    const { spb, steps } = this;
+    while (this.next < steps.length && stepEnd >= steps[this.next].beat * spb - 1e-9) {
+      const s = steps[this.next++];
+      const holdUntil = s.hold ? (s.beat + s.hold) * spb : -1;
+      if (s.action === 'jump') {
+        input.primaryPressed = true;
+        input.primaryHeld = true;
+        this.primaryHoldUntil = Math.max(this.primaryHoldUntil, holdUntil);
+      } else {
+        input.secondaryPressed = true;
+        input.secondaryHeld = true;
+        this.secondaryHoldUntil = Math.max(this.secondaryHoldUntil, holdUntil);
+      }
+    }
+    if (stepEnd <= this.primaryHoldUntil) input.primaryHeld = true;
+    if (stepEnd <= this.secondaryHoldUntil) input.secondaryHeld = true;
+  }
+}

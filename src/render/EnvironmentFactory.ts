@@ -51,9 +51,6 @@ export class EnvironmentFactory {
   private pcbFloorTex: THREE.CanvasTexture;
   private corridorDeckTex: THREE.CanvasTexture;
 
-  // Harmonic Shatter Expanding Golden Ring (Ch IV)
-  private harmonicRing: THREE.Mesh;
-
   constructor() {
     this.group = new THREE.Group();
     const tex = getEraTextures();
@@ -118,8 +115,9 @@ export class EnvironmentFactory {
 
     // 2. Ch II: Clean Distant Microchip IC Packages (calm silhouette blocks in background)
     this.pcbGroup = new THREE.Group();
-    const chipMat = new THREE.MeshBasicMaterial({ color: 0x0d2128 });
-    const pinMat = new THREE.MeshBasicMaterial({ color: 0x4b4a26 });
+    // Dark emerald-indigo packages (not pure black) so they sit softly against the wafer backdrop
+    const chipMat = new THREE.MeshBasicMaterial({ color: 0x425a66 });
+    const pinMat = new THREE.MeshBasicMaterial({ color: 0x877a59 });
     for (let i = 0; i < 12; i++) {
       const grp = new THREE.Group();
       const w = 3.2 + (i % 3) * 1.4;
@@ -277,20 +275,6 @@ export class EnvironmentFactory {
       this.cosmosGroup.add(m);
     }
     this.group.add(this.cosmosGroup);
-
-    // Ch IV Harmonic Shatter Golden Shockwave Ring
-    this.harmonicRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.45, 1.0, 32),
-      new THREE.MeshBasicMaterial({
-        color: 0xffd24c,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.92
-      })
-    );
-    this.harmonicRing.rotation.x = -Math.PI / 2;
-    this.harmonicRing.visible = false;
-    this.group.add(this.harmonicRing);
   }
 
   private createGridTexture(): THREE.CanvasTexture {
@@ -317,11 +301,10 @@ export class EnvironmentFactory {
     spectrum: SpectrumData,
     inCorridor3D: boolean,
     showCeiling: boolean,
-    shatterWaveX: number,
-    shatterWaveTimer: number,
     epilogueMode: boolean,
     busLayer: 'a' | 'b' = 'a',
-    corridorZ = 0
+    corridorZ = 0,
+    mirrorBlend = 0
   ): void {
     this.group.visible = !epilogueMode;
     if (epilogueMode) return;
@@ -359,7 +342,8 @@ export class EnvironmentFactory {
       fMat.opacity = 1;
       // Highlight the active bus rail (Gold Trace A vs Electric Amethyst Trace B)!
       const onB = busLayer === 'b';
-      eMat.color.setHex(onB ? 0x705a22 : 0xffd24c);
+      // Muted gold (not hot orange): the hero, items and hazards stay the brightest things on screen
+      eMat.color.setHex(onB ? 0x5e4e26 : 0xb89a50);
       (this.traceBDeck.material as THREE.MeshBasicMaterial).color.setHex(onB ? 0x3b1f73 : 0x1c1038);
       (this.traceBFrontEdge.material as THREE.MeshBasicMaterial).color.setHex(onB ? 0xe096ff : 0x6c48a4);
       (this.traceBBackEdge.material as THREE.MeshBasicMaterial).color.setHex(onB ? 0xb468ff : 0x4a3078);
@@ -375,13 +359,14 @@ export class EnvironmentFactory {
       oMat.color.setHex(0xffffff);
       oMat.opacity = 0.95;
     } else if (era === 4) {
+      // Echo Twin active: thin the obsidian slab so the mind under the glass reads clearly.
       fMat.color.setHex(0x070512);
       fMat.transparent = true;
-      fMat.opacity = 0.56;
+      fMat.opacity = 0.56 - 0.3 * mirrorBlend;
       eMat.color.setHex(0xffb84d);
       oMat.map = this.gridTex;
       oMat.color.setHex(0xffb84d);
-      oMat.opacity = 0.14;
+      oMat.opacity = 0.14 - 0.06 * mirrorBlend;
     } else if (era === 5) {
       fMat.color.setHex(0x060b18);
       fMat.transparent = false;
@@ -400,6 +385,8 @@ export class EnvironmentFactory {
       oMat.opacity = 0.3;
     }
     oMat.needsUpdate = true;
+    // A translucent glass slab must not write depth, or it hides the Echo Twin living under it (Ch IV).
+    fMat.depthWrite = !fMat.transparent;
 
     if (era === 2) {
       for (let i = 0; i < this.pcbChips.length; i++) {
@@ -464,16 +451,6 @@ export class EnvironmentFactory {
         f.position.y = 4.4 + (i % 3) * 2.0 + Math.sin(time * 1.2 + i) * 0.6;
         f.rotation.y = time * 0.3 + i;
       }
-    }
-
-    if (shatterWaveTimer > 0) {
-      this.harmonicRing.visible = true;
-      const t = 1.0 - shatterWaveTimer / 0.65;
-      this.harmonicRing.position.set(shatterWaveX, 0.08, 0);
-      this.harmonicRing.scale.setScalar(1.2 + t * 5.0);
-      (this.harmonicRing.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - t);
-    } else {
-      this.harmonicRing.visible = false;
     }
   }
 }

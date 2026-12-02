@@ -45,8 +45,17 @@ function createRibbonMesh(color: number, opacity: number): {
   return { mesh, positions };
 }
 
+export interface WaveRibbonOptions {
+  /** Mirror the carrier phase (Ch IV Echo Twin ribbon under the glass). */
+  mirrored?: boolean;
+  /** Global opacity multiplier for every strand / arc (twin ribbon is slightly quieter). */
+  opacityScale?: number;
+}
+
 export class WaveRibbon {
   public group: THREE.Group;
+  private phaseSign: number;
+  private opacityScale: number;
 
   // Three layered optical wave strips
   private envelopeMesh: THREE.Mesh;
@@ -66,20 +75,23 @@ export class WaveRibbon {
   private headPhase = 0;
   private smoothedAngle = 0;
 
-  constructor() {
+  constructor(opts: WaveRibbonOptions = {}) {
     this.group = new THREE.Group();
+    this.phaseSign = opts.mirrored ? -1 : 1;
+    this.opacityScale = opts.opacityScale ?? 1;
+    const k = this.opacityScale;
 
     // Whisper-soft probability envelope (keeps the scene calm & uncluttered)
-    const env = createRibbonMesh(0x5ef2ff, 0.09);
+    const env = createRibbonMesh(0x5ef2ff, 0.09 * k);
     this.envelopeMesh = env.mesh;
     this.envelopePos = env.positions;
 
     // Sleek, crisp primary & counter-phased harmonic sine strands
-    const pri = createRibbonMesh(0xffd24c, 0.96);
+    const pri = createRibbonMesh(0xffd24c, 0.96 * k);
     this.primaryMesh = pri.mesh;
     this.primaryPos = pri.positions;
 
-    const har = createRibbonMesh(0x5ef2ff, 0.76);
+    const har = createRibbonMesh(0x5ef2ff, 0.76 * k);
     this.harmonicMesh = har.mesh;
     this.harmonicPos = har.positions;
 
@@ -96,7 +108,7 @@ export class WaveRibbon {
       new THREE.MeshBasicMaterial({
         color: 0xffd24c,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.28 * k,
         side: THREE.DoubleSide,
         depthWrite: false
       })
@@ -210,7 +222,8 @@ export class WaveRibbon {
       arc.position.x = -0.05 + pulsePhase * 0.14;
       const mat = arc.material as THREE.MeshBasicMaterial;
       mat.color.setHex(a === 0 ? 0xffffff : a === 1 ? primaryHex : secondaryHex);
-      mat.opacity = (1.0 - pulsePhase * 0.72) * (a === 0 ? 0.94 : a === 1 ? 0.76 : 0.52);
+      mat.opacity =
+        (1.0 - pulsePhase * 0.72) * (a === 0 ? 0.94 : a === 1 ? 0.76 : 0.52) * this.opacityScale;
     }
 
     // Build unbroken, prominent dual-strand sine ribbons + subtle probability envelope
@@ -241,7 +254,7 @@ export class WaveRibbon {
       const waveAmp = sample.amp * headRamp * tailTaper;
 
       // Calm, hypnotic wave oscillation along the frozen world-integrated phase (zero tearing at 60 FPS!)
-      const sVal = Math.sin(sample.phase - time * 5.8);
+      const sVal = this.phaseSign * Math.sin(sample.phase - time * 5.8);
 
       // 1. Subtle |psi|^2 Probability Envelope (stays visually light)
       const envHalf = (waveAmp + 0.16) * (0.4 + 0.6 * headRamp) * tailFade;

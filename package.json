@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "sim": "esbuild scripts/sim-chapter.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/light-sim/sim-chapter.mjs && node node_modules/.cache/light-sim/sim-chapter.mjs"
   },
   "dependencies": {
     "three": "^0.172.0"

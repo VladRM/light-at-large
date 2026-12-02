@@ -55,24 +55,25 @@ vec3 renderEra1(vec2 uv) {
 
 vec3 renderEra2PCB(vec2 uv) {
   // 1987 Clean Macro-Microchip Die: serene deep emerald-indigo silicon wafer + faint gold traces
-  vec3 top = vec3(0.03, 0.08, 0.12);
-  vec3 bot = vec3(0.06, 0.14, 0.16);
-  vec3 col = mix(bot, top, smoothstep(0.0, 0.95, uv.y));
+  // (Only uv.y ~0.37-0.63 / uv.x ~0.39-0.61 of this plane is on screen, so the etch grid is dense.)
+  vec3 top = vec3(0.028, 0.05, 0.085);
+  vec3 bot = vec3(0.04, 0.085, 0.1);
+  vec3 col = mix(bot, top, smoothstep(0.3, 0.7, uv.y));
 
-  // Subtle etched PCB bus lines scrolling gently in far background
-  vec2 gridUv = vec2(uv.x * 16.0 + uTime * 0.25, uv.y * 9.0);
+  // Fine etched PCB bus lines scrolling gently in far background
+  vec2 gridUv = vec2(uv.x * 64.0 + uTime * 0.25, uv.y * 36.0);
   vec2 cell = floor(gridUv);
   vec2 f = fract(gridUv);
 
-  float hTrace = smoothstep(0.055, 0.0, abs(f.y - 0.5)) * step(0.55, hash(cell));
-  float vTrace = smoothstep(0.055, 0.0, abs(f.x - 0.5)) * step(0.72, hash(cell + 17.3));
-  float padNode = smoothstep(0.14, 0.08, length(f - 0.5)) * step(0.82, hash(cell + 9.1));
+  float hTrace = smoothstep(0.06, 0.0, abs(f.y - 0.5)) * step(0.55, hash(cell));
+  float vTrace = smoothstep(0.06, 0.0, abs(f.x - 0.5)) * step(0.72, hash(cell + 17.3));
+  float padNode = smoothstep(0.16, 0.1, length(f - 0.5)) * step(0.86, hash(cell + 9.1));
 
-  // Gentle gold clock pulse traveling along background traces
-  float pulse = 0.5 + 0.5 * sin(gridUv.x * 1.4 - uTime * 3.5);
-  vec3 traceCol = mix(vec3(0.10, 0.30, 0.28), vec3(0.45, 0.38, 0.16), pulse * 0.5);
-  col += traceCol * (hTrace * 0.32 + vTrace * 0.25);
-  col += vec3(0.55, 0.46, 0.20) * padNode * (0.28 + uBass * 0.25);
+  // Subtle gold clock pulse traveling along background traces
+  float pulse = 0.5 + 0.5 * sin(gridUv.x * 0.35 - uTime * 3.5);
+  vec3 traceCol = mix(vec3(0.07, 0.19, 0.18), vec3(0.3, 0.25, 0.11), pulse * 0.5);
+  col += traceCol * (hTrace * 0.22 + vTrace * 0.16);
+  col += vec3(0.42, 0.35, 0.16) * padNode * (0.14 + uBass * 0.16);
   return col;
 }
 

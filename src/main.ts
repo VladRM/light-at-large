@@ -13,15 +13,32 @@ import { PhysicsEngine } from './core/PhysicsEngine';
 import { GhostRecorder } from './core/GhostRecorder';
 import { SynthEngine } from './audio/SynthEngine';
 import { SceneManager } from './render/SceneManager';
-import { compileChapter } from './chapters';
+import { CHAPTER_CLOSURES, compileChapter } from './chapters';
 import { resetChapterRuntimeState } from './chapters/ChapterBuilder';
 import { HudManager } from './ui/HudManager';
 
 const FIXED_DT = 1 / 120;
-const COLLAPSE_RESPAWN_DELAY = 0.42;
-const INTERLUDE_GUARD_SEC = 0.28;
 
-type UiState = 'title' | 'interlude' | 'playing' | 'epilogue';
+/** Dev-only autoplay: feeds the headless reference route (scripts/routes/ch<N>.ts) into the live game. */
+interface AutoplayFeeder {
+  seek(musicTime: number): void;
+  apply(stepEnd: number, input: { primaryHeld: boolean; primaryPressed: boolean; secondaryHeld: boolean; secondaryPressed: boolean }): void;
+}
+const COLLAPSE_RESPAWN_DELAY = 0.42;
+const INTERLUDE_GUARD_SEC = 0.5;
+
+// Chapter-end closure timings (seconds). Reduced-motion variants are shorter.
+const CLOSURE_EXIT_SEC = 1.4;
+const CLOSURE_MUSIC_FADE_SEC = 1.5;
+const CLOSURE_GUARD_SEC = 1.2;
+const CLOSURE_AUTO_SEC = 5;
+const CLOSURE_HANDOFF_SEC = 0.7;
+const CLOSURE_SWAP_SEC = 0.35; // when the target screen is shown during hand-off
+const CLOSURE_MIN_ADVANCE_GAP = 0.25;
+
+type UiState = 'title' | 'interlude' | 'playing' | 'epilogue' | 'closure';
+type ClosurePhase = 'exit' | 'card' | 'handoff';
+type ClosureTarget = { kind: 'interlude'; era: EraId } | { kind: 'epilogue' } | { kind: 'advanced' };
 
 class LightAtLargeApp {
   private canvas: HTMLCanvasElement;
@@ -43,6 +60,15 @@ class LightAtLargeApp {
   private advancedOpen = false;
   private interludeElapsed = 0;
 
+  private closurePhase: ClosurePhase = 'exit';
+  private closureT = 0;
+  private closureEra: EraId = 1;
+  private closureTarget: ClosureTarget = { kind: 'advanced' };
+  private closureSwapped = false;
+  private closureSinceAdvance = 0;
+  private reducedMotion =
+    typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   private chapter: CompiledChapter;
   private checkpoints: CheckpointState[] = [];
   private autoCpTimer = 0;
@@ -54,6 +80,8 @@ class LightAtLargeApp {
   private lastFrame = performance.now();
   private accumulator = 0;
   private realTime = 0;
+  private autoplay: AutoplayFeeder | null = null;
+  private autoplayToken = 0;
 
   constructor() {
     this.canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -89,7 +117,8 @@ class LightAtLargeApp {
         this.scene.clearCheckpoints();
         this.restartAttempt(true);
       },
-      onConfirmInterlude: () => this.confirmInterlude()
+      onConfirmInterlude: () => this.confirmInterlude(),
+      onAdvanceClosure: () => this.advanceClosure()
     });
 
     this.scene.buildChapter(this.chapter, 1);
@@ -159,11 +188,125 @@ class LightAtLargeApp {
     this.input.clearQueues();
   }
 
+  // ---- chapter-end closure ------------------------------------------
+  private beginClosure(): void {
+    const era = this.currentEra;
+    const walkNext = this.playMode === 'walk' && era < 6;
+    this.closureEra = era;
+    this.closureTarget = walkNext
+      ? { kind: 'interlude', era: (era + 1) as EraId }
+      : era === 6
+        ? { kind: 'epilogue' }
+        : { kind: 'advanced' };
+
+    const total = this.chapter.totalQualia;
+    let stats: string | null = null;
+    if (total > 0 || this.playMode === 'walk') {
+      const parts = [`QUALIA ${this.physics.hero.qualiaCollected} / ${total}`];
+      if (this.playMode === 'walk') parts.push(`ATTEMPTS ${this.attempt}`);
+      stats = parts.join('  ·  ');
+    }
+
+    this.uiState = 'closure';
+    this.closurePhase = 'exit';
+    this.closureT = 0;
+    this.closureSwapped = false;
+    this.closureSinceAdvance = 0;
+    this.input.clearQueues();
+
+    this.scene.triggerFlash(0.35);
+    this.synth.fadeOutMaster(this.reducedMotion ? 0.5 : CLOSURE_MUSIC_FADE_SEC);
+    this.hud.showClosure(era, stats, this.reducedMotion);
+  }
+
+  private updateClosure(dt: number, pressed: boolean): void {
+    this.closureT += dt;
+    this.closureSinceAdvance += dt;
+    const exitSec = this.reducedMotion ? 0.5 : CLOSURE_EXIT_SEC;
+    const handoffSec = this.reducedMotion ? 0.3 : CLOSURE_HANDOFF_SEC;
+
+    if (this.closurePhase === 'exit') {
+      if (this.closureT >= exitSec) {
+        if (CHAPTER_CLOSURES[this.closureEra]) {
+          this.closurePhase = 'card';
+          this.closureT = 0;
+          this.hud.startClosureText();
+        } else {
+          this.startHandoff();
+        }
+      }
+    } else if (this.closurePhase === 'card') {
+      this.hud.tickClosure(dt);
+      const guard = this.reducedMotion ? CLOSURE_GUARD_SEC * 0.5 : CLOSURE_GUARD_SEC;
+      if (pressed) this.advanceClosure();
+      if (this.closurePhase === 'card' && this.hud.closureQuestionAge() >= CLOSURE_AUTO_SEC && this.closureT >= guard) {
+        this.startHandoff();
+      }
+    } else {
+      const swapAt = handoffSec * (CLOSURE_SWAP_SEC / CLOSURE_HANDOFF_SEC);
+      if (!this.closureSwapped && this.closureT >= swapAt) this.swapClosureTarget();
+      if (this.closureT >= handoffSec) {
+        if (!this.closureSwapped) this.swapClosureTarget();
+        this.hud.hideClosure();
+        if (this.closureTarget.kind === 'advanced') this.openAdvanced();
+        else this.uiState = this.closureTarget.kind === 'epilogue' ? 'epilogue' : 'interlude';
+        this.input.clearQueues();
+      }
+    }
+  }
+
+  /** Space / Enter / click during the closure card. */
+  private advanceClosure(): void {
+    if (this.uiState !== 'closure' || this.closurePhase !== 'card') return;
+    if (this.closureSinceAdvance < CLOSURE_MIN_ADVANCE_GAP) return;
+    const guard = this.reducedMotion ? CLOSURE_GUARD_SEC * 0.5 : CLOSURE_GUARD_SEC;
+    if (this.closureT < guard) return;
+    this.closureSinceAdvance = 0;
+    if (!this.hud.closureAllShown()) this.hud.skipClosureText();
+    else this.startHandoff();
+  }
+
+  private startHandoff(): void {
+    this.closurePhase = 'handoff';
+    this.closureT = 0;
+    this.hud.leaveClosure();
+    this.input.clearQueues();
+  }
+
+  /** Show the screen the closure hands off to (it is revealed as the closure overlay fades out). */
+  private swapClosureTarget(): void {
+    this.closureSwapped = true;
+    const target = this.closureTarget;
+    this.checkpoints = [];
+    this.scene.clearCheckpoints();
+    if (target.kind === 'interlude') {
+      this.attempt = 1;
+      this.enterChapterInterlude(target.era);
+      this.uiState = 'closure'; // keep the hand-off running; it switches to 'interlude' when the overlay has faded out
+    } else if (target.kind === 'epilogue') {
+      this.hud.setHudVisible(false);
+      this.hud.showEpilogue(this.totalWalkAttempts);
+    }
+    this.input.clearQueues();
+  }
+
+  /** Skip the rest of the closure and land on the target screen right away. */
+  private finishClosureNow(): void {
+    if (this.uiState !== 'closure') return;
+    if (!this.closureSwapped) this.swapClosureTarget();
+    this.hud.hideClosure(true);
+    const k = this.closureTarget.kind;
+    this.uiState = k === 'epilogue' ? 'epilogue' : k === 'interlude' ? 'interlude' : 'playing';
+    if (k === 'advanced') this.hud.setHudVisible(true);
+    this.input.clearQueues();
+  }
+
   private loadChapter(era: EraId): void {
     this.currentEra = era;
     this.chapter = compileChapter(era);
     this.clock.setBpm(this.chapter.meta.bpm);
     this.clock.reset();
+    this.synth.restoreMaster();
     this.autoCpTimer = 0;
 
     this.physics.reset(this.zenMode);
@@ -174,6 +317,7 @@ class LightAtLargeApp {
   }
 
   private openAdvanced(): void {
+    if (this.uiState === 'closure') this.finishClosureNow();
     this.advancedOpen = true;
     this.hud.setAdvancedVisible(true, this.uiState === 'playing' || this.uiState === 'interlude');
   }
@@ -189,6 +333,8 @@ class LightAtLargeApp {
 
   private returnTitle(): void {
     this.advancedOpen = false;
+    this.hud.hideClosure(true);
+    this.synth.restoreMaster();
     this.uiState = 'title';
     this.hud.hideInterlude();
     this.hud.hideEpilogue();
@@ -243,14 +389,47 @@ class LightAtLargeApp {
       this.clock.update(cp.musicTime);
       for (const it of this.chapter.items) {
         if (it.x < cp.x - 0.5) {
-          if (it.kind === 'gate' || it.kind === 'relay' || it.kind === 'capacitor') it.triggered = true;
-          if (it.kind === 'decoherence_wall') it.shattered = true;
+          if (
+            it.kind === 'gate' ||
+            it.kind === 'relay' ||
+            it.kind === 'capacitor' ||
+            it.kind === 'twin_cue'
+          ) {
+            it.triggered = true;
+          }
         }
       }
     } else {
       this.ghost.startRun();
     }
     this.autoCpTimer = 0;
+    this.autoplay?.seek(this.physics.musicTime);
+  }
+
+  private async startAutoplay(era: EraId): Promise<void> {
+    if (!import.meta.env.DEV) return;
+    const token = ++this.autoplayToken;
+    try {
+      const [mod, fm] = await Promise.all([
+        import(/* @vite-ignore */ `../scripts/routes/ch${era}.ts`),
+        import('../scripts/route-feeder.ts')
+      ]);
+      if (token !== this.autoplayToken) return;
+      const feeder = new fm.RouteFeeder(mod.route, this.chapter.meta.bpm);
+      feeder.seek(this.physics.musicTime);
+      this.autoplay = feeder;
+      let tag = document.getElementById('autoplay-tag');
+      if (!tag) {
+        tag = document.createElement('div');
+        tag.id = 'autoplay-tag';
+        tag.textContent = 'AUTOPLAY';
+        tag.style.cssText =
+          'position:fixed;top:8px;right:8px;z-index:9999;padding:3px 8px;font:700 12px monospace;letter-spacing:2px;color:#000;background:#ffd24a;border-radius:3px;pointer-events:none';
+        document.body.appendChild(tag);
+      }
+    } catch (e) {
+      console.warn(`[autoplay] no route for chapter ${era}`, e);
+    }
   }
 
   private activePhaseName(beat: number): string {
@@ -281,7 +460,9 @@ class LightAtLargeApp {
 
     const inp = this.input.consume();
 
-    if (inp.menuPressed) {
+    if (inp.menuPressed && this.uiState === 'closure') {
+      this.openAdvanced();
+    } else if (inp.menuPressed) {
       if (this.advancedOpen) this.closeAdvanced();
       else this.openAdvanced();
     }
@@ -291,6 +472,8 @@ class LightAtLargeApp {
         this.physics.hero.x = (this.realTime * 4.0) % Math.max(20, this.chapter.lengthX * 0.45);
         this.physics.hero.y = 0;
         if (inp.primaryPressed) this.beginWalk();
+      } else if (this.uiState === 'closure') {
+        this.updateClosure(rawDt, inp.primaryPressed);
       } else if (this.uiState === 'interlude') {
         // Strictly wait for explicit human input (Space / Enter / Click) — never auto-start!
         this.interludeElapsed += rawDt;
@@ -381,7 +564,7 @@ class LightAtLargeApp {
     let first = true;
     while (this.accumulator >= FIXED_DT) {
       const sub = first
-        ? inp
+        ? { ...inp }
         : {
             ...inp,
             primaryPressed: false,
@@ -390,6 +573,12 @@ class LightAtLargeApp {
             laneRightPressed: false
           };
       first = false;
+      if (this.autoplay) {
+        const h0 = this.physics.hero;
+        if (h0.alive && !h0.finished) {
+          this.autoplay.apply(this.physics.musicTime + FIXED_DT * h0.timeScale, sub);
+        }
+      }
       this.physics.step(FIXED_DT, this.chapter, sub, events);
       this.accumulator -= FIXED_DT;
     }
@@ -420,18 +609,7 @@ class LightAtLargeApp {
       if (ev.type === 'chapter_complete') {
         this.bestProgress[this.currentEra] = 1.0;
         this.ghost.commitIfBest(this.currentEra);
-        if (this.playMode === 'walk' && this.currentEra < 6) {
-          this.checkpoints = [];
-          this.scene.clearCheckpoints();
-          this.attempt = 1;
-          this.enterChapterInterlude((this.currentEra + 1) as EraId);
-        } else if (this.currentEra === 6) {
-          this.uiState = 'epilogue';
-          this.hud.setHudVisible(false);
-          this.hud.showEpilogue(this.totalWalkAttempts);
-        } else {
-          this.openAdvanced();
-        }
+        this.beginClosure();
       }
     }
     this.scene.processEvents(events, this.effectiveVisualEra());
@@ -453,6 +631,25 @@ class LightAtLargeApp {
       this.hud.showEpilogue(7);
       return;
     }
+    const clo = Number(p.get('closure'));
+    if (clo >= 1 && clo <= 6) {
+      this.synth.unlock();
+      this.hud.setTitleVisible(false);
+      this.playMode = 'walk';
+      this.loadChapter(clo as EraId);
+      this.physics.hero.x = this.chapter.lengthX;
+      this.scene.snapCamera(
+        this.physics.hero.x,
+        this.physics.hero.y,
+        this.physics.hero.z,
+        this.effectiveVisualEra(),
+        1,
+        false,
+        false
+      );
+      this.beginClosure();
+      return;
+    }
     const inter = Number(p.get('interlude'));
     if (inter >= 1 && inter <= 6) {
       this.hud.setTitleVisible(false);
@@ -468,6 +665,9 @@ class LightAtLargeApp {
       this.physics.musicTime = beat * (60 / this.chapter.meta.bpm);
       this.clock.update(this.physics.musicTime);
       for (const it of this.chapter.items) {
+        if (it.x <= this.physics.hero.x) {
+          if (it.kind === 'twin_cue') it.triggered = true;
+        }
         if (it.kind === 'gate' && it.x <= this.physics.hero.x) {
           it.triggered = true;
           if (it.gateKind === 'double_slit') {
@@ -495,6 +695,9 @@ class LightAtLargeApp {
             this.physics.hero.inCorridor3D = false;
           } else if (it.gateKind === 'mirror_sync') {
             this.physics.hero.mirrorActive = true;
+            this.physics.hero.twinDelayBeats = it.twinDelay ?? 1;
+          } else if (it.gateKind === 'twin_shift') {
+            this.physics.hero.twinDelayBeats = it.twinDelay ?? this.physics.hero.twinDelayBeats;
           } else if (it.gateKind === 'mirror_end') {
             this.physics.hero.mirrorActive = false;
           }
@@ -511,6 +714,7 @@ class LightAtLargeApp {
         this.physics.hero.inCorridor3D,
         this.physics.hero.mirrorActive
       );
+      if (import.meta.env.DEV && p.get('autoplay') === '1') void this.startAutoplay(era as EraId);
     }
   }
 }

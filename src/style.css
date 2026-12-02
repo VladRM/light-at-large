@@ -329,7 +329,7 @@ body,
   background: radial-gradient(circle at 50% 45%, rgba(4, 8, 18, 0.88), rgba(2, 4, 10, 0.97));
   backdrop-filter: blur(12px);
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.5s ease;
 }
 
 .interlude-overlay.hidden {
@@ -429,6 +429,159 @@ body,
 @keyframes pulseFade {
   0%, 100% { opacity: 0.45; }
   50% { opacity: 1; }
+}
+
+/* ==================== CHAPTER-END CLOSURE CARD ==================== */
+.closure-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 38;
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 32px 24px;
+  background:
+    radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--accent, #44ff77) 14%, transparent) 0%, transparent 55%),
+    radial-gradient(circle at 50% 50%, #03050b 0%, #010206 100%);
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+
+.closure-overlay.visible {
+  opacity: 1;
+}
+
+.closure-overlay.hidden {
+  pointer-events: none;
+  opacity: 0;
+  transition-duration: 0.35s;
+}
+
+.closure-overlay.leaving {
+  pointer-events: none;
+}
+
+.closure-card {
+  width: 100%;
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: opacity 0.35s ease;
+}
+
+.closure-overlay.leaving .closure-card {
+  opacity: 0;
+}
+
+.closure-overlay.no-card .closure-card {
+  display: none;
+}
+
+.closure-eyebrow {
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.36em;
+  color: var(--accent, #44ff77);
+  margin-bottom: 10px;
+}
+
+.closure-title {
+  font-size: clamp(24px, 4.6vw, 44px);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #ffffff;
+  margin-bottom: 30px;
+}
+
+.closure-mark {
+  display: inline-block;
+  margin-left: 0.7em;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 0.32em;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  color: rgba(210, 230, 255, 0.55);
+  vertical-align: middle;
+}
+
+.closure-line {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  margin: 0;
+}
+
+.closure-line.shown {
+  opacity: 1;
+}
+
+.closure-telemetry {
+  min-height: 3.4em;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 13px;
+  line-height: 1.7;
+  letter-spacing: 0.08em;
+  color: var(--accent, #44ff77);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--accent, #44ff77) 45%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.closure-thesis {
+  margin-top: 22px;
+  font-size: 16.5px;
+  line-height: 1.62;
+  color: rgba(235, 245, 255, 0.92);
+}
+
+.closure-question {
+  margin-top: 20px;
+  font-size: 17.5px;
+  line-height: 1.55;
+  font-style: italic;
+  color: #ffffff;
+}
+
+.closure-stats {
+  margin-top: 34px;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 11.5px;
+  letter-spacing: 0.24em;
+  color: rgba(210, 230, 255, 0.6);
+}
+
+.closure-continue {
+  margin-top: 14px;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: var(--accent, #44ff77);
+}
+
+.closure-continue.shown {
+  animation: pulseFade 1.6s ease-in-out infinite;
+}
+
+.epilogue-overlay:not(.hidden) {
+  animation: epilogueIn 0.7s ease both;
+}
+
+@keyframes epilogueIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .closure-overlay { transition-duration: 0.4s; }
+  .closure-line { transition-duration: 0.2s; }
+  .interlude-overlay { transition-duration: 0.2s; }
+  .closure-continue.shown { animation: none; }
+  .epilogue-overlay:not(.hidden) { animation-duration: 0.25s; }
 }
 
 /* ==================== SPOILER-FREE 1974 STORY TITLE SCREEN ==================== */
