@@ -15,20 +15,21 @@ export const route: RouteStep[] = [
   { beat: 14, action: 'jump' },
   { beat: 15.5, action: 'jump' }, // optional → Qualia #1
 
-  // 4.2 ONE MOTION — the twin jumps with you (mirror_sync, delay 0)
+  // 4.2 ONE MOTION — the twin jumps with you (mirror_sync, delay 0); each mind has its own floor and roof
   { beat: 20, action: 'jump' }, // mirror_sync portal
-  { beat: 23, action: 'jump' }, // (a) above
-  { beat: 25, action: 'jump' }, // below
-  { beat: 27, action: 'jump' }, // both
-  { beat: 29, action: 'jump' }, // (b) dotted phrase: below …
-  { beat: 30.5, action: 'jump' }, // … above …
-  { beat: 32, action: 'jump' }, // … both (double)
-  { beat: 35, action: 'jump' }, // (c) onto the glass span (twin over its prism)
-  { beat: 36.5, action: 'jump' }, // for the twin (your span is clear)
-  { beat: 38, action: 'jump' }, // both (prism on the span + under the glass)
-  { beat: 41, action: 'jump' }, // (d) twin prism …
-  { beat: 42, action: 'jump' }, // … synapse tap over the blind-spot bank (yours alone)
-  { beat: 45, action: 'jump' }, // (e) both
+  { beat: 23, action: 'jump' }, // (a) dotted run: twin prism …
+  { beat: 24.5, action: 'jump' }, // … your prism …
+  { beat: 26, action: 'jump' }, // … both (double under the glass)
+  { beat: 28.5, action: 'jump' }, // (b) your prism + lift the twin onto its glass step
+  { beat: 29.5, action: 'jump' }, // synapse tap over your bank (twin stays under its low roof)
+  { beat: 32.5, action: 'jump' }, // off-beat after the twin's roof: both (twin's prism on its step)
+  { beat: 35.5, action: 'jump' }, // (c) off-beat after YOUR roof: twin prism
+  { beat: 36.5, action: 'jump' }, // synapse tap over your bank (twin under its low roof)
+  { beat: 38.5, action: 'jump' }, // your prism → (d) climax chain …
+  { beat: 40, action: 'jump' }, // … onto your span, twin prism …
+  { beat: 41.5, action: 'jump' }, // … twin climbs its step, your prism on the span …
+  { beat: 43, action: 'jump' }, // … both, on raised floors …
+  { beat: 44.5, action: 'jump' }, // … off your span: both
   { beat: 46.5, action: 'jump' }, // optional → Qualia #2 (twin space)
 
   // 4.3 COHERENT HORIZON — one wave on both sides of the glass

@@ -37,7 +37,8 @@ export interface ItemOpts {
  * TWIN SPACE: y is the height above the twin's own floor (the underside of the glass), y = 0 sits on
  * the twin floor, y must be >= 0. A twin-space span [y, y + h] maps to world space [-(y + h), -y].
  * `dir: 'up'` (default) points away from the twin floor (i.e. downward in world space) — exactly like
- * a floor spike for the hero. Twin-space substrates only collide with the twin in mirrored Wave Form
+ * a floor spike for the hero. Twin-space substrates collide only with the twin: as glass spans that
+ * raise its floor in Particle Form (PhysicsEngine.resolveTwinSpans) and as lenses in mirrored Wave Form
  * (PhysicsEngine.resolveTwinWave); the hero ignores them.
  */
 
@@ -141,6 +142,7 @@ export class ChapterBuilder {
         busLayer: opts.busLayer ?? 'a',
         realityMask: opts.realityMask ?? 'any',
         mirror: opts.mirror ?? 'top',
+        visualStyle: opts.visualStyle,
         bobAmp: opts.bobAmp,
         bobFreq: opts.bobFreq,
         bobPhase: opts.bobPhase,

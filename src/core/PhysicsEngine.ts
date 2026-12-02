@@ -491,6 +491,7 @@ export class PhysicsEngine {
     } else {
       h.twinGrounded = false;
     }
+    if (!this.resolveTwinSpans(chapter, prevTwinY, events)) return;
 
     if (!h.twinGrounded) {
       h.twinRotation -= 6.6 * simDt;
@@ -520,6 +521,40 @@ export class PhysicsEngine {
     }
 
     this.collectTwinQualia(chapter, prevX, prevTwinY, events);
+  }
+
+  /**
+   * Particle Form twin-space glass spans (Ch IV): `mirror: 'bottom'` substrates raise the twin's own
+   * floor. Same rule as the hero's spans in resolveItems: land on the top when falling onto it (or
+   * within 0.52 u of it), bump the underside from below, collapse on the face. Walking off the edge
+   * drops the twin. Only runs while `mirrorActive && !waveForm` (no other chapter authors twin-space
+   * substrates). Returns false if the twin collapsed.
+   */
+  private resolveTwinSpans(chapter: CompiledChapter, prevTwinY: number, events: SimEvent[]): boolean {
+    const h = this.hero;
+    const pLeft = h.x + 0.08;
+    const pRight = h.x + 0.92;
+    for (const item of chapter.items) {
+      if (item.kind !== 'substrate' || item.mirror !== 'bottom') continue;
+      if (item.x + item.w < h.x - 2.4 || item.x > h.x + 3.4) continue;
+      if (!this.isItemActive(item)) continue;
+      const iy = getItemY(item, this.musicTime);
+      const bBottom = iy;
+      const bTop = iy + item.h;
+      if (!(pRight > item.x && pLeft < item.x + item.w && h.twinY + 1.0 > bBottom && h.twinY < bTop)) continue;
+      if (prevTwinY >= bTop - 0.52 && h.twinVy <= 3.5) {
+        h.twinY = bTop;
+        h.twinVy = 0;
+        h.twinGrounded = true;
+      } else if (prevTwinY + 1.0 <= bBottom + 0.36) {
+        h.twinY = Math.max(0, bBottom - 1.0);
+        h.twinVy = Math.min(0, h.twinVy);
+      } else {
+        this.handleCollapse(events, 'twin', item);
+        return false;
+      }
+    }
+    return true;
   }
 
   /**

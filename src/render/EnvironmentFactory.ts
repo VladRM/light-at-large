@@ -38,6 +38,8 @@ export class EnvironmentFactory {
 
   // Ground, Ceiling Rail & Trace B Rail
   private floorMesh: THREE.Mesh;
+  /** Last `transparent` state of the floor material, to recompile its program when it flips. */
+  private floorTransparent = false;
   private floorEdge: THREE.Mesh;
   private ceilingEdge: THREE.Mesh;
   private floorOverlay: THREE.Mesh;
@@ -387,6 +389,13 @@ export class EnvironmentFactory {
     oMat.needsUpdate = true;
     // A translucent glass slab must not write depth, or it hides the Echo Twin living under it (Ch IV).
     fMat.depthWrite = !fMat.transparent;
+    // three.js bakes `#define OPAQUE` (alpha forced to 1) into the program while transparent is false and does not
+    // recompile when the flag flips. Entering Ch IV after any other era (title screen, chapter select, walk) would
+    // otherwise leave the "glass" a solid black slab that hides everything in twin space.
+    if (this.floorTransparent !== fMat.transparent) {
+      this.floorTransparent = fMat.transparent;
+      fMat.needsUpdate = true;
+    }
 
     if (era === 2) {
       for (let i = 0; i < this.pcbChips.length; i++) {

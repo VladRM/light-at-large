@@ -211,6 +211,8 @@ export class SceneManager {
   private flareEmissive = new THREE.Color(0x9fe6ff);
   private flareWire = new THREE.Color(0xeafcff);
   private ch3Trap: ReturnType<SceneManager['getCh3TrapAssets']> | null = null;
+  /** Ch IV caustic splinter hazards ('caustic_knot'): neighbour keys, so fringes get a cracked link. */
+  private causticKnotKeys = new Set<string>();
   private checkpointFlags: THREE.Mesh[] = [];
 
   private ambient: THREE.AmbientLight;
@@ -635,6 +637,10 @@ export class SceneManager {
       }
     }
 
+    this.causticKnotKeys.clear();
+    for (const item of chapter.items) {
+      if (item.kind === 'hazard' && item.visualStyle === 'caustic_knot') this.causticKnotKeys.add(this.causticKnotKey(item, item.x));
+    }
     for (const item of chapter.items) {
       const zPos = item.busLayer === 'b' || item.gateKind === 'trace_a' ? -4.4 : 0;
       const built = this.createItemVisual(item, visualEra, pal, tex, zPos);
@@ -1211,6 +1217,8 @@ export class SceneManager {
         const decal = new THREE.Mesh(trap.decalGeom, trap.decalMat);
         decal.position.y = -0.49;
         grp.add(decal);
+      } else if (era === 4 && !isRetro && !isCosmic && item.visualStyle === 'caustic_knot') {
+        this.buildCausticKnot(grp, item, twinSpace);
       } else if (era === 4 && !isRetro && !isCosmic) {
         // Ch IV (2024 Retina): Photonic Phase-Fault Optical Prism (dark obsidian housing + twin refractive fins + laser core!)
         // Hero's danger = gold collar + crimson core. Twin's danger (under the glass) = rose-gold collar + magenta core.
@@ -1834,6 +1842,13 @@ export class SceneManager {
           opacity: 0.2,
           side: THREE.DoubleSide
         });
+
+        if (era === 4 && item.gateKind === 'chapter_aperture') {
+          // Ch IV exit: the Retinal Horizon as a MIRROR PORTAL spanning both sides of the glass.
+          this.buildMirrorExitPortal(grp, item, ringCenterY, ringTall);
+          grp.position.set(cx, ringCenterY, zPos);
+          return { mesh: grp };
+        }
 
         // True 3D portal doorway oriented along the +X travel axis (facing the approaching player, NOT flat toward camera!)
         const doorway = new THREE.Group();
@@ -2547,6 +2562,11 @@ export class SceneManager {
     // 4. Dynamic Item Updates (bobbing, Observer materialization, Qualia spin, Quantum Phase opacity)
     // Reflections of the hero's world recede while the Echo Twin owns the space under the glass.
     const reflectK = 1 - 0.85 * this.mirrorBlend;
+    // Caustic splinters crackle for the first ~0.14 beat after each beat (a sharp, stepped jolt, then stillness).
+    const splinterBeats = musicTime / (60 / chapter.meta.bpm);
+    const splinterPhase = splinterBeats - Math.floor(splinterBeats);
+    const splinterCrackle = splinterPhase < 0.14 ? 1 - splinterPhase / 0.14 : 0;
+    const splinterTick = Math.floor(time * 28);
     this.irisFocus = 0;
     this.irisFlare = 0;
     for (const v of this.visuals) {
@@ -2684,6 +2704,23 @@ export class SceneManager {
       } else if (it.kind === 'qualia') {
         v.mesh.rotation.y = time * 3.2;
         v.mesh.position.y = v.baseY + v.ySign * bobDy + Math.sin(time * 3.8 + it.id) * 0.14;
+      } else if (it.kind === 'hazard' && it.visualStyle === 'caustic_knot' && visualEra === 4) {
+        // Caustic splinter: dead still between beats; on the beat the shards jolt outward with a stepped jitter
+        // and the fracture lines flash hot, then snap back.
+        const ud = v.mesh.userData as { splinterHot?: THREE.MeshBasicMaterial[]; splinterHotBase?: THREE.Color[] };
+        for (const child of v.mesh.children) {
+          const sd = child.userData as { splinterShard?: boolean; baseRot?: number; seed?: number };
+          if (!sd.splinterShard) continue;
+          const j = Math.sin((splinterTick + (sd.seed ?? 0)) * 91.7 + it.id * 13.1);
+          child.rotation.z = (sd.baseRot ?? 0) + splinterCrackle * j * 0.09;
+          child.scale.set(1, 1 + splinterCrackle * (0.07 + 0.05 * Math.abs(j)), 1);
+        }
+        if (ud.splinterHot && ud.splinterHotBase) {
+          const flick = splinterCrackle > 0 ? 1 + splinterCrackle * (splinterTick % 2 === 0 ? 0.6 : 0.25) : 1;
+          for (let i = 0; i < ud.splinterHot.length; i++) {
+            ud.splinterHot[i].color.copy(ud.splinterHotBase[i]).multiplyScalar(flick);
+          }
+        }
       } else if (it.kind === 'hazard' && visualEra === 2) {
         // Subtle 1987 chip-clock electrical crackle on Short-Circuit Arcs
         for (const child of v.mesh.children) {
@@ -2715,6 +2752,24 @@ export class SceneManager {
           if (child.userData.isSpinRing) {
             child.rotation.z = time * 1.4;
           }
+        }
+        const mp = v.mesh.userData.mirrorPortal as
+          | {
+              fields: THREE.MeshBasicMaterial[];
+              ripples: THREE.Mesh[];
+              rippleMats: THREE.MeshBasicMaterial[];
+              seamMat: THREE.MeshBasicMaterial;
+            }
+          | undefined;
+        if (mp) {
+          // Mirror exit portal: a ripple crosses both fields on every beat; the whole portal warms on approach.
+          const near = Math.max(0, Math.min(1, (16 - (it.x - hero.x)) / 12));
+          const pulse = (1 - splinterPhase) * (1 - splinterPhase);
+          for (const m of mp.fields) m.opacity = (0.14 + 0.1 * near + 0.07 * pulse) * fade;
+          const rs = 0.3 + 0.72 * splinterPhase;
+          for (const r of mp.ripples) r.scale.set(0.78 * rs, rs, rs);
+          for (const m of mp.rippleMats) m.opacity = 0.6 * (1 - splinterPhase) * (0.35 + 0.65 * near) * fade;
+          mp.seamMat.opacity = (0.5 + 0.3 * near + 0.2 * pulse) * fade;
         }
         if (
           it.requireAperture ||
@@ -2813,6 +2868,349 @@ export class SceneManager {
       lensFlareX: flareNdc.x * 0.5 + 0.5,
       lensFlareY: flareNdc.y * 0.5 + 0.5
     });
+  }
+
+  /**
+   * Ch IV chapter exit (Retinal Horizon Aperture) as a MIRROR PORTAL: the same era-4 lens doorway as the
+   * mirror_sync gate that wakes the twin (obsidian bezel, glowing ring, translucent field, emitter pedestal),
+   * built twice: the hero's amber half above the glass and its exact reflection in the twin's rose below it,
+   * joined through the glass by a white-gold seam and the sync glyph (you above, the twin directly below).
+   * Visual only: the exit hitbox is still the upper aperture (item.y .. item.y + item.h).
+   * Local frame: origin = upper ring centre (world y = ringCenterY); the glass is at local y = -ringCenterY.
+   */
+  private buildMirrorExitPortal(grp: THREE.Group, item: LevelItem, ringCenterY: number, ringTall: number): void {
+    const glassY = -ringCenterY;
+    const fields: THREE.MeshBasicMaterial[] = [];
+    const ripples: THREE.Mesh[] = [];
+    const rippleMats: THREE.MeshBasicMaterial[] = [];
+
+    const makeHalf = (twin: boolean): void => {
+      const col = twin ? 0xff7eb6 : 0xffb84d;
+      const ringCol = twin ? 0xff9cc8 : 0xffc84a;
+      const half = new THREE.Group();
+      const doorway = new THREE.Group();
+      // A touch more open than the mirror_sync doorway (-0.42 PI) so both apertures still read as rings at the
+      // crossing, where the camera (ahead of the hero) sees them nearly edge-on.
+      doorway.rotation.y = -Math.PI * 0.37;
+      const bezel = new THREE.Mesh(
+        new THREE.TorusGeometry(ringTall * 0.46, 0.15, 12, 40),
+        new THREE.MeshStandardMaterial({
+          color: 0x100c1e,
+          emissive: twin ? 0x3a1030 : 0x3a2010,
+          emissiveIntensity: 0.5,
+          metalness: 0.88,
+          roughness: 0.16
+        })
+      );
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(ringTall * 0.4, 0.07, 10, 40),
+        new THREE.MeshBasicMaterial({ color: ringCol })
+      );
+      // Thin outer hairline: the lens's outer meniscus
+      const hair = new THREE.Mesh(
+        new THREE.TorusGeometry(ringTall * 0.53, 0.022, 6, 48),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, depthWrite: false })
+      );
+      const fieldMat = new THREE.MeshBasicMaterial({
+        color: col,
+        transparent: true,
+        opacity: 0.18,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      fields.push(fieldMat);
+      const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.4, 36), fieldMat);
+      // Beat ripple travelling outward across the field (both halves in sync: one wave, two sides)
+      const rippleMat = new THREE.MeshBasicMaterial({
+        color: ringCol,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      rippleMats.push(rippleMat);
+      const ripple = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.4, 0.035, 6, 40), rippleMat);
+      ripples.push(ripple);
+      for (const o of [bezel, ring, hair, field, ripple]) o.scale.set(0.78, 1.0, 1.0);
+      doorway.add(bezel, hair, ring, field, ripple);
+      half.add(doorway);
+
+      // Emitter pedestal from the glass up to the aperture (the Universal Portal Jump Law look)
+      const pedH = item.y;
+      if (pedH > 0.1) {
+        const pedGeom = new THREE.BoxGeometry(1.06, pedH, 0.72);
+        const ped = new THREE.Mesh(
+          pedGeom,
+          new THREE.MeshStandardMaterial({
+            color: 0x0d1b24,
+            emissive: twin ? 0x2a1028 : 0x1a1426,
+            emissiveIntensity: 0.45,
+            roughness: 0.45,
+            metalness: 0.4
+          })
+        );
+        ped.position.y = glassY + pedH * 0.5;
+        const pedWire = new THREE.LineSegments(new THREE.EdgesGeometry(pedGeom), new THREE.LineBasicMaterial({ color: col }));
+        pedWire.position.y = ped.position.y;
+        const collar = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.14, 0.82), new THREE.MeshBasicMaterial({ color: col }));
+        collar.position.y = glassY + pedH - 0.05;
+        half.add(ped, pedWire, collar);
+      }
+      if (twin) {
+        // Exact reflection in the glass
+        half.scale.y = -1;
+        half.position.y = 2 * glassY;
+      }
+      grp.add(half);
+    };
+    makeHalf(false);
+    makeHalf(true);
+
+    // The seam where the two halves meet: a white-gold line across the glass and a thread of light down the
+    // front of both pedestals (amber above, rose below), so the portal reads as ONE aperture through the glass.
+    const seamMat = new THREE.MeshBasicMaterial({
+      color: 0xfff0c8,
+      transparent: true,
+      opacity: 0.75,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const seam = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.05), seamMat);
+    seam.position.set(0, glassY, 0.42);
+    grp.add(seam);
+    if (item.y > 0.1) {
+      for (const twin of [false, true]) {
+        const thread = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.05, item.y - 0.12),
+          new THREE.MeshBasicMaterial({ color: twin ? 0xff7eb6 : 0xffb84d, transparent: true, opacity: 0.8, depthWrite: false })
+        );
+        thread.position.set(0, glassY + (twin ? -1 : 1) * (item.y - 0.12) * 0.5, 0.38);
+        grp.add(thread);
+      }
+    }
+
+    // Sync glyph at the glass (as on the mirror_sync gate): gold dot = you, rose dot = the twin directly below.
+    const glyph = new THREE.Group();
+    const dotGeom = new THREE.CircleGeometry(0.15, 18);
+    const youDot = new THREE.Mesh(dotGeom, new THREE.MeshBasicMaterial({ color: 0xffd27a }));
+    youDot.position.y = 0.3;
+    const twinDot = new THREE.Mesh(dotGeom, new THREE.MeshBasicMaterial({ color: 0xff7eb6 }));
+    twinDot.position.y = -0.3;
+    glyph.add(youDot, twinDot);
+    glyph.position.set(0, glassY, 0.44);
+    grp.add(glyph);
+
+    grp.userData.mirrorPortal = { fields, ripples, rippleMats, seamMat };
+  }
+
+  private causticKnotKey(item: LevelItem, x: number): string {
+    return `${Math.round(x * 100)}|${item.y}|${item.mirror ?? 'top'}|${item.dir ?? 'up'}`;
+  }
+
+  /**
+   * Ch IV mirrored Wave Form hazard ('caustic_knot'): a CAUSTIC SPLINTER. A shattered fragment of the eye's
+   * own lens: near-black glass shards with hot fracture lines, splayed unevenly with sharp points outward.
+   * Floor splinters burst up out of the glass like a spray of broken glass; floating ones (dir 'down') are a
+   * lopsided splinter burst. Adjacent splinters of a fringe are joined by a cracked, thorny link (the gap
+   * between their hitboxes is narrower than the wave). Hero side: crimson fractures; twin side: magenta.
+   * Deliberately none of the pickup vocabulary (no ring, no round glow, no bright centre, no gold, no spin).
+   * Built in the up-oriented local frame of `place()`: the physics box is x in [-0.25, 0.25],
+   * y in [-0.46, 0.22] (floating ones centre on y = -0.12).
+   */
+  private buildCausticKnot(grp: THREE.Group, item: LevelItem, twinSpace: boolean): void {
+    let seedN = 0;
+    const rnd = (): number => {
+      const v = Math.sin(item.id * 12.9898 + ++seedN * 78.233) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    // Visual scale only (~13% larger than the physics box; floor shards stay rooted on the glass).
+    const S = 1.13;
+    // Rim = the shard's hot outline; crack = the hotter (never white, never gold) fracture line inside.
+    const hotCol = new THREE.Color(twinSpace ? 0xff2fb8 : 0xff2a40);
+    const crackCol = new THREE.Color(twinSpace ? 0xff6ad6 : 0xff5a62);
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: twinSpace ? 0x2a1032 : 0x2a0e18,
+      emissive: twinSpace ? 0x921480 : 0x7e1024,
+      emissiveIntensity: twinSpace ? 0.92 : 0.86,
+      metalness: 0.88,
+      roughness: 0.16,
+      flatShading: true
+    });
+    const hotMat = new THREE.MeshBasicMaterial({ color: crackCol.clone() });
+    const edgeMat = new THREE.LineBasicMaterial({ color: crackCol.clone() });
+    const rimMat = new THREE.MeshBasicMaterial({ color: hotCol.clone(), side: THREE.DoubleSide });
+    // Faint shape-following glow (outer, around each silhouette) and inner crack glow: additive, low opacity.
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: hotCol.clone(),
+      transparent: true,
+      opacity: 0.26,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const crackGlowMat = new THREE.MeshBasicMaterial({
+      color: crackCol.clone(),
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    grp.userData.splinterHot = [hotMat, edgeMat, rimMat, glowMat, crackGlowMat];
+    grp.userData.splinterHotBase = [crackCol.clone(), crackCol.clone(), hotCol.clone(), hotCol.clone(), crackCol.clone()];
+
+    /** Mitred outward offset of a CCW polygon (sharp tips are clamped so they stay sharp, not spiky). */
+    const inflate = (pts: THREE.Vector2[], d: number): THREE.Vector2[] => {
+      const n = pts.length;
+      return pts.map((p, i) => {
+        const a = pts[(i + n - 1) % n];
+        const b = pts[(i + 1) % n];
+        const e1 = new THREE.Vector2().subVectors(p, a).normalize();
+        const e2 = new THREE.Vector2().subVectors(b, p).normalize();
+        const n1 = new THREE.Vector2(e1.y, -e1.x);
+        const n2 = new THREE.Vector2(e2.y, -e2.x);
+        const m = new THREE.Vector2().addVectors(n1, n2);
+        if (m.lengthSq() < 1e-8) m.copy(n1);
+        m.normalize();
+        const k = Math.min(d / Math.max(m.dot(n1), 0.2), d * 2.4);
+        return new THREE.Vector2(p.x + m.x * k, p.y + m.y * k);
+      });
+    };
+
+    /** One shard pointing along +y from its root: a kinked, irregular sliver with a hot fracture line inside. */
+    const shard = (len0: number, width: number, rootX: number, rootY: number, angle: number): void => {
+      const len = len0 * S;
+      const w = width * S;
+      const kink = (rnd() - 0.5) * w * 0.5;
+      const outline = [
+        new THREE.Vector2(-w * 0.5, 0),
+        new THREE.Vector2(w * 0.5, 0),
+        new THREE.Vector2(w * (0.22 + rnd() * 0.12) + kink, len * (0.48 + rnd() * 0.14)),
+        new THREE.Vector2(kink * 0.4, len),
+        new THREE.Vector2(-w * (0.3 + rnd() * 0.12), len * (0.3 + rnd() * 0.2))
+      ];
+      const shape = new THREE.Shape(outline);
+      const geom = new THREE.ExtrudeGeometry(shape, { depth: 0.07, bevelEnabled: false });
+      geom.translate(0, 0, -0.035);
+      const pivot = new THREE.Group();
+      const body = new THREE.Mesh(geom, glassMat);
+      body.rotation.y = (rnd() - 0.5) * 0.9;
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geom), edgeMat);
+      edges.rotation.y = body.rotation.y;
+      // Dark glass -> hot rim -> faint glow: a thick crimson/magenta outline just behind the glass, so the
+      // silhouette reads against the dark purple sky (the shard's own glass stays dark inside it).
+      const rim = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(inflate(outline, 0.024))), rimMat);
+      rim.position.z = -0.045;
+      rim.rotation.y = body.rotation.y;
+      const glow = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(inflate(outline, 0.07))), glowMat);
+      glow.position.z = -0.055;
+      glow.rotation.y = body.rotation.y;
+      // Hot fracture line running up the shard (a jagged sliver just in front of the glass) + its faint glow
+      const cw = w * 0.24;
+      const crackPts = [
+        new THREE.Vector2(-cw, len * 0.06),
+        new THREE.Vector2(cw, len * 0.06),
+        new THREE.Vector2(cw * 0.6 + kink * 0.5, len * 0.5),
+        new THREE.Vector2(kink * 0.35, len * 0.88),
+        new THREE.Vector2(-cw * 0.4 + kink * 0.3, len * 0.45)
+      ];
+      const crackMesh = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(crackPts)), hotMat);
+      crackMesh.position.z = 0.045;
+      crackMesh.rotation.y = body.rotation.y;
+      const crackGlow = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(inflate(crackPts, 0.022))), crackGlowMat);
+      crackGlow.position.z = 0.04;
+      crackGlow.rotation.y = body.rotation.y;
+      pivot.add(glow, rim, body, edges, crackGlow, crackMesh);
+      // Floor-rooted shards sit their tilted base on the glass instead of cutting through it.
+      const y0 = rootY <= -0.5 ? -0.5 + 0.5 * w * Math.abs(Math.sin(angle)) : rootY;
+      pivot.position.set(rootX, y0, 0);
+      pivot.rotation.z = angle;
+      pivot.userData.splinterShard = true;
+      pivot.userData.baseRot = angle;
+      pivot.userData.seed = seedN * 7;
+      grp.add(pivot);
+    };
+
+    const cy = -0.12;
+    if (item.dir !== 'down') {
+      // Floor spray: a tall leaning blade, two flanking blades splayed outward, short shards at the root.
+      const lean = (rnd() - 0.5) * 0.24;
+      shard(0.72, 0.24, (rnd() - 0.5) * 0.06, -0.5, lean);
+      shard(0.5 + rnd() * 0.08, 0.2, -0.08, -0.5, 0.42 + rnd() * 0.2);
+      shard(0.44 + rnd() * 0.1, 0.19, 0.09, -0.5, -0.45 - rnd() * 0.2);
+      shard(0.26, 0.15, -0.16, -0.5, 1.0 + rnd() * 0.2);
+      shard(0.22, 0.14, 0.17, -0.5, -1.05 - rnd() * 0.2);
+    } else {
+      // Floating: a broken chunk of lens (a dark, lopsided crystal with hot fracture edges) with five
+      // splinters of very uneven length jutting from its faces. Lopsided on purpose: never a star or a gem.
+      const chunkGeom = new THREE.DodecahedronGeometry(0.17 * S, 0);
+      chunkGeom.scale(1.0 + rnd() * 0.35, 0.75 + rnd() * 0.3, 0.8);
+      const chunk = new THREE.Mesh(chunkGeom, glassMat);
+      chunk.position.y = cy;
+      chunk.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      const chunkEdges = new THREE.LineSegments(new THREE.EdgesGeometry(chunkGeom), edgeMat);
+      chunkEdges.position.copy(chunk.position);
+      chunkEdges.rotation.copy(chunk.rotation);
+      // Hot rim around the chunk (inverted hull: back faces of a slightly larger copy)
+      const hullMat = new THREE.MeshBasicMaterial({ color: hotCol.clone(), side: THREE.BackSide });
+      (grp.userData.splinterHot as THREE.MeshBasicMaterial[]).push(hullMat);
+      (grp.userData.splinterHotBase as THREE.Color[]).push(hotCol.clone());
+      const hull = new THREE.Mesh(chunkGeom, hullMat);
+      hull.position.copy(chunk.position);
+      hull.rotation.copy(chunk.rotation);
+      hull.scale.setScalar(1.2);
+      grp.add(hull, chunk, chunkEdges);
+      // Bunched, uneven fan (two long blades nearly crossing, short splinters elsewhere, one wide gap),
+      // so the silhouette never settles into a regular star.
+      const fan: [number, number, number][] = [
+        [0, 0.38, 0.2],
+        [0.5, 0.24, 0.15],
+        [2.05, 0.33, 0.22],
+        [3.25, 0.17, 0.13],
+        [3.95, 0.27, 0.18]
+      ];
+      const off = rnd() * Math.PI * 2;
+      for (const [da, len, w] of fan) {
+        const a = off + da + (rnd() - 0.5) * 0.3;
+        const r0 = 0.08 * S;
+        shard(len + rnd() * 0.04, w, Math.cos(a) * r0, cy + Math.sin(a) * r0, a - Math.PI / 2);
+      }
+    }
+
+    // Fringe: a cracked, thorny link to the next splinter (+1 in world x); place() may mirror x by PI rotation.
+    if (this.causticKnotKeys.has(this.causticKnotKey(item, item.x + 1))) {
+      const flipX = twinSpace ? item.dir !== 'down' : item.dir === 'down';
+      const dx = flipX ? -1 : 1;
+      const ly = item.dir === 'down' ? cy : -0.3;
+      const pts: THREE.Vector2[] = [];
+      const steps = 6;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const zig = i === 0 || i === steps ? 0 : (i % 2 === 0 ? 1 : -1) * (0.012 + rnd() * 0.018);
+        pts.push(new THREE.Vector2(dx * (0.22 + t * 0.56), ly + zig));
+      }
+      for (let i = 0; i < steps; i++) {
+        const p0 = pts[i];
+        const p1 = pts[i + 1];
+        const segLen = p0.distanceTo(p1);
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.012, 0.026, 0.02), hotMat);
+        seg.position.set((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5, 0.05);
+        seg.rotation.z = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+        grp.add(seg);
+      }
+      // The dark glass splinter-bar the crack runs through
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.075, 0.08), glassMat);
+      bar.position.set(dx * 0.5, ly, 0);
+      bar.rotation.z = (rnd() - 0.5) * 0.08;
+      const barRim = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.115), rimMat);
+      barRim.position.set(bar.position.x, ly, -0.05);
+      barRim.rotation.z = bar.rotation.z;
+      grp.add(barRim, bar);
+      // Two thorns off the link, one each way
+      const m1 = pts[2];
+      const m2 = pts[4];
+      shard(0.16, 0.09, m1.x, m1.y, 0.4 * dx);
+      shard(0.14, 0.09, m2.x, m2.y, Math.PI - 0.35 * dx);
+    }
   }
 
   /** Shared Ch III render-tear trap assets (built once, animated via a single uTime uniform). */

@@ -67,7 +67,9 @@ export type SubstrateVisualStyle =
   | 'destructive_node'
   | 'z_riser'
   | 'viewport_frame'
-  | 'optical_aperture';
+  | 'optical_aperture'
+  /** Hazard-only (Ch IV mirrored Wave Form): a caustic light-knot in place of the era-4 prism. Render-only. */
+  | 'caustic_knot';
 
 export interface LevelItem {
   id: number;
