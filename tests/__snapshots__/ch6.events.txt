@@ -1,0 +1,38 @@
+   5.000 jump y=0.00
+   6.500 phase_shift retro y=1.08
+   6.640 land y=0.00
+  12.500 jump y=0.00
+  12.740 qualia y=2.70
+  14.000 phase_shift cosmic y=1.08
+  14.140 land y=0.00
+  31.340 gate double_slit y=0.00
+  33.500 phase_shift retro y=0.00
+  39.740 qualia y=4.70
+  41.500 phase_shift cosmic y=7.60
+  51.340 gate observer_gate y=0.00
+  54.840 gate invert_y y=0.00
+  55.920 land y=7.60
+  58.000 jump y=7.60
+  59.640 land y=7.60
+  61.840 phase_shift retro y=7.60
+  61.840 gate rift_auto y=7.60
+  63.500 jump y=7.60
+  64.980 land y=6.40
+  66.140 land y=7.60
+  68.500 jump y=7.60
+  70.140 land y=7.60
+  72.340 gate restore_y y=7.60
+  73.420 land y=0.00
+  76.340 gate overclock y=0.00
+  78.800 capacitor high y=0.00
+  80.900 land y=0.00
+  82.000 jump y=0.00
+  82.680 land y=3.25
+  82.920 qualia y=3.95
+  84.220 land y=0.00
+  92.120 chapter_complete y=0.00
+--
+result PASS
+qualia 3/3
+beat 92.120
+hero x=535.187 y=0.000 twinY=0.000

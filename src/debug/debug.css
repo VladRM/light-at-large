@@ -1,0 +1,38 @@
+/* DEV-only debug panel (src/debug/DebugPanel.ts). Imported by the debug module, so it never reaches production CSS. */
+#lal-debug-panel {
+  position: fixed;
+  top: 68px;
+  left: 20px;
+  z-index: 9998;
+  margin: 0;
+  padding: 8px 10px;
+  max-width: min(440px, calc(100vw - 40px));
+  font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #d8f6ff;
+  white-space: pre;
+  overflow: hidden;
+  background: rgba(4, 8, 14, 0.78);
+  border: 1px solid rgba(120, 220, 255, 0.28);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+#lal-debug-badge {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  padding: 2px 8px;
+  font: 700 11px ui-monospace, Menlo, monospace;
+  letter-spacing: 2px;
+  color: #000;
+  background: #7fe3ff;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+#lal-debug-panel[hidden],
+#lal-debug-badge[hidden] {
+  display: none;
+}

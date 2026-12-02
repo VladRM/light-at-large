@@ -12,8 +12,11 @@ export interface HudCallbacks {
   onCloseAdvanced: () => void;
   onReturnTitle: () => void;
   onRestart: () => void;
-  onConfirmInterlude: () => void;
-  onAdvanceClosure: () => void;
+  /**
+   * A click on the interlude or closure overlay. The app treats it as one primary press, handled by the same
+   * per-state update as Space / Enter (single path: each physical press confirms exactly once).
+   */
+  onOverlayPress: () => void;
 }
 
 export class HudManager {
@@ -301,8 +304,15 @@ export class HudManager {
     this.muteBtn.addEventListener('click', () => this.cb.onToggleMute());
     this.root.querySelector('#btn-menu-hud')!.addEventListener('click', () => this.cb.onOpenAdvanced());
 
-    this.interludeOverlay.addEventListener('click', () => this.cb.onConfirmInterlude());
-    this.closureOverlay.addEventListener('click', () => this.cb.onAdvanceClosure());
+    this.interludeOverlay.addEventListener('click', () => this.cb.onOverlayPress());
+    this.closureOverlay.addEventListener('click', () => this.cb.onOverlayPress());
+
+    // Overlays hide by opacity, so a clicked button would keep focus while invisible and a later Enter / Space
+    // would re-activate it. Drop focus once a button has done its job (bubbles after the button's own handler).
+    this.root.addEventListener('click', (e) => {
+      const btn = e.target instanceof Element ? e.target.closest('button') : null;
+      if (btn) btn.blur();
+    });
 
     this.root.querySelector('#btn-epilogue-replay')!.addEventListener('click', () => {
       this.hideEpilogue();

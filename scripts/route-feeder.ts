@@ -6,6 +6,8 @@ export interface RouteInputFlags {
   primaryPressed: boolean;
   secondaryHeld: boolean;
   secondaryPressed: boolean;
+  laneLeftPressed?: boolean;
+  laneRightPressed?: boolean;
 }
 
 /**
@@ -39,14 +41,23 @@ export class RouteFeeder {
     while (this.next < steps.length && stepEnd >= steps[this.next].beat * spb - 1e-9) {
       const s = steps[this.next++];
       const holdUntil = s.hold ? (s.beat + s.hold) * spb : -1;
-      if (s.action === 'jump') {
-        input.primaryPressed = true;
-        input.primaryHeld = true;
-        this.primaryHoldUntil = Math.max(this.primaryHoldUntil, holdUntil);
-      } else {
-        input.secondaryPressed = true;
-        input.secondaryHeld = true;
-        this.secondaryHoldUntil = Math.max(this.secondaryHoldUntil, holdUntil);
+      switch (s.action) {
+        case 'jump':
+          input.primaryPressed = true;
+          input.primaryHeld = true;
+          this.primaryHoldUntil = Math.max(this.primaryHoldUntil, holdUntil);
+          break;
+        case 'secondary':
+          input.secondaryPressed = true;
+          input.secondaryHeld = true;
+          this.secondaryHoldUntil = Math.max(this.secondaryHoldUntil, holdUntil);
+          break;
+        case 'left':
+          input.laneLeftPressed = true;
+          break;
+        case 'right':
+          input.laneRightPressed = true;
+          break;
       }
     }
     if (stepEnd <= this.primaryHoldUntil) input.primaryHeld = true;

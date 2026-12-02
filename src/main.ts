@@ -8,43 +8,134 @@ import type {
   SimEvent
 } from './core/types';
 import { BeatClock } from './core/BeatClock';
-import { InputManager } from './core/InputManager';
+import { InputManager, type FrameInput } from './core/InputManager';
 import { PhysicsEngine } from './core/PhysicsEngine';
 import { GhostRecorder } from './core/GhostRecorder';
+import { BUS_B_Z } from './core/constants';
+import { assertNever } from './core/util';
 import { SynthEngine } from './audio/SynthEngine';
 import { SceneManager } from './render/SceneManager';
 import { CHAPTER_CLOSURES, compileChapter } from './chapters';
 import { resetChapterRuntimeState } from './chapters/ChapterBuilder';
 import { HudManager } from './ui/HudManager';
+import type { DebugConsoleApi, DebugContext, DebugHooks } from './debug/types';
 
 const FIXED_DT = 1 / 120;
+const COLLAPSE_RESPAWN_DELAY = 0.42;
+const AUTO_CHECKPOINT_SEC = 6.5;
+const INTERLUDE_GUARD_SEC = 0.5;
+const CLOSURE_AUTO_SEC = 5; // auto-continue this long after the closure question appears
+const CLOSURE_MIN_ADVANCE_GAP = 0.25;
+/** Upper bound on fixed steps for a URL fast-forward (a stuck route must not hang the tab). */
+const SEEK_MAX_STEPS = 200_000;
 
-/** Dev-only autoplay: feeds the headless reference route (scripts/routes/ch<N>.ts) into the live game. */
-interface AutoplayFeeder {
+/**
+ * Timings (seconds) that have a reduced-motion variant — all of them live here.
+ * closure*: chapter-end closure card. finish*: fly-in into the final portal, then the delay
+ * (after the portal's release) before the closure fades in — the overlay's own 1.2 s fade overlaps the burst.
+ */
+interface Timings {
+  closureExit: number;
+  closureMusicFade: number;
+  closureGuard: number;
+  closureHandoff: number;
+  /** When, during the hand-off, the target screen is revealed beneath the fading closure overlay. */
+  closureSwap: number;
+  finishFly: number;
+  finishClosureDelay: number;
+}
+const TIMINGS: Record<'full' | 'reduced', Timings> = {
+  full: {
+    closureExit: 1.4,
+    closureMusicFade: 1.5,
+    closureGuard: 1.2,
+    closureHandoff: 0.7,
+    closureSwap: 0.35,
+    finishFly: 0.95,
+    finishClosureDelay: 0.4
+  },
+  reduced: {
+    closureExit: 0.5,
+    closureMusicFade: 0.5,
+    closureGuard: 0.6,
+    closureHandoff: 0.3,
+    closureSwap: 0.15,
+    finishFly: 0.5,
+    finishClosureDelay: 0.2
+  }
+};
+
+/** Feeds a headless reference route (scripts/routes/ch<N>.ts) into the live game: URL seek + dev autoplay. */
+interface RouteInput {
   seek(musicTime: number): void;
   apply(stepEnd: number, input: { primaryHeld: boolean; primaryPressed: boolean; secondaryHeld: boolean; secondaryPressed: boolean }): void;
 }
-const COLLAPSE_RESPAWN_DELAY = 0.42;
-const INTERLUDE_GUARD_SEC = 0.5;
 
-// Chapter-end closure timings (seconds). Reduced-motion variants are shorter.
-const CLOSURE_EXIT_SEC = 1.4;
-const CLOSURE_MUSIC_FADE_SEC = 1.5;
-const CLOSURE_GUARD_SEC = 1.2;
-const CLOSURE_AUTO_SEC = 5;
-const CLOSURE_HANDOFF_SEC = 0.7;
-const CLOSURE_SWAP_SEC = 0.35; // when the target screen is shown during hand-off
-const CLOSURE_MIN_ADVANCE_GAP = 0.25;
-
-// Chapter-end fly-in: the hero is drawn into the final portal, the portal releases, then the closure fades in.
-const FINISH_FLY_SEC = 0.95;
-const FINISH_CLOSURE_DELAY_SEC = 0.4; // after the release (the overlay's own 1.2 s fade overlaps the burst)
-const FINISH_FLY_SEC_REDUCED = 0.5;
-const FINISH_CLOSURE_DELAY_SEC_REDUCED = 0.2;
-
-type UiState = 'title' | 'interlude' | 'playing' | 'finishing' | 'epilogue' | 'closure';
 type ClosurePhase = 'exit' | 'card' | 'handoff';
 type ClosureTarget = { kind: 'interlude'; era: EraId } | { kind: 'epilogue' } | { kind: 'advanced' };
+
+// ---- app-level state table ------------------------------------------------
+// Each state carries its own timers. `transition()` runs the old state's exit and the new state's enter
+// (HUD show/hide, input clearing); `updateState()` dispatches the per-frame update.
+type UiState =
+  | { name: 'title' }
+  /** URL preview: the chapter is loaded and the route module is being fetched for the fast-forward. */
+  | { name: 'seeking' }
+  | { name: 'interlude'; era: EraId; elapsed: number }
+  | { name: 'playing'; autoCpTimer: number }
+  /** Fly-in into the final portal (hero is animated here; physics is already finished). */
+  | {
+      name: 'finishing';
+      t: number;
+      dur: number;
+      closureAt: number;
+      released: boolean;
+      x0: number;
+      x1: number;
+      y0: number;
+      y1: number;
+      twinY0: number;
+      mirror: boolean;
+      ease: number;
+    }
+  | {
+      name: 'closure';
+      era: EraId;
+      target: ClosureTarget;
+      stats: string | null;
+      fromPortal: boolean;
+      phase: ClosurePhase;
+      t: number;
+      sinceAdvance: number;
+      /** The target screen has been revealed beneath the overlay. */
+      swapped: boolean;
+    }
+  /** A single chapter was completed: nothing to resume; the Advanced Studio is shown over the finished scene. */
+  | { name: 'complete' }
+  | { name: 'epilogue'; attempts: number };
+
+type StateOf<N extends UiState['name']> = Extract<UiState, { name: N }>;
+
+interface TransitionCtx {
+  /** Drop overlays instantly instead of fading them (skips, title). */
+  instant?: boolean;
+}
+
+function emptyInput(): FrameInput {
+  return {
+    primaryHeld: false,
+    primaryPressed: false,
+    secondaryHeld: false,
+    secondaryPressed: false,
+    laneLeftPressed: false,
+    laneRightPressed: false,
+    dropCheckpointPressed: false,
+    removeCheckpointPressed: false,
+    togglePracticePressed: false,
+    restartPressed: false,
+    menuPressed: false
+  };
+}
 
 class LightAtLargeApp {
   private canvas: HTMLCanvasElement;
@@ -62,37 +153,14 @@ class LightAtLargeApp {
   private practiceMode = false;
   private zenMode = false;
 
-  private uiState: UiState = 'title';
+  private ui: UiState = { name: 'title' };
   private advancedOpen = false;
-  private interludeElapsed = 0;
-
-  private closurePhase: ClosurePhase = 'exit';
-  private closureT = 0;
-  private closureEra: EraId = 1;
-  private closureTarget: ClosureTarget = { kind: 'advanced' };
-  private closureSwapped = false;
-  private closureSinceAdvance = 0;
   private reducedMotion =
     typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  /** 'finishing': fly-in into the final portal (hero state is animated here; physics is already finished). */
-  private finish = {
-    t: 0,
-    dur: FINISH_FLY_SEC,
-    closureAt: FINISH_FLY_SEC + FINISH_CLOSURE_DELAY_SEC,
-    released: false,
-    x0: 0,
-    x1: 0,
-    y0: 0,
-    y1: 0,
-    twinY0: 0,
-    mirror: false,
-    ease: 6
-  };
+  private timings: Timings = this.reducedMotion ? TIMINGS.reduced : TIMINGS.full;
 
   private chapter: CompiledChapter;
   private checkpoints: CheckpointState[] = [];
-  private autoCpTimer = 0;
 
   private attempt = 1;
   private totalWalkAttempts = 1;
@@ -103,8 +171,10 @@ class LightAtLargeApp {
   // Edge presses not yet delivered to a physics step (a frame can run zero sub-steps).
   private pendingPress = { primary: false, secondary: false, left: false, right: false };
   private realTime = 0;
-  private autoplay: AutoplayFeeder | null = null;
-  private autoplayToken = 0;
+  /** Dev-only autoplay (?autoplay=1): the route keeps driving the live game. */
+  private autoplay: RouteInput | null = null;
+  /** DEV-only debug tools (src/debug, attached after load); always null in production. */
+  private debug: DebugHooks | null = null;
 
   constructor() {
     this.canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -124,7 +194,7 @@ class LightAtLargeApp {
       onSelectChapter: (era) => this.selectChapter(era, false),
       onToggleZen: () => {
         this.zenMode = !this.zenMode;
-        if (this.uiState === 'playing') this.restartAttempt(false);
+        if (this.ui.name === 'playing') this.restartAttempt(false);
       },
       onTogglePractice: () => this.togglePractice(),
       onToggleMute: () => this.synth.setMuted(!this.synth.isMuted()),
@@ -141,8 +211,9 @@ class LightAtLargeApp {
         this.scene.clearCheckpoints();
         this.restartAttempt(true);
       },
-      onConfirmInterlude: () => this.confirmInterlude(),
-      onAdvanceClosure: () => this.advanceClosure()
+      // A click on the interlude / closure overlay is one primary press: it is handled by the same
+      // per-state update as Space / Enter, so each physical press confirms exactly once.
+      onOverlayPress: () => this.input.pulsePrimary()
     });
 
     this.scene.buildChapter(this.chapter, 1);
@@ -158,48 +229,108 @@ class LightAtLargeApp {
     return this.visualOverride ?? this.currentEra;
   }
 
-  private beginWalk(): void {
-    this.synth.unlock();
-    this.playMode = 'walk';
-    this.visualOverride = null;
-    this.advancedOpen = false;
-    this.totalWalkAttempts = 1;
-    this.attempt = 1;
-    this.checkpoints = [];
-    this.scene.clearCheckpoints();
-
-    this.hud.setTitleVisible(false);
-    this.hud.setAdvancedVisible(false, false);
-    this.hud.hideEpilogue();
-    this.enterChapterInterlude(1);
+  // ---- state machine ----------------------------------------------------
+  private transition(next: UiState, ctx: TransitionCtx = {}): void {
+    const prev = this.ui;
+    this.exitState(prev, next, ctx);
+    this.ui = next;
+    this.enterState(next, prev);
+    this.clearInput();
   }
 
-  private selectChapter(era: EraId, skipInterlude: boolean): void {
-    this.synth.unlock();
-    this.playMode = 'chapter';
-    this.advancedOpen = false;
-    this.attempt = 1;
-    this.checkpoints = [];
-    this.scene.clearCheckpoints();
-
-    this.hud.setTitleVisible(false);
-    this.hud.setAdvancedVisible(false, false);
-    this.hud.hideEpilogue();
-    if (skipInterlude) {
-      this.loadChapter(era);
-      this.uiState = 'playing';
-      this.hud.setHudVisible(true);
-    } else {
-      this.enterChapterInterlude(era);
+  private exitState(s: UiState, _next: UiState, ctx: TransitionCtx): void {
+    switch (s.name) {
+      case 'title':
+        this.hud.setTitleVisible(false);
+        break;
+      case 'interlude':
+        this.hud.hideInterlude();
+        break;
+      case 'closure':
+        this.hud.hideClosure(ctx.instant ?? false);
+        break;
+      case 'epilogue':
+        this.hud.hideEpilogue();
+        break;
+      case 'seeking':
+      case 'playing':
+      case 'finishing': // the HUD stays up under the fly-in and the closure
+      case 'complete':
+        break;
+      default:
+        assertNever(s, 'exitState');
     }
   }
 
-  private enterChapterInterlude(era: EraId): void {
-    this.loadChapter(era);
-    this.uiState = 'interlude';
-    this.interludeElapsed = 0;
-    this.hud.setHudVisible(false);
-    this.hud.showInterlude(era);
+  private enterState(s: UiState, _prev: UiState): void {
+    switch (s.name) {
+      case 'title':
+        // Title is the full reset: no other overlay may survive under it.
+        this.hud.hideInterlude();
+        this.hud.hideEpilogue();
+        this.hud.hideClosure(true);
+        this.hud.setTitleVisible(true);
+        break;
+      case 'seeking':
+      case 'complete':
+        this.hud.setHudVisible(false);
+        break;
+      case 'interlude':
+        this.hud.setHudVisible(false);
+        this.hud.showInterlude(s.era); // idempotent if the closure hand-off already revealed it
+        break;
+      case 'playing':
+        this.hud.setHudVisible(true);
+        break;
+      case 'finishing':
+        break;
+      case 'closure':
+        if (!s.fromPortal) this.scene.triggerFlash(0.35);
+        this.synth.fadeOutMaster(this.timings.closureMusicFade);
+        this.hud.showClosure(s.era, s.stats, this.reducedMotion);
+        break;
+      case 'epilogue':
+        this.hud.setHudVisible(false);
+        this.hud.showEpilogue(s.attempts); // idempotent if the closure hand-off already revealed it
+        break;
+      default:
+        assertNever(s, 'enterState');
+    }
+  }
+
+  private updateState(dt: number, inp: FrameInput): void {
+    const s = this.ui;
+    switch (s.name) {
+      case 'title':
+        this.physics.hero.x = (this.realTime * 4.0) % Math.max(20, this.chapter.lengthX * 0.45);
+        this.physics.hero.y = 0;
+        if (inp.primaryPressed) this.beginWalk();
+        break;
+      case 'seeking':
+      case 'complete':
+      case 'epilogue':
+        break;
+      case 'interlude':
+        // Strictly wait for explicit human input (Space / Enter / Click) — never auto-start!
+        s.elapsed += dt;
+        if (inp.primaryPressed && s.elapsed >= INTERLUDE_GUARD_SEC) {
+          this.transition({ name: 'playing', autoCpTimer: 0 });
+          this.scene.triggerFlash(0.5);
+        }
+        break;
+      case 'playing':
+        this.updatePlaying(s, dt, inp);
+        break;
+      case 'finishing':
+        // Input is ignored while the hero is drawn into the final portal (Esc / menu is handled in the loop).
+        this.updateFinishing(s, dt);
+        break;
+      case 'closure':
+        this.updateClosure(s, dt, inp.primaryPressed);
+        break;
+      default:
+        assertNever(s, 'updateState');
+    }
   }
 
   private clearInput(): void {
@@ -207,47 +338,238 @@ class LightAtLargeApp {
     this.pendingPress = { primary: false, secondary: false, left: false, right: false };
   }
 
-  private confirmInterlude(): void {
-    if (this.uiState !== 'interlude') return;
-    if (this.interludeElapsed < INTERLUDE_GUARD_SEC) return;
-    this.hud.hideInterlude();
-    this.uiState = 'playing';
-    this.hud.setHudVisible(true);
-    this.scene.triggerFlash(0.5);
+  // ---- entry points -------------------------------------------------------
+  /** Common reset before a new run (walk or single chapter). */
+  private prepareRun(mode: PlayMode): void {
+    this.synth.unlock();
+    this.playMode = mode;
+    this.advancedOpen = false;
+    this.attempt = 1;
+    this.checkpoints = [];
+    this.scene.clearCheckpoints();
+    this.hud.setAdvancedVisible(false, false);
+  }
+
+  private beginWalk(): void {
+    this.prepareRun('walk');
+    this.visualOverride = null;
+    this.totalWalkAttempts = 1;
+    this.enterChapterInterlude(1);
+  }
+
+  private selectChapter(era: EraId, skipInterlude: boolean): void {
+    this.prepareRun('chapter');
+    if (skipInterlude) {
+      this.loadChapter(era);
+      this.transition({ name: 'playing', autoCpTimer: 0 });
+    } else {
+      this.enterChapterInterlude(era);
+    }
+  }
+
+  private enterChapterInterlude(era: EraId): void {
+    this.loadChapter(era);
+    this.transition({ name: 'interlude', era, elapsed: 0 });
+  }
+
+  private loadChapter(era: EraId): void {
+    this.currentEra = era;
+    this.chapter = compileChapter(era);
+    this.clock.setBpm(this.chapter.meta.bpm);
+    this.clock.reset();
+    this.synth.restoreMaster();
+
+    this.physics.reset(this.zenMode);
+    this.ghost.startRun();
+    this.scene.buildChapter(this.chapter, this.effectiveVisualEra());
+    this.scene.triggerFlash(0.8);
     this.clearInput();
   }
 
-  // ---- chapter-end closure ------------------------------------------
-  private beginClosure(fromPortal = false): void {
-    const era = this.currentEra;
-    const walkNext = this.playMode === 'walk' && era < 6;
-    this.closureEra = era;
-    this.closureTarget = walkNext
-      ? { kind: 'interlude', era: (era + 1) as EraId }
-      : era === 6
-        ? { kind: 'epilogue' }
-        : { kind: 'advanced' };
+  private canResume(): boolean {
+    return this.ui.name === 'playing' || this.ui.name === 'interlude';
+  }
 
-    const total = this.chapter.totalQualia;
-    let stats: string | null = null;
-    if (total > 0 || this.playMode === 'walk') {
-      const parts = [`QUALIA ${this.physics.hero.qualiaCollected} / ${total}`];
-      if (this.playMode === 'walk') parts.push(`ATTEMPTS ${this.attempt}`);
-      stats = parts.join('  ·  ');
+  private openAdvanced(): void {
+    // Esc / menu during the chapter ending skips straight to its target screen.
+    if (this.ui.name === 'finishing') this.beginClosure(true);
+    if (this.ui.name === 'closure') this.landOnClosureTarget(this.ui, true);
+    this.advancedOpen = true;
+    this.hud.setAdvancedVisible(true, this.canResume());
+  }
+
+  private closeAdvanced(): void {
+    this.advancedOpen = false;
+    this.hud.setAdvancedVisible(false, false);
+    if (this.ui.name === 'playing') {
+      this.synth.unlock();
+      this.clearInput();
+    } else if (this.ui.name === 'complete') {
+      // The chapter is over and there is nothing to resume: closing the studio goes back to the title.
+      this.returnTitle();
+    }
+  }
+
+  private returnTitle(): void {
+    this.advancedOpen = false;
+    this.hud.setAdvancedVisible(false, false);
+    this.synth.restoreMaster();
+    this.autoplay = null;
+    this.transition({ name: 'title' }, { instant: true });
+    this.visualOverride = null;
+    this.currentEra = 1;
+    this.chapter = compileChapter(1);
+    this.scene.buildChapter(this.chapter, 1);
+  }
+
+  // ---- playing --------------------------------------------------------------
+  private updatePlaying(s: StateOf<'playing'>, dt: number, inp: FrameInput): void {
+    if (inp.togglePracticePressed) this.togglePractice();
+    if (inp.restartPressed) {
+      this.checkpoints = [];
+      this.scene.clearCheckpoints();
+      this.restartAttempt(true);
+    }
+    if (this.practiceMode && inp.dropCheckpointPressed && this.physics.hero.alive) {
+      this.dropCheckpoint();
+    }
+    if (this.practiceMode && inp.removeCheckpointPressed) {
+      this.removeCheckpoint();
+    }
+    this.stepSimulation(s, dt, inp);
+  }
+
+  private togglePractice(): void {
+    this.practiceMode = !this.practiceMode;
+    if (!this.practiceMode) {
+      this.checkpoints = [];
+      this.scene.clearCheckpoints();
+    } else if (this.ui.name === 'playing' && this.physics.hero.alive) {
+      this.dropCheckpoint();
+    }
+  }
+
+  private dropCheckpoint(): void {
+    const cp = this.physics.captureCheckpoint();
+    this.checkpoints.push(cp);
+    this.scene.addCheckpointMarker(cp.x, cp.y, cp.busLayer === 'b' ? BUS_B_Z : 0);
+  }
+
+  private removeCheckpoint(): void {
+    if (this.checkpoints.length > 0) {
+      this.checkpoints.pop();
+      this.scene.popCheckpointMarker();
+    }
+  }
+
+  private restartAttempt(count: boolean): void {
+    if (count) {
+      this.attempt++;
+      this.totalWalkAttempts++;
+    }
+    this.ghost.commitIfBest(this.currentEra);
+    const cp =
+      this.practiceMode && this.checkpoints.length > 0
+        ? this.checkpoints[this.checkpoints.length - 1]
+        : undefined;
+    // Single source of truth for per-attempt item flags (one-shot kinds behind a checkpoint stay consumed).
+    resetChapterRuntimeState(this.chapter, cp);
+
+    this.physics.reset(this.zenMode, cp);
+    this.pendingPress = { primary: false, secondary: false, left: false, right: false };
+    this.scene.resetTrails();
+    this.clock.reset();
+    if (cp) {
+      this.clock.update(cp.musicTime);
+    } else {
+      this.ghost.startRun();
+    }
+    if (this.ui.name === 'playing') this.ui.autoCpTimer = 0;
+    this.autoplay?.seek(this.physics.musicTime);
+  }
+
+  /**
+   * One fixed physics step. Shared by the live loop and the URL fast-forward: the route (if any) merges its
+   * scripted presses for the step, then the engine advances.
+   */
+  private fixedStep(sub: FrameInput, events: SimEvent[], route: RouteInput | null): void {
+    const h = this.physics.hero;
+    if (route && h.alive && !h.finished) route.apply(this.physics.musicTime + FIXED_DT * h.timeScale, sub);
+    this.physics.step(FIXED_DT, this.chapter, sub, events);
+  }
+
+  private stepSimulation(s: StateOf<'playing'>, rawDt: number, inp: FrameInput): void {
+    this.accumulator += rawDt;
+    const events: SimEvent[] = [];
+
+    // Edge presses are consumed once per frame, but a frame may run zero fixed sub-steps
+    // (120/144 Hz displays + jitter). Carry them over so a press is never dropped.
+    const pp = this.pendingPress;
+    pp.primary ||= inp.primaryPressed;
+    pp.secondary ||= inp.secondaryPressed;
+    pp.left ||= inp.laneLeftPressed;
+    pp.right ||= inp.laneRightPressed;
+    let steps = 0;
+    while (this.accumulator >= FIXED_DT) {
+      const sub: FrameInput = {
+        ...inp,
+        primaryPressed: pp.primary,
+        secondaryPressed: pp.secondary,
+        laneLeftPressed: pp.left,
+        laneRightPressed: pp.right
+      };
+      pp.primary = pp.secondary = pp.left = pp.right = false;
+      this.fixedStep(sub, events, this.autoplay);
+      this.accumulator -= FIXED_DT;
+      steps++;
     }
 
-    this.uiState = 'closure';
-    this.closurePhase = 'exit';
-    this.closureT = 0;
-    this.closureSwapped = false;
-    this.closureSinceAdvance = 0;
-    this.clearInput();
+    const h = this.physics.hero;
+    if (this.practiceMode && h.alive && h.grounded && !h.finished) {
+      s.autoCpTimer += rawDt;
+      if (s.autoCpTimer >= AUTO_CHECKPOINT_SEC) {
+        s.autoCpTimer = 0;
+        this.dropCheckpoint();
+      }
+    }
 
-    if (!fromPortal) this.scene.triggerFlash(0.35);
-    this.synth.fadeOutMaster(this.reducedMotion ? 0.5 : CLOSURE_MUSIC_FADE_SEC);
-    this.hud.showClosure(era, stats, this.reducedMotion);
+    if (h.alive && !this.practiceMode) {
+      this.ghost.record(h.x, h.y, h.z, h.rotation);
+    }
+
+    if (h.alive && !h.finished) {
+      this.synth.setTimeScale(h.timeScale);
+      const steps = this.clock.update(this.physics.musicTime);
+      for (const st of steps) {
+        this.synth.triggerStep(st, this.effectiveVisualEra(), h.quantumPhase);
+      }
+    }
+
+    this.debug?.onSteps(events, steps);
+
+    let completed = false;
+    for (const ev of events) {
+      this.synth.playSfx(ev, this.effectiveVisualEra(), h.quantumPhase);
+      if (ev.type === 'chapter_complete') completed = true;
+    }
+    this.scene.processEvents(events, this.effectiveVisualEra(), h);
+    if (completed) {
+      this.completeChapter();
+      return;
+    }
+
+    if (!h.alive && h.deathTimer >= COLLAPSE_RESPAWN_DELAY) {
+      this.restartAttempt(true);
+    }
   }
 
+  private completeChapter(): void {
+    this.bestProgress[this.currentEra] = 1.0;
+    this.ghost.commitIfBest(this.currentEra);
+    this.beginFinishing();
+  }
+
+  // ---- chapter ending: fly-in → closure → target ----------------------------
   /**
    * The hero touched the final portal (or ran past the chapter end): instead of stopping dead, it is drawn into
    * the portal (~1 s), the portal releases a big burst, and only then does the closure fade in.
@@ -256,29 +578,29 @@ class LightAtLargeApp {
     const h = this.physics.hero;
     const aperture = this.chapter.items.find((i) => i.kind === 'gate' && i.gateKind === 'chapter_aperture') ?? null;
     const c = this.scene.beginPortalExit(aperture, h, this.effectiveVisualEra());
-    const f = this.finish;
-    const rm = this.reducedMotion;
-    f.t = 0;
-    f.dur = rm ? FINISH_FLY_SEC_REDUCED : FINISH_FLY_SEC;
-    f.closureAt = f.dur + (rm ? FINISH_CLOSURE_DELAY_SEC_REDUCED : FINISH_CLOSURE_DELAY_SEC);
-    f.released = false;
-    f.x0 = h.x;
-    f.y0 = h.y;
+    const dur = this.timings.finishFly;
     // Rendered body centre = (x + 0.5, y + 0.5): end at the aperture's centre height, just past its plane: the hero
     // keeps moving a little beyond the plane while it shrinks to a point, so it reads as flying INTO the portal.
-    f.x1 = Math.max(h.x + 0.6, c.x - 0.5 + 0.9);
-    f.y1 = c.y - 0.5;
-    f.mirror = h.mirrorActive;
-    f.twinY0 = h.twinY;
+    const x1 = Math.max(h.x + 0.6, c.x - 0.5 + 0.9);
     // Ease-out exponent so the fly-in starts at the hero's running speed (then glides to a stop inside the ring).
     const speed = this.chapter.meta.baseSpeed * h.speedMultiplier;
-    f.ease = Math.max(2, Math.min(10, (speed * f.dur) / Math.max(0.05, f.x1 - f.x0)));
-    this.uiState = 'finishing';
-    this.clearInput();
+    this.transition({
+      name: 'finishing',
+      t: 0,
+      dur,
+      closureAt: dur + this.timings.finishClosureDelay,
+      released: false,
+      x0: h.x,
+      x1,
+      y0: h.y,
+      y1: c.y - 0.5,
+      twinY0: h.twinY,
+      mirror: h.mirrorActive,
+      ease: Math.max(2, Math.min(10, (speed * dur) / Math.max(0.05, x1 - h.x)))
+    });
   }
 
-  private updateFinishing(dt: number): void {
-    const f = this.finish;
+  private updateFinishing(f: StateOf<'finishing'>, dt: number): void {
     const h = this.physics.hero;
     f.t += dt;
     const u = Math.min(1, f.t / f.dur);
@@ -309,221 +631,134 @@ class LightAtLargeApp {
     if (f.released && f.t >= f.closureAt) this.beginClosure(true);
   }
 
-  private updateClosure(dt: number, pressed: boolean): void {
-    this.closureT += dt;
-    this.closureSinceAdvance += dt;
-    const exitSec = this.reducedMotion ? 0.5 : CLOSURE_EXIT_SEC;
-    const handoffSec = this.reducedMotion ? 0.3 : CLOSURE_HANDOFF_SEC;
+  private beginClosure(fromPortal = false): void {
+    const era = this.currentEra;
+    const walkNext = this.playMode === 'walk' && era < 6;
+    const target: ClosureTarget = walkNext
+      ? { kind: 'interlude', era: (era + 1) as EraId }
+      : era === 6
+        ? { kind: 'epilogue' }
+        : { kind: 'advanced' };
 
-    if (this.closurePhase === 'exit') {
-      if (this.closureT >= exitSec) {
-        if (CHAPTER_CLOSURES[this.closureEra]) {
-          this.closurePhase = 'card';
-          this.closureT = 0;
-          this.hud.startClosureText();
-        } else {
-          this.startHandoff();
+    const total = this.chapter.totalQualia;
+    let stats: string | null = null;
+    if (total > 0 || this.playMode === 'walk') {
+      const parts = [`QUALIA ${this.physics.hero.qualiaCollected} / ${total}`];
+      if (this.playMode === 'walk') parts.push(`ATTEMPTS ${this.attempt}`);
+      stats = parts.join('  ·  ');
+    }
+
+    this.transition({
+      name: 'closure',
+      era,
+      target,
+      stats,
+      fromPortal,
+      phase: 'exit',
+      t: 0,
+      sinceAdvance: 0,
+      swapped: false
+    });
+  }
+
+  private updateClosure(s: StateOf<'closure'>, dt: number, pressed: boolean): void {
+    const T = this.timings;
+    s.t += dt;
+    s.sinceAdvance += dt;
+    switch (s.phase) {
+      case 'exit':
+        if (s.t >= T.closureExit) {
+          if (CHAPTER_CLOSURES[s.era]) {
+            s.phase = 'card';
+            s.t = 0;
+            this.hud.startClosureText();
+          } else {
+            this.startHandoff(s);
+          }
         }
-      }
-    } else if (this.closurePhase === 'card') {
-      this.hud.tickClosure(dt);
-      const guard = this.reducedMotion ? CLOSURE_GUARD_SEC * 0.5 : CLOSURE_GUARD_SEC;
-      if (pressed) this.advanceClosure();
-      if (this.closurePhase === 'card' && this.hud.closureQuestionAge() >= CLOSURE_AUTO_SEC && this.closureT >= guard) {
-        this.startHandoff();
-      }
-    } else {
-      const swapAt = handoffSec * (CLOSURE_SWAP_SEC / CLOSURE_HANDOFF_SEC);
-      if (!this.closureSwapped && this.closureT >= swapAt) this.swapClosureTarget();
-      if (this.closureT >= handoffSec) {
-        if (!this.closureSwapped) this.swapClosureTarget();
-        this.hud.hideClosure();
-        if (this.closureTarget.kind === 'advanced') this.openAdvanced();
-        else this.uiState = this.closureTarget.kind === 'epilogue' ? 'epilogue' : 'interlude';
-        this.clearInput();
-      }
+        break;
+      case 'card':
+        this.hud.tickClosure(dt);
+        if (pressed) this.advanceClosure(s);
+        if (s.phase === 'card' && this.hud.closureQuestionAge() >= CLOSURE_AUTO_SEC && s.t >= T.closureGuard) {
+          this.startHandoff(s);
+        }
+        break;
+      case 'handoff':
+        if (!s.swapped && s.t >= T.closureSwap) this.revealClosureTarget(s);
+        if (s.t >= T.closureHandoff) {
+          const kind = s.target.kind;
+          this.landOnClosureTarget(s, false);
+          if (kind === 'advanced') this.openAdvanced();
+        }
+        break;
+      default:
+        assertNever(s.phase, 'updateClosure');
     }
   }
 
-  /** Space / Enter / click during the closure card. */
-  private advanceClosure(): void {
-    if (this.uiState !== 'closure' || this.closurePhase !== 'card') return;
-    if (this.closureSinceAdvance < CLOSURE_MIN_ADVANCE_GAP) return;
-    const guard = this.reducedMotion ? CLOSURE_GUARD_SEC * 0.5 : CLOSURE_GUARD_SEC;
-    if (this.closureT < guard) return;
-    this.closureSinceAdvance = 0;
+  /** Space / Enter / click during the closure card: first reveals the whole card, then hands off. */
+  private advanceClosure(s: StateOf<'closure'>): void {
+    if (s.sinceAdvance < CLOSURE_MIN_ADVANCE_GAP) return;
+    if (s.t < this.timings.closureGuard) return;
+    s.sinceAdvance = 0;
     if (!this.hud.closureAllShown()) this.hud.skipClosureText();
-    else this.startHandoff();
+    else this.startHandoff(s);
   }
 
-  private startHandoff(): void {
-    this.closurePhase = 'handoff';
-    this.closureT = 0;
+  private startHandoff(s: StateOf<'closure'>): void {
+    s.phase = 'handoff';
+    s.t = 0;
     this.hud.leaveClosure();
     this.clearInput();
   }
 
-  /** Show the screen the closure hands off to (it is revealed as the closure overlay fades out). */
-  private swapClosureTarget(): void {
-    this.closureSwapped = true;
-    const target = this.closureTarget;
+  /** Reveal the screen the closure hands off to beneath the fading overlay (the state stays 'closure'). */
+  private revealClosureTarget(s: StateOf<'closure'>): void {
+    s.swapped = true;
     this.checkpoints = [];
     this.scene.clearCheckpoints();
-    if (target.kind === 'interlude') {
-      this.attempt = 1;
-      this.enterChapterInterlude(target.era);
-      this.uiState = 'closure'; // keep the hand-off running; it switches to 'interlude' when the overlay has faded out
-    } else if (target.kind === 'epilogue') {
-      this.hud.setHudVisible(false);
-      this.hud.showEpilogue(this.totalWalkAttempts);
+    const target = s.target;
+    switch (target.kind) {
+      case 'interlude':
+        this.attempt = 1;
+        this.loadChapter(target.era);
+        this.hud.setHudVisible(false);
+        this.hud.showInterlude(target.era);
+        break;
+      case 'epilogue':
+        this.hud.setHudVisible(false);
+        this.hud.showEpilogue(this.totalWalkAttempts);
+        break;
+      case 'advanced':
+        break;
+      default:
+        assertNever(target, 'revealClosureTarget');
     }
     this.clearInput();
   }
 
-  /** Skip the rest of the closure and land on the target screen right away. */
-  private finishClosureNow(): void {
-    if (this.uiState !== 'closure') return;
-    if (!this.closureSwapped) this.swapClosureTarget();
-    this.hud.hideClosure(true);
-    const k = this.closureTarget.kind;
-    this.uiState = k === 'epilogue' ? 'epilogue' : k === 'interlude' ? 'interlude' : 'playing';
-    if (k === 'advanced') this.hud.setHudVisible(true);
-    this.clearInput();
-  }
-
-  private loadChapter(era: EraId): void {
-    this.currentEra = era;
-    this.chapter = compileChapter(era);
-    this.clock.setBpm(this.chapter.meta.bpm);
-    this.clock.reset();
-    this.synth.restoreMaster();
-    this.autoCpTimer = 0;
-
-    this.physics.reset(this.zenMode);
-    this.ghost.startRun();
-    this.scene.buildChapter(this.chapter, this.effectiveVisualEra());
-    this.scene.triggerFlash(0.8);
-    this.clearInput();
-  }
-
-  private openAdvanced(): void {
-    if (this.uiState === 'finishing') this.beginClosure(true);
-    if (this.uiState === 'closure') this.finishClosureNow();
-    this.advancedOpen = true;
-    this.hud.setAdvancedVisible(true, this.uiState === 'playing' || this.uiState === 'interlude');
-  }
-
-  private closeAdvanced(): void {
-    this.advancedOpen = false;
-    this.hud.setAdvancedVisible(false, false);
-    if (this.uiState === 'playing') {
-      this.synth.unlock();
-      this.clearInput();
+  /** Leave the closure for its target (natural end of the hand-off, or a skip with `instant`). */
+  private landOnClosureTarget(s: StateOf<'closure'>, instant: boolean): void {
+    if (!s.swapped) this.revealClosureTarget(s);
+    const target = s.target;
+    switch (target.kind) {
+      case 'interlude':
+        this.transition({ name: 'interlude', era: target.era, elapsed: 0 }, { instant });
+        break;
+      case 'epilogue':
+        this.transition({ name: 'epilogue', attempts: this.totalWalkAttempts }, { instant });
+        break;
+      case 'advanced':
+        // Single chapter done: the hero is finished, so this is not 'playing' (nothing to resume).
+        this.transition({ name: 'complete' }, { instant });
+        break;
+      default:
+        assertNever(target, 'landOnClosureTarget');
     }
   }
 
-  private returnTitle(): void {
-    this.advancedOpen = false;
-    this.hud.hideClosure(true);
-    this.synth.restoreMaster();
-    this.uiState = 'title';
-    this.hud.hideInterlude();
-    this.hud.hideEpilogue();
-    this.hud.setAdvancedVisible(false, false);
-    this.hud.setTitleVisible(true);
-    this.visualOverride = null;
-    this.currentEra = 1;
-    this.chapter = compileChapter(1);
-    this.scene.buildChapter(this.chapter, 1);
-  }
-
-  private togglePractice(): void {
-    this.practiceMode = !this.practiceMode;
-    if (!this.practiceMode) {
-      this.checkpoints = [];
-      this.scene.clearCheckpoints();
-    } else if (this.uiState === 'playing' && this.physics.hero.alive) {
-      this.dropCheckpoint();
-    }
-  }
-
-  private dropCheckpoint(): void {
-    const cp = this.physics.captureCheckpoint();
-    this.checkpoints.push(cp);
-    this.scene.addCheckpointMarker(cp.x, cp.y, cp.busLayer === 'b' ? -4.4 : 0);
-  }
-
-  private removeCheckpoint(): void {
-    if (this.checkpoints.length > 0) {
-      this.checkpoints.pop();
-      this.scene.popCheckpointMarker();
-    }
-  }
-
-  private restartAttempt(count: boolean): void {
-    if (count) {
-      this.attempt++;
-      this.totalWalkAttempts++;
-    }
-    this.ghost.commitIfBest(this.currentEra);
-    resetChapterRuntimeState(this.chapter);
-
-    const cp =
-      this.practiceMode && this.checkpoints.length > 0
-        ? this.checkpoints[this.checkpoints.length - 1]
-        : undefined;
-
-    this.physics.reset(this.zenMode, cp);
-    this.pendingPress = { primary: false, secondary: false, left: false, right: false };
-    this.scene.resetTrails();
-    this.clock.reset();
-    if (cp) {
-      this.clock.update(cp.musicTime);
-      for (const it of this.chapter.items) {
-        if (it.x < cp.x - 0.5) {
-          if (
-            it.kind === 'gate' ||
-            it.kind === 'relay' ||
-            it.kind === 'capacitor' ||
-            it.kind === 'twin_cue'
-          ) {
-            it.triggered = true;
-          }
-        }
-      }
-    } else {
-      this.ghost.startRun();
-    }
-    this.autoCpTimer = 0;
-    this.autoplay?.seek(this.physics.musicTime);
-  }
-
-  private async startAutoplay(era: EraId): Promise<void> {
-    if (!import.meta.env.DEV) return;
-    const token = ++this.autoplayToken;
-    try {
-      const [mod, fm] = await Promise.all([
-        import(/* @vite-ignore */ `../scripts/routes/ch${era}.ts`),
-        import('../scripts/route-feeder.ts')
-      ]);
-      if (token !== this.autoplayToken) return;
-      const feeder = new fm.RouteFeeder(mod.route, this.chapter.meta.bpm);
-      feeder.seek(this.physics.musicTime);
-      this.autoplay = feeder;
-      let tag = document.getElementById('autoplay-tag');
-      if (!tag) {
-        tag = document.createElement('div');
-        tag.id = 'autoplay-tag';
-        tag.textContent = 'AUTOPLAY';
-        tag.style.cssText =
-          'position:fixed;top:8px;right:8px;z-index:9999;padding:3px 8px;font:700 12px monospace;letter-spacing:2px;color:#000;background:#ffd24a;border-radius:3px;pointer-events:none';
-        document.body.appendChild(tag);
-      }
-    } catch (e) {
-      console.warn(`[autoplay] no route for chapter ${era}`, e);
-    }
-  }
-
+  // ---- HUD helpers ------------------------------------------------------------
   private activePhaseName(beat: number): string {
     for (const ph of this.chapter.phases) {
       if (beat >= ph.startBeat && beat <= ph.endBeat) return ph.name;
@@ -545,6 +780,7 @@ class LightAtLargeApp {
     return null;
   }
 
+  // ---- frame loop -----------------------------------------------------------
   private loop = (now: number): void => {
     const rawDt = Math.min(0.05, Math.max(0.0001, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
@@ -552,72 +788,42 @@ class LightAtLargeApp {
 
     const inp = this.input.consume();
 
-    if (inp.menuPressed && (this.uiState === 'closure' || this.uiState === 'finishing')) {
-      this.openAdvanced();
-    } else if (inp.menuPressed) {
-      if (this.advancedOpen) this.closeAdvanced();
-      else this.openAdvanced();
+    if (inp.menuPressed) {
+      const ending = this.ui.name === 'closure' || this.ui.name === 'finishing';
+      if (ending || !this.advancedOpen) this.openAdvanced();
+      else this.closeAdvanced();
     }
 
-    if (!this.advancedOpen) {
-      if (this.uiState === 'title') {
-        this.physics.hero.x = (this.realTime * 4.0) % Math.max(20, this.chapter.lengthX * 0.45);
-        this.physics.hero.y = 0;
-        if (inp.primaryPressed) this.beginWalk();
-      } else if (this.uiState === 'finishing') {
-        // Input is ignored while the hero is drawn into the final portal (Esc / menu is handled above).
-        this.updateFinishing(rawDt);
-      } else if (this.uiState === 'closure') {
-        this.updateClosure(rawDt, inp.primaryPressed);
-      } else if (this.uiState === 'interlude') {
-        // Strictly wait for explicit human input (Space / Enter / Click) — never auto-start!
-        this.interludeElapsed += rawDt;
-        if (inp.primaryPressed && this.interludeElapsed >= INTERLUDE_GUARD_SEC) {
-          this.confirmInterlude();
-        }
-      } else if (this.uiState === 'playing') {
-        if (inp.togglePracticePressed) this.togglePractice();
-        if (inp.restartPressed) {
-          this.checkpoints = [];
-          this.scene.clearCheckpoints();
-          this.restartAttempt(true);
-        }
-        if (this.practiceMode && inp.dropCheckpointPressed && this.physics.hero.alive) {
-          this.dropCheckpoint();
-        }
-        if (this.practiceMode && inp.removeCheckpointPressed) {
-          this.removeCheckpoint();
-        }
-        this.stepSimulation(rawDt, inp);
-      }
-    }
+    // The debug tools (DEV) may pause, single-step or slow the simulation; rendering always runs at rawDt.
+    const simDt = this.debug ? this.debug.simDt(rawDt) : rawDt;
+    if (!this.advancedOpen) this.updateState(simDt, inp);
 
+    const playing = this.ui.name === 'playing';
     const spectrum = this.synth.getSpectrum();
     const progress = Math.max(0, Math.min(1, this.physics.hero.x / Math.max(1, this.chapter.lengthX)));
-    if (this.uiState === 'playing' && progress > this.bestProgress[this.currentEra]) {
+    if (playing && progress > this.bestProgress[this.currentEra]) {
       this.bestProgress[this.currentEra] = progress;
     }
 
-    const ghost =
-      this.uiState !== 'playing'
-        ? null
-        : this.ghost.sampleBestAtX(this.currentEra, this.physics.hero.x);
+    const ghost = playing ? this.ghost.sampleBestAtX(this.currentEra, this.physics.hero.x) : null;
 
-    this.scene.render(
-      rawDt,
-      this.realTime,
-      this.physics.musicTime,
-      this.physics.hero,
-      this.chapter,
-      this.effectiveVisualEra(),
+    this.debug?.onFrame(rawDt);
+    this.scene.render({
+      dt: rawDt,
+      time: this.realTime,
+      musicTime: this.physics.musicTime,
+      hero: this.physics.hero,
+      chapter: this.chapter,
+      visualEra: this.effectiveVisualEra(),
       spectrum,
       progress,
-      this.physics.veilMembranesLeft,
+      veilMembranesLeft: this.physics.veilMembranesLeft,
       ghost,
-      this.uiState === 'epilogue'
-    );
+      epilogue: this.ui.name === 'epilogue'
+    });
 
     const h = this.physics.hero;
+    const live = playing && !this.advancedOpen;
     const snap: RuntimeSnapshot = {
       eraId: this.currentEra,
       visualOverride: this.visualOverride,
@@ -644,80 +850,15 @@ class LightAtLargeApp {
       veilMembranesLeft: this.physics.veilMembranesLeft,
       checkpointCount: this.checkpoints.length,
       activePhaseName: this.activePhaseName(this.clock.currentBeat),
-      activeStory: this.uiState === 'playing' && !this.advancedOpen ? this.activeTransmission(this.clock.currentBeat) : null,
-      activeHint: this.uiState === 'playing' && !this.advancedOpen ? this.activeHint(h.x) : null
+      activeStory: live ? this.activeTransmission(this.clock.currentBeat) : null,
+      activeHint: live ? this.activeHint(h.x) : null
     };
     this.hud.update(snap, this.synth.isMuted(), h.shieldCharges);
 
     requestAnimationFrame(this.loop);
   };
 
-  private stepSimulation(rawDt: number, inp: ReturnType<InputManager['consume']>): void {
-    this.accumulator += rawDt;
-    const events: SimEvent[] = [];
-
-    // Edge presses are consumed once per frame, but a frame may run zero fixed sub-steps
-    // (120/144 Hz displays + jitter). Carry them over so a press is never dropped.
-    const pp = this.pendingPress;
-    pp.primary ||= inp.primaryPressed;
-    pp.secondary ||= inp.secondaryPressed;
-    pp.left ||= inp.laneLeftPressed;
-    pp.right ||= inp.laneRightPressed;
-    while (this.accumulator >= FIXED_DT) {
-      const sub = {
-        ...inp,
-        primaryPressed: pp.primary,
-        secondaryPressed: pp.secondary,
-        laneLeftPressed: pp.left,
-        laneRightPressed: pp.right
-      };
-      pp.primary = pp.secondary = pp.left = pp.right = false;
-      if (this.autoplay) {
-        const h0 = this.physics.hero;
-        if (h0.alive && !h0.finished) {
-          this.autoplay.apply(this.physics.musicTime + FIXED_DT * h0.timeScale, sub);
-        }
-      }
-      this.physics.step(FIXED_DT, this.chapter, sub, events);
-      this.accumulator -= FIXED_DT;
-    }
-
-    const h = this.physics.hero;
-    if (this.practiceMode && h.alive && h.grounded && !h.finished) {
-      this.autoCpTimer += rawDt;
-      if (this.autoCpTimer >= 6.5) {
-        this.autoCpTimer = 0;
-        this.dropCheckpoint();
-      }
-    }
-
-    if (h.alive && !this.practiceMode) {
-      this.ghost.record(h.x, h.y, h.z, h.rotation);
-    }
-
-    if (h.alive && !h.finished) {
-      this.synth.setTimeScale(h.timeScale);
-      const steps = this.clock.update(this.physics.musicTime);
-      for (const s of steps) {
-        this.synth.triggerStep(s, this.effectiveVisualEra(), h.quantumPhase);
-      }
-    }
-
-    for (const ev of events) {
-      this.synth.playSfx(ev, this.effectiveVisualEra(), h.quantumPhase);
-      if (ev.type === 'chapter_complete') {
-        this.bestProgress[this.currentEra] = 1.0;
-        this.ghost.commitIfBest(this.currentEra);
-        this.beginFinishing();
-      }
-    }
-    this.scene.processEvents(events, this.effectiveVisualEra(), h);
-
-    if (!h.alive && h.deathTimer >= COLLAPSE_RESPAWN_DELAY) {
-      this.restartAttempt(true);
-    }
-  }
-
+  // ---- URL preview / seek -----------------------------------------------------
   private applyUrlPreview(): void {
     const p = new URLSearchParams(window.location.search);
     if (p.get('advanced') === '1') {
@@ -725,97 +866,154 @@ class LightAtLargeApp {
       return;
     }
     if (p.get('epilogue') === '1') {
-      this.hud.setTitleVisible(false);
-      this.uiState = 'epilogue';
-      this.hud.showEpilogue(7);
+      this.transition({ name: 'epilogue', attempts: 7 });
       return;
     }
     const clo = Number(p.get('closure'));
     if (clo >= 1 && clo <= 6) {
       this.synth.unlock();
-      this.hud.setTitleVisible(false);
       this.playMode = 'walk';
       this.loadChapter(clo as EraId);
-      this.physics.hero.x = this.chapter.lengthX;
-      this.scene.snapCamera(
-        this.physics.hero.x,
-        this.physics.hero.y,
-        this.physics.hero.z,
-        this.effectiveVisualEra(),
-        1,
-        false,
-        false
-      );
+      const h = this.physics.hero;
+      h.x = this.chapter.lengthX;
+      this.scene.snapCamera(h.x, h.y, h.z, this.effectiveVisualEra(), 1, false, false);
       this.beginClosure();
       return;
     }
     const inter = Number(p.get('interlude'));
     if (inter >= 1 && inter <= 6) {
-      this.hud.setTitleVisible(false);
       this.enterChapterInterlude(inter as EraId);
       return;
     }
     const era = Number(p.get('era'));
-    if (era >= 1 && era <= 6) {
-      const ratio = Math.max(0, Math.min(0.95, Number(p.get('p') ?? '0.1')));
-      this.selectChapter(era as EraId, true);
-      this.physics.hero.x = this.chapter.lengthX * ratio;
-      const beat = this.chapter.totalBeats * ratio;
-      this.physics.musicTime = beat * (60 / this.chapter.meta.bpm);
-      this.clock.update(this.physics.musicTime);
-      for (const it of this.chapter.items) {
-        if (it.x <= this.physics.hero.x) {
-          if (it.kind === 'twin_cue') it.triggered = true;
-        }
-        if (it.kind === 'gate' && it.x <= this.physics.hero.x) {
-          it.triggered = true;
-          if (it.gateKind === 'double_slit') {
-            this.physics.hero.waveForm = true;
-            this.physics.hero.y = 3.4;
-          } else if (it.gateKind === 'observer_gate') {
-            this.physics.hero.waveForm = false;
-          } else if (it.gateKind === 'invert_y') {
-            this.physics.hero.gravityDir = -1;
-            this.physics.hero.y = 7.6;
-          } else if (it.gateKind === 'restore_y') {
-            this.physics.hero.gravityDir = 1;
-            this.physics.hero.y = 0;
-          } else if (it.gateKind === 'trace_b') {
-            this.physics.hero.busLayer = 'b';
-            this.physics.hero.z = -4.4;
-            this.physics.hero.targetZ = -4.4;
-          } else if (it.gateKind === 'trace_a') {
-            this.physics.hero.busLayer = 'a';
-            this.physics.hero.z = 0;
-            this.physics.hero.targetZ = 0;
-          } else if (it.gateKind === 'z_fold') {
-            this.physics.hero.inCorridor3D = true;
-          } else if (it.gateKind === 'z_unfold') {
-            this.physics.hero.inCorridor3D = false;
-          } else if (it.gateKind === 'mirror_sync') {
-            this.physics.hero.mirrorActive = true;
-            this.physics.hero.twinDelayBeats = it.twinDelay ?? 1;
-          } else if (it.gateKind === 'twin_shift') {
-            this.physics.hero.twinDelayBeats = it.twinDelay ?? this.physics.hero.twinDelayBeats;
-          } else if (it.gateKind === 'mirror_end') {
-            this.physics.hero.mirrorActive = false;
-          }
-        }
-      }
-      if (era === 5 && ratio >= 0.35) this.physics.hero.chronoActive = true;
-      if (era === 6 && p.get('phase') === 'retro') this.physics.hero.quantumPhase = 'retro';
-      this.scene.snapCamera(
-        this.physics.hero.x,
-        this.physics.hero.y,
-        this.physics.hero.z,
-        this.effectiveVisualEra(),
-        ratio,
-        this.physics.hero.inCorridor3D,
-        this.physics.hero.mirrorActive
-      );
-      if (import.meta.env.DEV && p.get('autoplay') === '1') void this.startAutoplay(era as EraId);
+    if (era >= 1 && era <= 6) void this.seekPreview(era as EraId, p);
+  }
+
+  /**
+   * `?era=N&beat=B` / `?era=N&p=R` (R = fraction of totalBeats, default 0.1, max 0.95): load the chapter, then
+   * fast-forward the real PhysicsEngine headlessly along the chapter's reference route up to the target music
+   * time, so every gate / twin / pickup happens for real. Without a route the chapter starts from its beginning.
+   * `?phase=retro` (Ch VI) and dev-only `?autoplay=1` (the same route keeps playing) apply after the seek.
+   */
+  private async seekPreview(era: EraId, p: URLSearchParams): Promise<void> {
+    this.prepareRun('chapter');
+    this.loadChapter(era);
+    this.transition({ name: 'seeking' });
+
+    const total = this.chapter.totalBeats;
+    const beatParam = p.get('beat');
+    const targetBeat =
+      beatParam !== null
+        ? Math.max(0, Math.min(total, Number(beatParam) || 0))
+        : total * Math.max(0, Math.min(0.95, Number(p.get('p') ?? '0.1') || 0));
+    const wantAutoplay = import.meta.env.DEV && p.get('autoplay') === '1';
+
+    const route = targetBeat > 0 || wantAutoplay ? await this.loadRoute(era) : null;
+    if (this.ui.name !== 'seeking' || this.currentEra !== era) return; // the player moved on meanwhile
+
+    if (route) {
+      this.fastForward(route, targetBeat * (60 / this.chapter.meta.bpm));
+    } else if (targetBeat > 0) {
+      console.warn(`[seek] no route for chapter ${era}: starting from the chapter start`);
     }
+
+    const h = this.physics.hero;
+    if (era === 6 && p.get('phase') === 'retro') h.quantumPhase = 'retro';
+    this.settleAfterSeek();
+
+    if (wantAutoplay && route) {
+      this.autoplay = route;
+      this.showAutoplayTag();
+    }
+    this.transition({ name: 'playing', autoCpTimer: 0 });
+    if (h.finished) this.completeChapter();
+  }
+
+  /** Step the simulation headlessly to `targetTime` (music seconds); sim events are discarded. */
+  private fastForward(route: RouteInput, targetTime: number): void {
+    const h = this.physics.hero;
+    const events: SimEvent[] = [];
+    route.seek(this.physics.musicTime);
+    let n = 0;
+    while (this.physics.musicTime < targetTime - 1e-9 && h.alive && !h.finished && n++ < SEEK_MAX_STEPS) {
+      this.fixedStep(emptyInput(), events, route);
+      events.length = 0;
+    }
+    if (!h.alive) {
+      const beat = this.physics.musicTime / (60 / this.chapter.meta.bpm);
+      console.warn(`[seek] route collapsed at beat ${beat.toFixed(2)} before reaching the target`);
+    }
+  }
+
+  /** After a seek: swallow skipped music steps, drop stale FX/trails, and snap the camera onto the hero. */
+  private settleAfterSeek(): void {
+    const h = this.physics.hero;
+    this.accumulator = 0;
+    this.clock.reset();
+    this.clock.update(this.physics.musicTime);
+    this.synth.setTimeScale(h.timeScale);
+    this.scene.resetTrails();
+    const progress = Math.max(0, Math.min(1, h.x / Math.max(1, this.chapter.lengthX)));
+    this.scene.snapCamera(h.x, h.y, h.z, this.effectiveVisualEra(), progress, h.inCorridor3D, h.mirrorActive);
+  }
+
+  private async loadRoute(era: EraId): Promise<RouteInput | null> {
+    try {
+      const [mod, fm] = await Promise.all([
+        import(/* @vite-ignore */ `../scripts/routes/ch${era}.ts`),
+        import('../scripts/route-feeder.ts')
+      ]);
+      return new fm.RouteFeeder(mod.route, this.chapter.meta.bpm);
+    } catch (e) {
+      console.warn(`[route] no route for chapter ${era}`, e);
+      return null;
+    }
+  }
+
+  /** DEV: hand the debug tools their view of the app (see src/debug/types.ts). */
+  public attachDebug(create: (ctx: DebugContext) => DebugHooks): DebugHooks {
+    this.debug = create({
+      physics: this.physics,
+      scene: this.scene,
+      fixedDt: FIXED_DT,
+      chapter: () => this.chapter,
+      era: () => this.currentEra,
+      uiState: () => this.ui.name,
+      seek: (beat) => {
+        const p = new URLSearchParams({ beat: String(beat) });
+        if (this.autoplay) p.set('autoplay', '1');
+        this.autoplay = null;
+        void this.seekPreview(this.currentEra, p);
+      }
+    });
+    return this.debug;
+  }
+
+  private showAutoplayTag(): void {
+    if (document.getElementById('autoplay-tag')) return;
+    const tag = document.createElement('div');
+    tag.id = 'autoplay-tag';
+    tag.textContent = 'AUTOPLAY';
+    document.body.appendChild(tag);
   }
 }
 
-new LightAtLargeApp();
+/** DEV-only debug handle (`window.__lal`) for console poking and browser tests; src/debug adds its API on load. */
+interface LalDebugHandle extends Partial<DebugConsoleApi> {
+  app: LightAtLargeApp;
+}
+declare global {
+  interface Window {
+    __lal?: LalDebugHandle;
+  }
+}
+
+const app = new LightAtLargeApp();
+if (import.meta.env.DEV) {
+  const handle: LalDebugHandle = { app };
+  window.__lal = handle;
+  // Dynamic import inside the DEV branch: production builds drop the branch, so src/debug is never bundled.
+  void import('./debug/DebugTools').then(({ createDebugTools }) => {
+    Object.assign(handle, app.attachDebug(createDebugTools).console);
+  });
+}

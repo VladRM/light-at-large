@@ -948,3 +948,18 @@ body,
   letter-spacing: 0.14em;
   color: #e8ffef;
 }
+
+/* Dev-only ?autoplay=1 marker (src/main.ts). */
+#autoplay-tag {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 9999;
+  padding: 3px 8px;
+  font: 700 12px monospace;
+  letter-spacing: 2px;
+  color: #000;
+  background: #ffd24a;
+  border-radius: 3px;
+  pointer-events: none;
+}

@@ -73,7 +73,7 @@ export function buildChapter2(): CompiledChapter {
       b.transmit(22.0, 41.5, 'DIE_87', 'TRACE A LOCKED. SIGNAL DROPPED THROUGH SILICON VIA TO LAYER B.');
       b.hint(22.0, 'SILICON VIA — RIDE ELEVATED TRACE B SPANS ABOVE SUBSTRATE HEAT');
 
-      // Silicon Via (elevated jump-through portal) drops hero cleanly to z = -4.4 (Layer B)
+      // Silicon Via (elevated jump-through portal) drops hero cleanly to z = BUS_B_Z (Layer B, src/core/constants.ts)
       b.gate(22.5, 'trace_b', 1.25, 2.9, true);
 
       // Three towering foreground Closed Transistor Locks on Trace A (translucent when viewed from Layer B)

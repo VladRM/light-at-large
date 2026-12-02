@@ -9,7 +9,8 @@
  * NOTE: offsets are stored as explicit literals (0.76, 0.82 …) rather than derived (1 - 0.24) so the
  * floating-point results stay bit-identical to the original inline physics code.
  */
-import type { LevelItem } from './types';
+import type { HeroState, LevelItem } from './types';
+import { getIrisOpening, IRIS_FORGIVENESS } from './iris';
 
 export interface Aabb {
   minX: number;
@@ -74,6 +75,41 @@ export function veilHitbox(item: LevelItem, iy: number): Aabb {
   };
 }
 
+/** Solid block (substrate, hero or twin space) at bobbed y `iy`: the full item rectangle, tested against the body box. */
+export function solidBox(item: LevelItem, iy: number): Aabb {
+  return { minX: item.x, maxX: item.x + item.w, minY: iy, maxY: iy + item.h };
+}
+
+/** Capacitor trigger at bobbed y `iy`: the item rectangle extended 0.35 upward, tested against the body box. */
+export function capacitorTriggerBox(item: LevelItem, iy: number): Aabb {
+  return { minX: item.x, maxX: item.x + item.w, minY: iy, maxY: iy + item.h + 0.35 };
+}
+
+/**
+ * `requireAperture` gate: the window (un-bobbed `item.y`) the body box must stay strictly inside on y while it
+ * overlaps the gate's x span. Outside it, the base / observer housing can collapse the hero (see resolveItems).
+ */
+export function gateApertureBox(item: LevelItem): Aabb {
+  return { minX: item.x, maxX: item.x + item.w, minY: item.y + 0.12, maxY: item.y + item.h - 0.12 };
+}
+
+/** Ch III corridor obstacle at bobbed y `iy`: the hurtbox bottom must be at or above this (low bars: 1.0). */
+export function corridorObstacleTop(item: LevelItem, iy: number): number {
+  return item.corridorKind === 'low_bar' ? 1.0 : iy + item.h;
+}
+
+/**
+ * Iris gate pupil at bobbed y `iy` (pupil centre): while the hurtbox overlaps the membrane on x, the body box must
+ * stay within [minY, maxY] (opening ± IRIS_FORGIVENESS).
+ */
+export function irisPupilBox(item: LevelItem, iy: number, musicTime: number, bpm: number): Aabb {
+  const half = getIrisOpening(item, musicTime, bpm) * 0.5;
+  return { minX: item.x, maxX: item.x + item.w, minY: iy - half - IRIS_FORGIVENESS, maxY: iy + half + IRIS_FORGIVENESS };
+}
+
+/** Relay reach: a press fires the relay while the hero centre is within this distance of the relay centre. */
+export const RELAY_REACH = 1.6;
+
 // ---- Qualia pickup -----------------------------------------------------------------------------
 
 /** Qualia pickup reach from the orb centre to the swept hero centre, per axis (inclusive). */
@@ -124,4 +160,21 @@ export const BROADPHASE_AHEAD = 3.4;
 /** True when the item is outside the collision window around the hero's x (skip it this step). */
 export function outsideBroadphase(item: LevelItem, heroX: number): boolean {
   return item.x + item.w < heroX - BROADPHASE_BEHIND || item.x > heroX + BROADPHASE_AHEAD;
+}
+
+/**
+ * Collision filter: collected items, items on the other PCB bus and items masked to the other quantum reality are
+ * ignored (qualia are never reality-masked).
+ */
+export function isItemActive(item: LevelItem, hero: Pick<HeroState, 'busLayer' | 'quantumPhase'>): boolean {
+  if (item.collected) return false;
+  if (item.kind === 'qualia') {
+    if (item.busLayer && item.busLayer !== 'both' && item.busLayer !== hero.busLayer) return false;
+    return true;
+  }
+  if (item.busLayer && item.busLayer !== 'both' && item.busLayer !== hero.busLayer) return false;
+  if (item.realityMask && item.realityMask !== 'any' && item.realityMask !== hero.quantumPhase) {
+    return false;
+  }
+  return true;
 }

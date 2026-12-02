@@ -1,131 +1,201 @@
-# LIGHT AT LARGE — Clean-Slate Technical Architecture
+# LIGHT AT LARGE — Technical Architecture
 
-This document defines the clean-slate architecture for rebuilding **MINDASH** directly around the `Story → Levels → Phases → Items` Guiding Light—free of legacy prototype debt while preserving every battle-tested physics, audio, and WebGL2 lesson.
+Three.js + TypeScript + Vite, a beat-locked rhythm-platformer. This document describes the code as it is. Story, item ontology and visual/audio laws live in `GUIDING_LIGHT.md`; the chapter-by-chapter spec lives in `LEVEL_DESIGN.md`.
 
 ---
 
-## 1. Core Architectural Principle: Story & Phase First
+## 1. Principle: Story → Chapters → Phases → Items
 
-In the clean architecture, a level is **not** a flat bag of anonymous coordinates. Every chapter is explicitly modeled as:
+A chapter is not a flat bag of coordinates. Each `src/chapters/chN_*.ts` exports a `CHN_META: ChapterMeta` (title, year, bpm, baseSpeed, interlude prose, controls) and a `buildChapterN()` that drives a `ChapterBuilder`:
 
 ```ts
-export interface ChapterDefinition {
-  eraId: EraId;
-  chapterNum: string;
-  title: string;
-  yearLabel: string;
-  bpm: number;
-  baseSpeed: number;
-  interludeProse: string;
-  controls: { keys: string; action: string }[];
-  phases: PhaseDefinition[];
-}
-
-export interface PhaseDefinition {
-  id: string;
-  name: string;
-  startBeat: number;
-  endBeat: number;
-  intent: string; // Why this phase exists in the story
-  transmissions: { beatStart: number; beatEnd: number; speaker: string; text: string }[];
-  hint?: { beat: number; text: string };
-  build: (b: ChapterBuilder) => void;
-}
+const b = new ChapterBuilder(CH5_META);
+b.phase('5.1', 'OUTER = INNER', 0, 23, 'intent: why this phase exists', () => {
+  b.transmit(0.5, 18.0, 'HORIZON', 'voice line');
+  b.hint(23.5, 'on-screen hint');
+  b.capacitor(5.5, 0, 'boost');
+  b.skyBridge(7.8, [1.8, 2.8, 3.6], 3.4, 2.9, { qualiaIndex: 2 });
+});
+return b.compile(...);
 ```
 
-This enforces **`Story → Levels → Phases → Items`** directly in TypeScript: you can inspect any chapter file and immediately read its story arc, phase transitions, voice lines, and intentional items in one clean place.
+- `b.phase(id, name, startBeat, endBeat, intent, () => { ... })` is a closure: everything placed inside is tagged with that phase. Positions are authored in beats (`b.bx(beat)` = x), with `*AtX` variants for raw x.
+- Primitives: `substrate`, `ceilingSubstrate`, `hazard`, `ceilingHazard`, `capacitor`, `relay`, `qualia`, `gate`, `irisGate`, `twinCue`, `twinShift`, `veilBeam`, `veilPillar`, `corridorObstacle`; macros `stairs`, `skyBridge`, `waveChannel`; narrative `transmit`, `hint`.
+- `compile()` returns a **`CompiledChapter`** (`core/types.ts`): `meta`, `lengthX`, `totalBeats`, `totalQualia`, `hasVeil`, `features`, `phases`, `transmissions`, `hints`, `items: LevelItem[]`.
+- `src/chapters/index.ts`: `CHAPTER_CATALOG`, `compileChapter(era)`, `EPILOGUE_LINES`, `CHAPTER_CLOSURES` (telemetry / thesis / question per chapter; Ch VI has none).
+
+### Chapter features
+
+`deriveChapterFeatures(meta, items, hasVeil)` (ChapterBuilder.ts) runs once at compile time and fills `CompiledChapter.features: ChapterFeatures`: `mirror`, `mirrorAtExit`, `twinSpace`, `twinCues`, `waveForm`, `interferenceChamber`, `busB`, `corridor3D`, `gravityFlip`, `irisGates`, `veil`, `veilObstacles`, `chrono`, `quantumPhase`. They are derived from the items (the only exception: `chrono` / era-6 phase shift follow the chapter id, mirroring `PhysicsEngine.updateEraAbilities`).
+
+### Runtime item state
+
+`LevelItem.triggered` / `collected` are per-attempt state. `resetChapterRuntimeState(chapter, checkpoint?)` is the single place that clears them; with a checkpoint it also marks one-shot kinds (`isOneShotItemKind`: gate, relay, capacitor, twin_cue) lying behind the checkpoint as consumed. Used by `main.ts` and `scripts/sim-core.ts`.
+
+### Observer platforms
+
+`observerMaterialize: true` on a **`substrate`** (opts of `b.substrate`) makes it render as a faint wireframe that materializes into a solid as the hero approaches: opacity ramps in from 13.5 u to 5 u ahead (`render/items/substrate.ts`). Render-only; physics treats it as a normal solid.
 
 ---
 
-## 2. Clean Directory Layout
+## 2. Directory layout
 
 ```text
-/Users/vlad.rosca/per/mindash/
-├── docs/
-│   ├── GUIDING_LIGHT.md          # Story Bible, Item Ontology, Visual/Audio Laws
-│   ├── LEVEL_DESIGN.md           # Chapter -> Phase -> Item specification
-│   └── ARCHITECTURE.md           # This technical blueprint
-├── index.html
-├── package.json                  # Keep existing Vite + TypeScript + Three.js deps
-├── tsconfig.json
-├── vite.config.ts
-└── src/
-    ├── main.ts                   # App state machine (Title -> Interlude -> Playing -> Epilogue)
-    ├── style.css                 # Minimalist 1974 Title, Interlude, Evolving HUD, Advanced Studio
-    ├── core/
-    │   ├── types.ts              # EraId, ChapterDefinition, PhaseDefinition, Item types, PlayerState
-    │   ├── BeatClock.ts          # Sample-accurate musicTime -> beat & 16th-note clock
-    │   ├── InputManager.ts       # Buffered keyboard/pointer input (Space/Enter/Click, Shift, A/D)
-    │   ├── PhysicsEngine.ts      # 120Hz Particle + Smooth Wave Ribbon + Observer + Swept Qualia + Ch IV Echo Twin
-    │   ├── iris.ts               # Ch IV getIrisOpening(): pupil breathing formula shared by physics & renderer
-    │   └── GhostRecorder.ts      # Best-run translucent ghost trail
-    ├── audio/
-    │   ├── SynthEngine.ts        # Web Audio master bus, Chrono filter automation, live FFT
-    │   ├── LeitmotifTracks.ts    # One evolving musical theme across 6 synthesis eras
-    │   └── SfxEngine.ts          # Era-matched procedural SFX (quantized ticks -> harmonic chimes)
-    ├── render/
-    │   ├── SceneManager.ts       # Three.js world, dynamic camera rig, Particle Cube <-> Wave Ribbon
-    │   ├── WaveRibbon.ts         # Flowing glowing sinusoidal light ribbon mesh for Wave Form!
-    │   ├── VeilIris.ts           # Chapter V rotating concentric Reducing Valve (dissolves per phase!)
-    │   ├── RetinaAperture.ts     # Ch IV cinematic entrance retina: aperture membrane, lens field & lens stack, approach focus + crossing flare
-    │   ├── EraTextures.ts        # Crisp calm procedural pixel/PCB/vector textures (NearestFilter)
-    │   ├── EnvironmentFactory.ts # Calm era-authentic backdrops (CRT, PCB Die, 3D Void, Retina, Cosmos)
-    │   ├── ParticleSystem.ts     # Instanced pooled sparks & harmonic coherence blooms
-    │   ├── PostPipeline.ts       # Offscreen RT + master multi-era GLSL composite pass
-    │   └── shaders/
-    │       ├── skyBackdrop.glsl.ts   # Era-specific calm skies (CRT -> Silicon -> Fog -> Retina -> Aurora)
-    │       └── postComposite.glsl.ts # 1974 CRT, 1987 Pixel, 1998 Bayer, 2024 Bloom, 2038 Chrono, ∞ Rift
-    ├── chapters/
-    │   ├── ChapterBuilder.ts     # Kinematic DSL: stairs, skyBridge, waveChannel, observerSteps, qualia
-    │   ├── ch1_pinhole.ts        # 1974 Phosphor CRT
-    │   ├── ch2_duality.ts        # 1987 Macro-Microchip Die & Double-Slit Wave
-    │   ├── ch3_interface.ts      # 1998 3D Engine & Observer Platforms
-    │   ├── ch4_retina.ts         # 2024 Retina: single cinematic entrance Retina (iris gate), Echo Twin (echo → lead → unison), wave finale
-    │   ├── ch5_veil.ts           # 2038 Cosmic Horizon & The Reducing Valve
-    │   ├── ch6_mind_at_large.ts  # ∞ Non-Dual Quantum Rift Finale & Full-Circle Ending
-    │   └── index.ts              # Chapter registry + compiler (ChapterDefinition -> CompiledLevel)
-    └── ui/
-        └── HudManager.ts         # Spoiler-free Title, Wait-for-Input Interludes, HUD, Hidden Advanced Studio
-
-/scripts/
-├── sim-chapter.ts                # CLI: npm run sim -- <N> [--trace] [--quiet] [--route name]
-├── sim-core.ts                   # Headless simulator core (PhysicsEngine + compiled chapter, no WebGL/audio)
-└── routes/                       # Input routes (ch<N>.ts reference route; --route <name> for others)
+light-at-large/
+├── docs/                  GUIDING_LIGHT.md, LEVEL_DESIGN.md, ARCHITECTURE.md (this)
+├── index.html, vite.config.ts, vitest.config.ts, eslint.config.js
+├── tsconfig.json          src (strict)         tsconfig.scripts.json  scripts + tests
+├── .github/workflows/ci.yml
+├── src/
+│   ├── main.ts            App: UiState machine, frame loop, URL preview/seek, dev autoplay
+│   ├── style.css
+│   ├── core/              pure simulation (no WebGL / audio)
+│   │   ├── types.ts       EraId, ItemKind, GateKind, LevelItem, CompiledChapter, ChapterFeatures,
+│   │   │                  HeroState, SimEvent, CheckpointState, RuntimeSnapshot
+│   │   ├── PhysicsEngine.ts  120 Hz step: particle + wave form + observer + swept qualia + Echo Twin
+│   │   ├── constants.ts   FLOOR_Y, CEILING_Y, WORLD_TOP_Y, HERO_SIZE, BUS_B_Z, CORRIDOR_LANE_WIDTH, twinMirrorY
+│   │   ├── hitboxes.ts    Aabb + per-kind hitbox helpers shared by physics, debug overlay, tools
+│   │   ├── util.ts        assertNever (compile-time exhaustiveness guard)
+│   │   ├── iris.ts        getIrisOpening(): breathing pupil shared by physics & renderer
+│   │   ├── BeatClock.ts   musicTime → beat / 16th-step clock
+│   │   ├── InputManager.ts  buffered keyboard / pointer input (edge presses queued)
+│   │   └── GhostRecorder.ts best-run ghost trail
+│   ├── chapters/          ChapterBuilder.ts (DSL, deriveChapterFeatures, resetChapterRuntimeState),
+│   │                      ch1_pinhole … ch6_mind_at_large, index.ts
+│   ├── render/
+│   │   ├── SceneManager.ts  facade: world, chapter build, per-frame update(FrameContext)
+│   │   ├── CameraRig.ts     camera follow / focus / shake / FOV kicks
+│   │   ├── TwinRenderer.ts  Echo Twin body + reflection
+│   │   ├── HeroVisual.ts    hero body (particle cube <-> WaveRibbon)
+│   │   ├── PortalFx.ts      gate-pass FX and the chapter-exit fly-in portal
+│   │   ├── EventFx.ts       SimEvent -> visual FX (switch over event type & gate kind)
+│   │   ├── PulseFx.ts       beat / ring pulses
+│   │   ├── ItemLayer.ts     builds items via their module + shared fade / bob / reflection per frame
+│   │   ├── ScreenFx.ts      flash / screen-wide impulses
+│   │   ├── items/           one visual module per ItemKind; index.ts = ITEM_VISUALS registry
+│   │   │   └── gate/, hazard/   sub-families (doorway, portal, measurement, mirrorExit...; causticKnot, tear)
+│   │   ├── types.ts         FrameContext (+ ExitPose, ScreenImpulses, ExitCameraView)
+│   │   ├── theme.ts         ERA_THEMES (skin palettes/mood), GATE_COLORS, shared colours
+│   │   ├── dispose.ts       disposeObject3D + markShared (cached resources are never freed)
+│   │   ├── WaveRibbon, VeilIris, RetinaAperture, EraTextures, EnvironmentFactory,
+│   │   │   ParticleSystem, PostPipeline
+│   │   └── shaders/         skyBackdrop, postComposite, interference, tether (.glsl.ts)
+│   ├── audio/             SynthEngine (bus, filters, FFT), LeitmotifTracks, SfxEngine (SimEvent -> SFX)
+│   ├── ui/HudManager.ts   Title, interludes, HUD, closure card, epilogue, Advanced Studio
+│   └── debug/             DEV-only: DebugTools, DebugPanel, HitboxOverlay, debug.css, types.ts
+├── scripts/               headless tooling (Node, bundled by esbuild)
+│   ├── sim-core.ts        runSim(chapter, route): PhysicsEngine without WebGL/audio
+│   ├── sim-chapter.ts     CLI for one chapter       sim-all.ts  all six reference routes
+│   ├── route-search.ts    beam-search route finder  route-feeder.ts  RouteStep[] -> per-step input
+│   └── routes/            types.ts (RouteStep), ch1.ts … ch6.ts reference routes
+└── tests/                 routes.test.ts, sim-harness.ts, __snapshots__/chN.events.txt
 ```
 
 ---
 
-## 3. Key New Technical Systems
+## 3. Frame loop and event flow
 
-1. **Smooth `WaveRibbon.ts` (Uncollapsed Wave Form)**:
-   - Replaces the old spaceship model with a **dynamic glowing ribbon mesh** (ring-buffer of recent `(x, y, z)` points forming a tapered luminous wave strip + glowing photon crest head!).
-   - Physics in Wave Form: smooth, responsive hold-to-rise / release-to-fall acceleration (`WAVE_THRUST`, `WAVE_GRAVITY`, clamped vertical velocity with silky damping) so surfing silicon waveguides and cosmic apertures feels hypnotic and fluid.
-2. **Observer Platforms (`observerOnly: true` on `block`)**:
-   - In Chapter III, Observer Platforms render as faint cyan wireframe outlines when `entity.x - player.x > 11.0`, then **smoothly materialize into solid shaded 3D polygons** as your light approaches within `11.0 → 5.0` units—physically illustrating that rendered reality solidifies under observation!
-3. **The Dissolving Veil (`VeilIris.ts`)**:
-   - Replaces the old aggressive "Architect Boss" with a serene, monumental **Concentric Geometric Iris** of 3 nested rotating translucent rings hovering in the cosmic aurora.
-   - As `progress` crosses Phase 5.2 → 5.3 → 5.4, each outer ring visibly cracks, expands outward, and dissolves into shimmering stardust—leaving the central cosmic aperture wide open!
-4. **Chapter IV Retina Systems (`iris.ts`, `PhysicsEngine.ts`)**:
-   - **Iris module (`src/core/iris.ts`)**: `getIrisOpening(item, musicTime, bpm)` is the single source of truth for the breathing pupil of an `iris_gate`; physics and renderer both call it. `IRIS_FORGIVENESS = 0.12 u`.
-   - **Echo Twin state** (`mirrorActive`, `twinDelayBeats`, `twinY/twinVy/twinGrounded`, `twinPendingJumps`): the mirror is no longer a pure reflection but a second simulated mind on its own plane. `twinDelayBeats > 0` echoes your ground jumps, `0` jumps in sync, `< 0` leads on `twin_cue` markers; `twin_shift` gates change the delay. `mirror: 'bottom'` hazards and Qualia live in twin space and only affect or are collected by the twin; in Wave Form the twin mirrors the hero.
-   - The renderer draws the single entrance iris gate via `src/render/RetinaAperture.ts` (8-blade optical aperture whose opening always equals `getIrisOpening`), with an approach camera push-in and an `iris_pass` SimEvent (emitted by PhysicsEngine when the hero fully clears the gate) that triggers a gold lens flare (post shader) and a swelling chord in SfxEngine.
-5. **Headless Simulator (`scripts/`)**:
-   - `npm run sim -- <N> [--trace] [--quiet] [--route name]` plays chapter N through the real `PhysicsEngine` with a scripted input route (`scripts/routes/ch<N>.ts`, or `scripts/routes/<name>.ts` via `--route`) and prints `PASS  qualia 3/3` or a `FAIL` line with the cause. Core in `scripts/sim-core.ts`, CLI in `scripts/sim-chapter.ts`. Currently the reference route exists for Chapter IV (`scripts/routes/ch4.ts`).
-6. **Full-Circle Epilogue Scene**:
-   - Completing Chapter VI transitions gently to a serene cosmos holding a **single calm 1974 green phosphor pixel** pulsing softly at the center—delivering the Analytic Idealism punchline visually as well as in prose.
+- **Fixed step.** `FIXED_DT = 1/120`. `LightAtLargeApp.loop` accumulates real `dt` and calls `fixedStep(sub, events, route)` per 120 Hz tick, which optionally merges a route's scripted presses and then calls `PhysicsEngine.step`. The **same `fixedStep`** drives the URL fast-forward (`fastForward`), so seek and play are identical. Edge presses are carried in `pendingPress` so a frame with zero sub-steps never drops one.
+- **After the steps** (in `stepSimulation`): record ghost, advance `BeatClock` and trigger synth steps, then each `SimEvent` goes to `synth.playSfx` (SfxEngine) and the batch to `scene.processEvents` (EventFx). HUD reads a `RuntimeSnapshot`. `chapter_complete` calls `completeChapter()`.
+- **Render.** One `scene.render(FrameContext)` per frame (`render/types.ts`); `SceneManager` hands it to CameraRig, TwinRenderer, HeroVisual, PortalFx, ItemLayer, etc.
+- **Deaths.** `COLLAPSE_RESPAWN_DELAY` after `collapse`, `restartAttempt` restores the last checkpoint (practice mode) or chapter start.
+
+### UiState (main.ts)
+
+Each state carries its own timers; `transition(next)` runs `exitState(old)`, `enterState(new)`, then clears input; `updateState` dispatches per frame. All three are `switch`es with `assertNever`.
+
+| State | Meaning |
+|---|---|
+| `title` | Title; hero drifts as backdrop; Space starts the walk |
+| `seeking` | URL preview: route module loading / fast-forwarding |
+| `interlude` | Chapter prose; waits for explicit input (0.5 s guard) |
+| `playing` | Live simulation (carries `autoCpTimer` for practice checkpoints) |
+| `finishing` | Fly-in into the final portal (physics already finished; input ignored) |
+| `closure` | Closure card; internal phase `exit` → `card` → `handoff` |
+| `complete` | Single-chapter run finished; Advanced Studio over the scene |
+| `epilogue` | Full-circle ending (single phosphor pixel) |
+
+`TIMINGS` has `full` and `reduced` (prefers-reduced-motion) variants of every closure/finish timing (`closureExit`, `closureMusicFade`, `closureGuard`, `closureHandoff`, `closureSwap`, `finishFly`, `finishClosureDelay`).
+
+**Chapter-end flow:** `chapter_complete` → `completeChapter()` (best progress, ghost) → `finishing` (hero and twin drawn into the portal, release burst, then `finishClosureDelay`) → `closure` (exit, telemetry/thesis/question card, auto-advance after `CLOSURE_AUTO_SEC` or Space) → hand-off to the `ClosureTarget`: `interlude` of the next chapter (walk mode, era < 6), `epilogue` (after Ch VI), or `advanced` (single-chapter mode, then `complete`). Esc / menu during `finishing` or `closure` skips straight to the target.
 
 ---
 
-## 4. Phased Build & Verification Plan
+## 4. Skin vs chapter rule
 
-We build cleanly from solid ground up, verifying every milestone before moving to the next:
+- **Gameplay visuals follow `chapter.features`.** Anything that conveys gameplay state (mirror/twin, interference chamber, bus B, Z corridor, iris, veil, chrono, quantum phase) is gated on `ChapterFeatures`, never on the skin, so any skin still shows the cues the level needs.
+- **Palette and mood follow `visualEra`** (`effectiveVisualEra() = visualOverride ?? currentEra`; the Advanced Studio can restyle a chapter in another era's skin). `ERA_THEMES: Record<EraId, EraTheme>` in `render/theme.ts` holds palette, hero style, lights, wave ribbon, floor/ceiling; a missing era is a compile error. Decorative-only choices (e.g. the Ch II backdrop mood) deliberately stay on the skin.
 
-1. **Milestone 1 — Clean Core Engine & Chapter I (`THE PINHOLE`)**:
-   - Wipe legacy `src/` (keeping `package.json`, `vite.config.ts`, `tsconfig.json`, `docs/`), build `BeatClock`, `InputManager`, `PhysicsEngine` (Particle + Smooth Wave + Observer + Swept Qualia), `SynthEngine`, `PostPipeline`, `HudManager` (spoiler-free Title, Wait-for-Input Interludes with explicit controls, hidden Advanced Studio), and Chapter I.
-   - *Gate*: `tsc --noEmit && vite build`, automated kinematic + Qualia sweep test, headless Chrome visual verification.
-2. **Milestone 2 — Chapters II (`DUALITY`) & III (`THE INTERFACE`)**:
-   - Build clean **1987 Macro-Microchip Die** textures/backdrop, `WaveRibbon.ts`, Double-Slit transitions, clean **1998 Minimalist 3D Void**, **Observer Platforms**, and clean 3D Corridor.
-   - *Gate*: Clearance & Qualia tests + headless Chrome visual verification confirming calm, crisp figure-ground hierarchy.
-3. **Milestone 3 — Chapters IV (`THE RETINA`), V (`THE VEIL`) & VI (`MIND AT LARGE`)**:
-   - Build Iris Gates and the Echo Twin (a second mind under the obsidian glass), `VeilIris.ts` dissolving concentric membranes + Chrono-Dilate, Live Quantum Rift split-screen Superposition, and the Full-Circle 1974-pixel-in-cosmos Epilogue.
-   - *Gate*: Full 6-chapter kinematic audit (`0` issues), `18/18` Qualia pickup test, `npm run build`, and headless Chrome visual audit across all 6 chapters + Title + Interlude + Advanced Studio.
+---
+
+## 5. Adding an item kind or gate kind
+
+The compiler enforces most of this: each step below sits behind an exhaustive `switch` / `Record` / `satisfies`.
+
+**New `ItemKind`**
+1. `core/types.ts`: add to the `ItemKind` union (and any new `LevelItem` fields).
+2. `chapters/ChapterBuilder.ts`: add a builder method; add the kind to `isOneShotItemKind` (assertNever).
+3. `core/PhysicsEngine.ts` `resolveItems` switch (assertNever) and a hitbox helper in `core/hitboxes.ts` (shared with the debug overlay).
+4. `render/items/<kind>.ts` exporting an `ItemVisualModule` (`build`, optional `update`), registered in `ITEM_VISUALS` in `render/items/index.ts` (missing entry = compile error).
+5. If it emits a new `SimEvent` type: `EventFx.processEvents` and `SfxEngine.play` switches (assertNever).
+6. If it gates visuals, add a flag to `ChapterFeatures` + `deriveChapterFeatures`, and consume the flag in the renderer.
+7. Place it in a chapter, update the chapter's reference route in `scripts/routes/chN.ts` if needed, run the tests and update the golden snapshot deliberately (section 6).
+
+**New `GateKind`**
+1. `core/types.ts`: add to `GateKind`.
+2. `render/theme.ts`: `GATE_COLORS` entry (Record, compile error if missing).
+3. `PhysicsEngine.applyGate` switch (assertNever).
+4. `EventFx.gateEventFx` switch (assertNever); SfxEngine reacts via the `gate` event's `detail`.
+5. Visual: `render/items/gate/*` (`buildGateMesh` picks the geometry family; default is the doorway).
+6. Features flag if it gates visuals; then sim route + golden snapshot as above.
+
+---
+
+## 6. Developing
+
+### npm scripts
+
+| Script | What it does |
+|---|---|
+| `npm run dev` | Vite dev server (debug tools + dev autoplay enabled) |
+| `npm run build` | `typecheck` then `vite build` |
+| `npm run typecheck` | `tsc --noEmit` for `tsconfig.json` (src) and `tsconfig.scripts.json` (scripts + tests) |
+| `npm run lint` | ESLint over the repo |
+| `npm test` | Vitest: reference routes pass with expected qualia, golden event logs, determinism |
+| `npm run sim -- <1-6> [--trace] [--quiet] [--route name]` | Headless run of one chapter's route (`scripts/routes/<name>.ts`, default `ch<N>`); prints PASS / FAIL with cause |
+| `npm run sim:all` | All six reference routes; non-zero exit on any failure |
+| `npm run route-search -- <1-6> [--beam --grid --window --levels --from --holds --sec-holds --no-secondary --focus --qualia-weight]` | Beam-search finder that prints a `RouteStep[]` to paste into `scripts/routes/chN.ts` (not in CI) |
+
+CI (`.github/workflows/ci.yml`, push/PR to main, Node 22): `npm ci` → typecheck → lint → test → build → `sim:all`.
+
+### URL parameters
+
+| Param | Effect |
+|---|---|
+| `?era=N&beat=B` | Load chapter N and fast-forward its reference route to beat B (real physics) |
+| `?era=N&p=R` | Same, R = fraction of `totalBeats` (default 0.1, max 0.95) |
+| `&autoplay=1` | DEV only: keep playing the reference route after the seek |
+| `&phase=retro` | Ch VI: start in the retro quantum phase |
+| `?closure=N` | Show chapter N's closure card |
+| `?interlude=N` | Show chapter N's interlude |
+| `?epilogue=1` | Show the epilogue |
+| `?advanced=1` | Open the Advanced Studio |
+
+### Debug tools (DEV only, `src/debug`, dynamically imported so production never bundles it)
+
+Keys: `H` hitbox overlay, `` ` `` / `F1` state panel, `K` / `Pause` pause, `.` single fixed step, `[` / `]` timescale (0.25 / 0.5 / 1), `B` copy a `?era=N&beat=B` URL for the current moment. `window.__lal` exposes `app` plus console helpers (`seek(beat)`, `events()`, `toggleHitboxes()`, `togglePause()`, ...).
+
+### Headless simulator and golden snapshots
+
+`scripts/sim-core.ts` runs the real `PhysicsEngine` against a compiled chapter with a `RouteStep[]` (`beat`, `action: jump | secondary | left | right`, optional `hold` in beats), fed by `RouteFeeder` — the same feeder the in-browser autoplay uses. `tests/routes.test.ts` checks each route passes with `EXPECTED_QUALIA` and compares the serialised event log (`tests/sim-harness.ts`) to `tests/__snapshots__/chN.events.txt`.
+
+A snapshot diff means gameplay changed. Update only when that is intended: `npx vitest run -u`, then review the diff of the `.events.txt` files before committing.
+
+---
+
+## 7. Design notes retained
+
+- **Wave Form** (`WaveRibbon.ts`): a glowing ribbon (ring-buffer of recent points, photon crest head) with hold-to-rise / release-to-fall physics (`WAVE_THRUST`, `WAVE_GRAVITY`, clamped vy) so surfing waveguides feels fluid.
+- **Veil** (`VeilIris.ts`, Ch V): three nested rotating rings that crack and dissolve as `progress` crosses the 5.2 → 5.4 phases (`veilMembranesLeft` 3 → 0).
+- **Ch IV Retina:** `getIrisOpening(item, musicTime, bpm)` is the single source of truth for the pupil, used by physics and `RetinaAperture` (`IRIS_FORGIVENESS = 0.12 u`); crossing emits `iris_pass` (gold flare, chord). **Echo Twin** state (`mirrorActive`, `twinDelayBeats`, `twinY/twinVy/twinGrounded`, `twinPendingJumps`): `>0` echoes ground jumps, `0` in sync, `<0` leads on `twin_cue` markers, `twin_shift` gates change the delay; `mirror: 'bottom'` items live in twin space; in Wave Form the twin mirrors the hero.
+- **Epilogue:** after Ch VI, a single calm 1974 green phosphor pixel pulses in the cosmos (`FrameContext.epilogue`).

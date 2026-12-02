@@ -1,7 +1,12 @@
 import * as THREE from 'three';
-import type { EraId } from '../core/types';
+import type { ChapterFeatures, EraId } from '../core/types';
+import { BUS_B_Z, CORRIDOR_LANE_WIDTH } from '../core/constants';
 import type { SpectrumData } from '../audio/SynthEngine';
 import { getEraTextures } from './EraTextures';
+import { ERA_THEMES, MIRROR_GLASS_OPACITY } from './theme';
+
+/** The chapter features the environment needs (gameplay structures it must show in any skin). */
+export type EnvFeatures = Pick<ChapterFeatures, 'busB' | 'corridor3D' | 'mirror'>;
 
 /**
  * Era-authentic, calm figure-ground-disciplined environments:
@@ -18,8 +23,10 @@ export class EnvironmentFactory {
   private pcbGroup: THREE.Group;
   private pcbChips: THREE.Object3D[] = [];
 
-  // Ch III: Sparse low-poly landmarks, translucent geodesic core & clean 3D corridor arches
+  // Ch III: Sparse low-poly landmarks, translucent geodesic core (skin) & clean 3D corridor arches (gameplay)
   private voidGroup: THREE.Group;
+  /** Z-fold corridor guides: shown for any chapter with a z_fold corridor, whatever the skin. */
+  private corridorGroup: THREE.Group;
   private corridorRings: THREE.Mesh[] = [];
   private corridorRails: THREE.Mesh[] = [];
   private corridorActiveLane: THREE.Mesh;
@@ -90,13 +97,13 @@ export class EnvironmentFactory {
     this.floorOverlay.position.set(0, 0.006, 0);
     this.group.add(this.floorOverlay);
 
-    // Ch II Parallel Silicon Trace B Rail (z = -4.4) — elevated clearly ABOVE floorOverlay!
+    // Ch II Parallel Silicon Trace B Rail (z = BUS_B_Z) — elevated clearly ABOVE floorOverlay!
     this.traceBGroup = new THREE.Group();
     this.traceBDeck = new THREE.Mesh(
       new THREE.BoxGeometry(600, 0.05, 1.85),
       new THREE.MeshBasicMaterial({ color: 0x26144c })
     );
-    this.traceBDeck.position.set(0, 0.018, -4.4);
+    this.traceBDeck.position.set(0, 0.018, BUS_B_Z);
 
     const traceBEdgeMat = new THREE.MeshBasicMaterial({ color: 0xc878ff });
     this.traceBFrontEdge = new THREE.Mesh(
@@ -137,6 +144,7 @@ export class EnvironmentFactory {
 
     // 3. Ch III: Clean 1998 Minimalist 3D Void & Corridor
     this.voidGroup = new THREE.Group();
+    this.corridorGroup = new THREE.Group();
     const ringGeom = new THREE.TorusGeometry(5.8, 0.12, 5, 8);
     for (let i = 0; i < 18; i++) {
       const ring = new THREE.Mesh(
@@ -150,7 +158,7 @@ export class EnvironmentFactory {
       ring.rotation.y = Math.PI / 2;
       ring.position.set(i * 5.2, 2.9, 0);
       this.corridorRings.push(ring);
-      this.voidGroup.add(ring);
+      this.corridorGroup.add(ring);
     }
 
     const railGeom = new THREE.BoxGeometry(220, 0.06, 0.14);
@@ -163,10 +171,10 @@ export class EnvironmentFactory {
           opacity: 0.58
         })
       );
-      rail.position.set(0, 0.03, lane * 2.4);
+      rail.position.set(0, 0.03, lane * CORRIDOR_LANE_WIDTH);
       rail.visible = false;
       this.corridorRails.push(rail);
-      this.voidGroup.add(rail);
+      this.corridorGroup.add(rail);
     }
 
     // Active-lane luminous floor guide inside the 3D Z-Corridor
@@ -180,7 +188,7 @@ export class EnvironmentFactory {
     );
     this.corridorActiveLane.position.set(0, 0.025, 0);
     this.corridorActiveLane.visible = false;
-    this.voidGroup.add(this.corridorActiveLane);
+    this.corridorGroup.add(this.corridorActiveLane);
 
     const polyGeom = new THREE.OctahedronGeometry(1.5, 0);
     const polyMat = new THREE.MeshStandardMaterial({
@@ -207,7 +215,7 @@ export class EnvironmentFactory {
     );
     this.geodesic.position.set(28, 10, -28);
     this.voidGroup.add(this.geodesic);
-    this.group.add(this.voidGroup);
+    this.group.add(this.voidGroup, this.corridorGroup);
 
     // 4. Ch IV: Serene Retinal Optical Iris Rings & Low-Profile Smoked Obsidian Waveguide Pillars
     this.retinaGroup = new THREE.Group();
@@ -298,6 +306,7 @@ export class EnvironmentFactory {
 
   public update(
     era: EraId,
+    features: EnvFeatures,
     heroX: number,
     time: number,
     spectrum: SpectrumData,
@@ -310,6 +319,7 @@ export class EnvironmentFactory {
   ): void {
     this.group.visible = !epilogueMode;
     if (epilogueMode) return;
+    const theme = ERA_THEMES[era];
 
     this.floorMesh.position.x = heroX + 20;
     this.floorEdge.position.x = heroX + 20;
@@ -319,73 +329,46 @@ export class EnvironmentFactory {
 
     const cMat = this.ceilingEdge.material as THREE.MeshBasicMaterial;
     cMat.opacity += ((showCeiling ? 0.82 : 0.0) - cMat.opacity) * 0.15;
-    cMat.color.setHex(era === 1 ? 0xffffff : era === 2 ? 0xffd24c : 0x44ddff);
+    cMat.color.setHex(theme.ceiling);
 
     const fMat = this.floorMesh.material as THREE.MeshStandardMaterial;
     const eMat = this.floorEdge.material as THREE.MeshBasicMaterial;
     const oMat = this.floorOverlay.material as THREE.MeshBasicMaterial;
 
-    this.traceBGroup.visible = era === 2;
+    // Gameplay structures follow the chapter (bus B rail, Z-fold corridor guides); backdrops follow the skin.
+    this.traceBGroup.visible = features.busB;
+    this.corridorGroup.visible = features.corridor3D;
     this.pcbGroup.visible = era === 2;
     this.voidGroup.visible = era === 3;
     this.retinaGroup.visible = era === 4;
     this.cosmosGroup.visible = era >= 5;
 
-    if (era === 1) {
-      fMat.color.setHex(0x020603);
-      fMat.transparent = false;
-      fMat.opacity = 1;
-      eMat.color.setHex(0xffffff);
-      oMat.map = this.gridTex;
-      oMat.opacity = 0;
-    } else if (era === 2) {
-      fMat.color.setHex(0x091c22);
-      fMat.transparent = false;
-      fMat.opacity = 1;
+    const onB = busLayer === 'b';
+    if (features.busB) {
       // Highlight the active bus rail (Gold Trace A vs Electric Amethyst Trace B)!
-      const onB = busLayer === 'b';
-      // Muted gold (not hot orange): the hero, items and hazards stay the brightest things on screen
-      eMat.color.setHex(onB ? 0x5e4e26 : 0xb89a50);
       (this.traceBDeck.material as THREE.MeshBasicMaterial).color.setHex(onB ? 0x3b1f73 : 0x1c1038);
       (this.traceBFrontEdge.material as THREE.MeshBasicMaterial).color.setHex(onB ? 0xe096ff : 0x6c48a4);
       (this.traceBBackEdge.material as THREE.MeshBasicMaterial).color.setHex(onB ? 0xb468ff : 0x4a3078);
-      oMat.map = this.pcbFloorTex;
-      oMat.color.setHex(0xffffff);
-      oMat.opacity = 0.95;
-    } else if (era === 3) {
-      fMat.color.setHex(0x10132a);
-      fMat.transparent = false;
-      fMat.opacity = 1;
-      eMat.color.setHex(0x00e5ff);
-      oMat.map = this.corridorDeckTex;
-      oMat.color.setHex(0xffffff);
-      oMat.opacity = 0.95;
-    } else if (era === 4) {
-      // Echo Twin active: thin the obsidian slab so the mind under the glass reads clearly.
-      fMat.color.setHex(0x070512);
-      fMat.transparent = true;
-      fMat.opacity = 0.56 - 0.3 * mirrorBlend;
-      eMat.color.setHex(0xffb84d);
-      oMat.map = this.gridTex;
-      oMat.color.setHex(0xffb84d);
-      oMat.opacity = 0.14 - 0.06 * mirrorBlend;
-    } else if (era === 5) {
-      fMat.color.setHex(0x060b18);
-      fMat.transparent = false;
-      fMat.opacity = 1;
-      eMat.color.setHex(0x5ef2ff);
-      oMat.map = this.gridTex;
-      oMat.color.setHex(0x5ef2ff);
-      oMat.opacity = 0.22 + spectrum.bass * 0.25;
-    } else {
-      fMat.color.setHex(0x080814);
-      fMat.transparent = false;
-      fMat.opacity = 1;
-      eMat.color.setHex(0xffffff);
-      oMat.map = this.gridTex;
-      oMat.color.setHex(0x90f0ff);
-      oMat.opacity = 0.3;
     }
+
+    const floor = theme.floor;
+    fMat.color.setHex(floor.color);
+    eMat.color.setHex(onB && floor.edgeOnB !== undefined ? floor.edgeOnB : floor.edge);
+    oMat.map = floor.overlay === 'pcb' ? this.pcbFloorTex : floor.overlay === 'deck' ? this.corridorDeckTex : this.gridTex;
+    oMat.color.setHex(floor.overlayColor);
+    let overlayOpacity = floor.overlayOpacity + spectrum.bass * (floor.overlayBassGain ?? 0);
+    // Echo Twin chapters: the floor is translucent glass in every skin, or the twin living under it is hidden.
+    // While the twin is active (mirrorBlend), the slab and its overlay thin out so the mind under the glass reads.
+    const glass = floor.glassOpacity !== undefined || features.mirror;
+    if (glass) {
+      fMat.transparent = true;
+      fMat.opacity = (floor.glassOpacity ?? MIRROR_GLASS_OPACITY) - 0.3 * mirrorBlend;
+    } else {
+      fMat.transparent = false;
+      fMat.opacity = 1;
+    }
+    if (features.mirror) overlayOpacity = Math.max(0, Math.min(overlayOpacity, 0.14) - 0.06 * mirrorBlend);
+    oMat.opacity = overlayOpacity;
     oMat.needsUpdate = true;
     // A translucent glass slab must not write depth, or it hides the Echo Twin living under it (Ch IV).
     fMat.depthWrite = !fMat.transparent;
@@ -404,7 +387,7 @@ export class EnvironmentFactory {
       }
     }
 
-    if (era === 3) {
+    if (features.corridor3D) {
       for (let i = 0; i < this.corridorRings.length; i++) {
         const r = this.corridorRings[i];
         r.visible = inCorridor3D;
@@ -423,6 +406,9 @@ export class EnvironmentFactory {
         this.corridorActiveLane.position.x = heroX + 55;
         this.corridorActiveLane.position.z = corridorZ;
       }
+    }
+
+    if (era === 3) {
       for (let i = 0; i < this.polyLandmarks.length; i++) {
         const m = this.polyLandmarks[i];
         const offset = ((i * 16 - heroX * 0.28) % 128 + 128) % 128 - 24;

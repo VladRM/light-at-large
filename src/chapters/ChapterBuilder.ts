@@ -1,10 +1,14 @@
 import { BeatClock } from '../core/BeatClock';
-import { CEILING_Y } from '../core/PhysicsEngine';
+import { CEILING_Y, WORLD_TOP_Y } from '../core/constants';
+import { assertNever } from '../core/util';
 import type {
   BusLayer,
+  ChapterFeatures,
   ChapterMeta,
+  CheckpointState,
   CompiledChapter,
   GateKind,
+  ItemKind,
   LevelItem,
   MirrorSide,
   PhaseSummary,
@@ -120,7 +124,7 @@ export class ChapterBuilder {
   }
 
   public ceilingSubstrate(beat: number, w = 3.4, drop = 1.1, opts: ItemOpts = {}): this {
-    return this.substrateAtX(this.bx(beat), CEILING_Y + 1.0 - drop, w, drop, opts);
+    return this.substrateAtX(this.bx(beat), WORLD_TOP_Y - drop, w, drop, opts);
   }
 
   public hazardAtX(x: number, y = 0, count = 1, opts: ItemOpts = {}): this {
@@ -317,7 +321,7 @@ export class ChapterBuilder {
       });
     }
     const topStart = gapBottom + gapHeight;
-    const ceilTop = CEILING_Y + 1.0;
+    const ceilTop = WORLD_TOP_Y;
     if (topStart < ceilTop - 0.3) {
       this.substrateAtX(x, topStart, width, ceilTop - topStart, opts);
     }
@@ -448,6 +452,7 @@ export class ChapterBuilder {
       totalBeats,
       totalQualia: this.totalQualia,
       hasVeil,
+      features: deriveChapterFeatures(this.meta, this.items, hasVeil),
       phases: this.phases,
       transmissions: this.transmissions,
       hints: this.hints,
@@ -456,9 +461,101 @@ export class ChapterBuilder {
   }
 }
 
-export function resetChapterRuntimeState(chapter: CompiledChapter): void {
+/**
+ * Derives which gameplay structures a chapter contains from its items/gates (see ChapterFeatures for the
+ * meaning of each flag). Pure; called once by ChapterBuilder.compile.
+ */
+export function deriveChapterFeatures(
+  meta: ChapterMeta,
+  items: readonly LevelItem[],
+  hasVeil: boolean
+): ChapterFeatures {
+  const gates = items.filter((i) => i.kind === 'gate');
+  const hasGate = (k: GateKind): boolean => gates.some((g) => g.gateKind === k);
+  const hasKind = (k: ItemKind): boolean => items.some((i) => i.kind === k);
+
+  // Same rule as SceneManager.buildChapter's interference backdrop (first slit / first detector).
+  const slitGate = gates.find((g) => g.gateKind === 'double_slit');
+  const detGate = gates.find((g) => g.gateKind === 'observer_gate');
+
+  // Twin state at the exit: the right-most mirror_sync / mirror_end gate decides.
+  let lastMirrorGate: LevelItem | undefined;
+  for (const g of gates) {
+    if (g.gateKind !== 'mirror_sync' && g.gateKind !== 'mirror_end') continue;
+    if (!lastMirrorGate || g.x >= lastMirrorGate.x) lastMirrorGate = g;
+  }
+
+  return {
+    mirror: hasGate('mirror_sync'),
+    mirrorAtExit: lastMirrorGate?.gateKind === 'mirror_sync',
+    twinSpace: items.some(
+      (i) => i.mirror === 'bottom' && (i.kind === 'hazard' || i.kind === 'qualia' || i.kind === 'substrate')
+    ),
+    twinCues: hasKind('twin_cue'),
+    waveForm: hasGate('double_slit'),
+    interferenceChamber: Boolean(slitGate && detGate && detGate.x > slitGate.x + 8),
+    busB: hasGate('trace_b') || items.some((i) => i.busLayer === 'b'),
+    corridor3D: hasGate('z_fold'),
+    gravityFlip:
+      hasGate('invert_y') ||
+      items.some(
+        (i) =>
+          (i.kind === 'relay' && i.relayKind === 'polarity') ||
+          (i.kind === 'capacitor' && i.capacitorKind === 'polarity')
+      ),
+    irisGates: hasKind('iris_gate'),
+    veil: hasVeil,
+    veilObstacles: hasKind('veil_beam') || hasKind('veil_pillar'),
+    chrono: meta.id === 5,
+    quantumPhase:
+      meta.id === 6 ||
+      hasGate('rift_auto') ||
+      items.some((i) => i.realityMask === 'retro' || i.realityMask === 'cosmic')
+  };
+}
+
+/**
+ * One-shot items: consumed (`triggered`) the first time the hero passes or uses them. When resuming
+ * from a checkpoint, the ones behind it are marked consumed so they cannot fire again.
+ */
+export function isOneShotItemKind(kind: ItemKind): boolean {
+  switch (kind) {
+    case 'gate':
+    case 'relay':
+    case 'capacitor':
+    case 'twin_cue':
+      return true;
+    case 'substrate':
+    case 'hazard':
+    case 'qualia':
+    case 'corridor_obstacle':
+    case 'iris_gate':
+    case 'veil_beam':
+    case 'veil_pillar':
+      return false;
+    default:
+      return assertNever(kind, 'isOneShotItemKind');
+  }
+}
+
+/** How far behind a checkpoint's x a one-shot item must lie to count as already consumed. */
+export const CHECKPOINT_CONSUMED_MARGIN = 0.5;
+
+/**
+ * Single source of truth for per-attempt item runtime state (`triggered`, `collected`).
+ * Clears every flag (qualia become collectable again); with `checkpoint`, additionally marks the
+ * one-shot items (isOneShotItemKind) lying more than CHECKPOINT_CONSUMED_MARGIN behind its x as
+ * triggered, so a practice-mode resume does not replay gates / relays / capacitors / twin cues.
+ */
+export function resetChapterRuntimeState(
+  chapter: CompiledChapter,
+  checkpoint?: Pick<CheckpointState, 'x'>
+): void {
   for (const item of chapter.items) {
     item.triggered = false;
     item.collected = false;
+    if (checkpoint && item.x < checkpoint.x - CHECKPOINT_CONSUMED_MARGIN && isOneShotItemKind(item.kind)) {
+      item.triggered = true;
+    }
   }
 }

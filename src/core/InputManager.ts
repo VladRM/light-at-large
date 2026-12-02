@@ -12,6 +12,37 @@ export interface FrameInput {
   menuPressed: boolean;
 }
 
+/** Keys the game handles; they are preventDefault-ed (no page scroll / button activation) unless typing. */
+const GAME_KEYS = new Set([
+  'Space',
+  'Enter',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'KeyW',
+  'KeyA',
+  'KeyS',
+  'KeyD',
+  'KeyE',
+  'ShiftLeft',
+  'ShiftRight',
+  'KeyC',
+  'KeyX',
+  'KeyP',
+  'KeyR',
+  'Escape'
+]);
+
+function isTextEntry(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || target.closest('input, textarea, select') !== null;
+}
+
+function isActivatable(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && target.closest('button, a[href], [role="button"], summary') !== null;
+}
+
 export class InputManager {
   private primaryHeld = false;
   private primaryPressed = false;
@@ -44,15 +75,13 @@ export class InputManager {
 
   private onKeyDown = (e: KeyboardEvent): void => {
     const code = e.code;
-    if (
-      code === 'Space' ||
-      code === 'ArrowUp' ||
-      code === 'ArrowDown' ||
-      code === 'ArrowLeft' ||
-      code === 'ArrowRight'
-    ) {
-      e.preventDefault();
-    }
+    if (!GAME_KEYS.has(code)) return;
+    // Typing into a text field is never game input.
+    if (isTextEntry(e.target)) return;
+    // A focused button / link owns Enter and Space (it activates on them): the game must not ALSO see the
+    // press, or one keystroke would both click the control and jump / confirm.
+    if ((code === 'Enter' || code === 'Space') && isActivatable(e.target)) return;
+    e.preventDefault();
 
     const repeat = this.keys.has(code);
     this.keys.add(code);
@@ -157,6 +186,14 @@ export class InputManager {
     this.restart = false;
     this.menu = false;
     return out;
+  }
+
+  /**
+   * One primary press from outside the keyboard / canvas (a click on the interlude or closure overlay).
+   * Merged with key presses in the same frame, so a click and a key in one frame still confirm once.
+   */
+  public pulsePrimary(): void {
+    this.primaryPressed = true;
   }
 
   public clearQueues(): void {

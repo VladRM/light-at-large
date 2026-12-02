@@ -123,12 +123,54 @@ export interface PhaseSummary {
   intent: string;
 }
 
+/**
+ * Gameplay structures a chapter contains, derived once at compile time (ChapterBuilder.deriveChapterFeatures)
+ * from its items and gates. The renderer should gate gameplay-relevant visuals on these flags rather than on
+ * the cosmetic `visualEra` skin, so any skin still shows the cues the level actually needs.
+ */
+export interface ChapterFeatures {
+  /** Echo Twin duet: the chapter has a `mirror_sync` gate, so `hero.mirrorActive` can become true (Ch IV). */
+  mirror: boolean;
+  /** The Echo Twin is still active at the exit: the last mirror_sync / mirror_end gate is a mirror_sync,
+   *  so the exit aperture must be readable from both sides of the glass. */
+  mirrorAtExit: boolean;
+  /** Items authored in twin space (`mirror: 'bottom'` hazards, qualia or substrates) exist. */
+  twinSpace: boolean;
+  /** Lead-mode `twin_cue` markers exist. */
+  twinCues: boolean;
+  /** Wave Form section: the chapter has a `double_slit` gate. */
+  waveForm: boolean;
+  /** Double-slit interference chamber: a `double_slit` gate with an `observer_gate` more than 8 u after it
+   *  (the exact rule SceneManager.buildChapter uses to size its backdrop). */
+  interferenceChamber: boolean;
+  /** Parallel bus B: a `trace_b` gate or any item on bus layer 'b' (Ch II). */
+  busB: boolean;
+  /** Z-fold 3-lane corridor: the chapter has a `z_fold` gate (Ch III). */
+  corridor3D: boolean;
+  /** Gravity can invert: an `invert_y` gate or a polarity relay / capacitor. */
+  gravityFlip: boolean;
+  /** Breathing iris (pupil) gates exist (Ch IV). */
+  irisGates: boolean;
+  /** Dissolving Veil membranes (= `hasVeil`, Ch V) — PhysicsEngine counts veilMembranesLeft only then. */
+  veil: boolean;
+  /** Veil beams / pillars exist (Ch V obstacles). */
+  veilObstacles: boolean;
+  /** Chrono-Dilate is available. Physics enables it by chapter id (PhysicsEngine.updateEraAbilities: era 5),
+   *  so this is the one flag necessarily derived from `meta.id`. */
+  chrono: boolean;
+  /** Quantum phase can change: era-6 manual phase shift (PhysicsEngine.updateEraAbilities), a `rift_auto` gate,
+   *  or items masked to one reality ('retro' / 'cosmic'). */
+  quantumPhase: boolean;
+}
+
 export interface CompiledChapter {
   meta: ChapterMeta;
   lengthX: number;
   totalBeats: number;
   totalQualia: number;
   hasVeil: boolean;
+  /** Derived gameplay structures (see ChapterFeatures). */
+  features: ChapterFeatures;
   phases: PhaseSummary[];
   transmissions: StoryTransmission[];
   hints: WorldHint[];

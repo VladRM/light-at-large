@@ -92,7 +92,15 @@ export function runSim(chapter: CompiledChapter, route: RouteStep[], opts: SimOp
         case 'shield_absorb':
         case 'chapter_complete':
           break;
-        default:
+        case 'jump':
+        case 'land':
+        case 'relay':
+        case 'capacitor':
+        case 'gate':
+        case 'iris_pass':
+        case 'qualia':
+        case 'phase_shift':
+        case 'lane_switch':
           if (verbose) {
             const d = ev.detail ? ` ${ev.detail}` : '';
             log(`${at} ${ev.type.padEnd(16)} x=${f2(ev.x)} y=${f2(ev.y)}${d}`);

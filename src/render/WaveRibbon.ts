@@ -72,7 +72,6 @@ export class WaveRibbon {
   private arcs: THREE.Mesh[] = [];
 
   private history: WaveSample[] = [];
-  private headPhase = 0;
   private smoothedAngle = 0;
 
   /** Chapter-exit fly-in: overall size of the wave (1 = normal, 0 = collapsed to a point). */
@@ -146,7 +145,6 @@ export class WaveRibbon {
 
   public reset(): void {
     this.history = [];
-    this.headPhase = 0;
     this.smoothedAngle = 0;
     this.absorbScale = 1;
     this.absorbPull = 0;
@@ -168,7 +166,6 @@ export class WaveRibbon {
     this.group.visible = visible;
     if (!visible) {
       this.history = [];
-      this.headPhase = 0;
       return;
     }
 
@@ -184,7 +181,6 @@ export class WaveRibbon {
 
     // Seed a smooth trailing wave on first visible frame
     if (this.history.length === 0) {
-      this.headPhase = 0;
       const spacing = 0.16;
       for (let i = 0; i < MAX_POINTS; i++) {
         this.history.push({
@@ -210,7 +206,6 @@ export class WaveRibbon {
       this.history[0].amp = currentAmp;
 
       if (distFromAnchor >= 0.15) {
-        this.headPhase = livePhase;
         this.history.splice(1, 0, { x, y, z, phase: livePhase, amp: currentAmp });
         if (this.history.length > MAX_POINTS) this.history.pop();
       }

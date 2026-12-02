@@ -1,0 +1,246 @@
+import * as THREE from 'three';
+import { BUS_B_Z } from '../../../core/constants';
+import type { LevelItem } from '../../../core/types';
+import { itemLayout } from '../common';
+import type { BuiltItem, ItemBuildContext } from '../types';
+import { buildMirrorExitPortal } from './mirrorExit';
+
+/**
+ * Every other gate: the per-skin 3D portal doorway (origin = ring centre), plus the twin-mode glyph, the emitter
+ * pedestal of aperture gates, the Ch II via conduit, and the Ch IV mirror exit portal (mirrorExit.ts).
+ */
+export function buildDoorwayGate(item: LevelItem, ctx: ItemBuildContext, col: number): BuiltItem {
+  const { cx, cy, zPos } = itemLayout(item, ctx.era);
+  const { era } = ctx;
+  const isTwinGate = item.gateKind === 'twin_shift' || item.gateKind === 'mirror_sync';
+  const twinGateDelay = item.twinDelay ?? (item.gateKind === 'mirror_sync' ? 1 : 0);
+  const grp = new THREE.Group();
+  const tall = item.gateKind === 'chapter_aperture' ? 4.8 : 3.2;
+  const ringCenterY = item.requireAperture ? item.y + item.h * 0.5 : Math.max(2.2, cy);
+  const ringTall = item.requireAperture
+    ? Math.min(item.h * 0.96, item.gateKind === 'chapter_aperture' ? 4.2 : 2.85)
+    : tall;
+
+  const glowMat = new THREE.MeshBasicMaterial({ color: col });
+  const fieldMat = new THREE.MeshBasicMaterial({
+    color: col,
+    transparent: true,
+    opacity: 0.2,
+    side: THREE.DoubleSide
+  });
+
+  if (ctx.features.mirrorAtExit && item.gateKind === 'chapter_aperture') {
+    // Ch IV exit: the Retinal Horizon as a MIRROR PORTAL spanning both sides of the glass.
+    // Gameplay: the twin is still active at the exit, so the aperture must read from both sides in any skin.
+    buildMirrorExitPortal(grp, item, ringCenterY, ringTall);
+    grp.position.set(cx, ringCenterY, zPos);
+    return { mesh: grp };
+  }
+
+  // True 3D portal doorway oriented along the +X travel axis (facing the approaching player, NOT flat toward camera!)
+  const doorway = new THREE.Group();
+  doorway.rotation.y = era === 2 ? -Math.PI * 0.36 : -Math.PI * 0.42;
+  doorway.userData.isDoorway = true;
+
+  if (era === 1) {
+    // Ch I (1974 CRT): Stark monochrome phosphor oscilloscope doorway ring
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.44, 0.12, 10, 28), glowMat);
+    ring.scale.set(0.76, 1.0, 1.0);
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.42, 24), fieldMat);
+    glow.scale.set(0.76, 1.0, 1.0);
+    doorway.add(ring, glow);
+  } else if (era === 2) {
+    // Ch II (1987 Microchip Die): 3D Architectural IC Gate Arch — twin ceramic-copper side pillars facing the player!
+    const frameW = 1.9;
+    const colMat = new THREE.MeshStandardMaterial({
+      color: 0x10222a,
+      emissive: 0x1a2838,
+      emissiveIntensity: 0.45,
+      roughness: 0.4,
+      metalness: 0.45
+    });
+    for (const sx of [-frameW * 0.45, frameW * 0.45]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.24, ringTall, 0.42), colMat);
+      pillar.position.x = sx;
+      const trace = new THREE.Mesh(new THREE.BoxGeometry(0.1, ringTall - 0.16, 0.48), glowMat);
+      trace.position.x = sx * 0.78;
+      doorway.add(pillar, trace);
+    }
+    for (const ry of [-ringTall * 0.48, ringTall * 0.48]) {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(frameW + 0.18, 0.2, 0.5), colMat);
+      cap.position.y = ry;
+      const capEdge = new THREE.Mesh(new THREE.BoxGeometry(frameW + 0.22, 0.08, 0.54), glowMat);
+      capEdge.position.y = ry;
+      doorway.add(cap, capEdge);
+    }
+    const field = new THREE.Mesh(new THREE.PlaneGeometry(frameW * 0.74, ringTall * 0.9), fieldMat);
+    doorway.add(field);
+  } else if (era === 3) {
+    // Ch III (1998 3D Engine): Crisp 3D Octagonal Beveled Vector Portal opening toward the approaching player!
+    const outerOct = new THREE.Mesh(
+      new THREE.TorusGeometry(ringTall * 0.47, 0.15, 6, 8),
+      new THREE.MeshStandardMaterial({
+        color: 0x1b1844,
+        emissive: 0x123258,
+        emissiveIntensity: 0.55,
+        flatShading: true
+      })
+    );
+    outerOct.scale.set(0.78, 1.0, 1.0);
+    const innerOct = new THREE.Mesh(
+      new THREE.TorusGeometry(ringTall * 0.41, 0.075, 6, 8),
+      glowMat
+    );
+    innerOct.scale.set(0.76, 1.0, 1.0);
+    for (const sx of [-ringTall * 0.4, ringTall * 0.4]) {
+      const pylon = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, ringTall * 0.52, 0.42),
+        new THREE.MeshStandardMaterial({
+          color: 0x181438,
+          emissive: col,
+          emissiveIntensity: 0.28,
+          flatShading: true
+        })
+      );
+      pylon.position.x = sx;
+      doorway.add(pylon);
+    }
+    const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.41, 8), fieldMat);
+    field.scale.set(0.76, 1.0, 1.0);
+    doorway.add(outerOct, innerOct, field);
+  } else if (era === 4) {
+    // Ch IV (2024 Retina): Sleek 3D Obsidian & Gold Optical Lens Iris Arch
+    const bezel = new THREE.Mesh(
+      new THREE.TorusGeometry(ringTall * 0.46, 0.15, 12, 32),
+      new THREE.MeshStandardMaterial({
+        color: 0x100c1e,
+        emissive: 0x3a2010,
+        emissiveIntensity: 0.45,
+        metalness: 0.88,
+        roughness: 0.16
+      })
+    );
+    bezel.scale.set(0.78, 1.0, 1.0);
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.4, 0.07, 10, 32), glowMat);
+    innerRing.scale.set(0.78, 1.0, 1.0);
+    const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.4, 28), fieldMat);
+    field.scale.set(0.78, 1.0, 1.0);
+    doorway.add(bezel, innerRing, field);
+  } else if (era === 5) {
+    // Ch V (2038 Veil): Concentric 3D Cosmic Membrane Aperture
+    const outer = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.48, 0.085, 10, 32), glowMat);
+    outer.scale.set(0.78, 1.0, 1.0);
+    const inner = new THREE.Mesh(
+      new THREE.TorusGeometry(ringTall * 0.37, 0.05, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.82 })
+    );
+    inner.scale.set(0.78, 1.0, 1.0);
+    inner.userData.isSpinRing = true;
+    const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.44, 28), fieldMat);
+    field.scale.set(0.78, 1.0, 1.0);
+    doorway.add(outer, inner, field);
+  } else {
+    // Ch VI (∞ Mind at Large): 3D Superposition Dual-Frame Gate (1974 Square + ∞ Cosmic Circle)
+    const sq = new THREE.Mesh(
+      new THREE.TorusGeometry(ringTall * 0.48, 0.085, 6, 4),
+      new THREE.MeshBasicMaterial({ color: 0x44ff77 })
+    );
+    sq.rotation.z = Math.PI / 4;
+    sq.scale.set(0.78, 1.0, 1.0);
+    const circ = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.4, 0.075, 10, 32), glowMat);
+    circ.scale.set(0.78, 1.0, 1.0);
+    const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.4, 28), fieldMat);
+    field.scale.set(0.78, 1.0, 1.0);
+    doorway.add(sq, circ, field);
+  }
+  grp.add(doorway);
+
+  // Echo Twin mode glyph above the doorway (camera-facing): gold dot = you, rose dot = the twin under the glass.
+  // Echo: twin trails behind. Lead: twin is ahead. Sync: twin directly below you.
+  // Gameplay cue (the twin mode the gate switches to): shown in every skin, the 1974 one included.
+  if (isTwinGate) {
+    const glyph = new THREE.Group();
+    const dotGeom = new THREE.CircleGeometry(0.15, 18);
+    const youDot = new THREE.Mesh(dotGeom, new THREE.MeshBasicMaterial({ color: 0xffd27a }));
+    const twinDot = new THREE.Mesh(dotGeom, new THREE.MeshBasicMaterial({ color: col === 0xfff0c8 ? 0xffffff : col }));
+    const glass = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.05, 0.035),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7 })
+    );
+    youDot.position.set(0, 0.24, 0);
+    const twinOffX = twinGateDelay > 0 ? -0.38 : twinGateDelay < 0 ? 0.38 : 0;
+    twinDot.position.set(twinOffX, -0.24, 0);
+    glyph.add(glass, youDot, twinDot);
+    if (twinGateDelay < 0) {
+      // Leading chevron next to the twin dot
+      const chev = new THREE.Mesh(new THREE.CircleGeometry(0.11, 3), twinDot.material);
+      chev.position.set(twinOffX + 0.27, -0.24, 0);
+      glyph.add(chev);
+    }
+    glyph.position.set(0, ringTall * 0.5 + 0.55, 0.3);
+    glyph.userData.isTwinGlyph = true;
+    grp.add(glyph);
+  }
+
+  // Solid emitter pedestal: floor-mounted (dir='up') OR ceiling-mounted (dir='down' for inverted gravity!)
+  if (item.requireAperture) {
+    const isCeil = item.dir === 'down';
+    const pedH = isCeil ? Math.max(0.25, 8.6 - (item.y + item.h)) : item.y;
+    if (pedH > 0.1) {
+      const pedGeom = new THREE.BoxGeometry(1.06, pedH, 0.72);
+      const pedMat =
+        era === 1
+          ? new THREE.MeshBasicMaterial({ color: 0x06160a })
+          : new THREE.MeshStandardMaterial({
+              color: 0x0d1b24,
+              emissive: 0x1a1426,
+              emissiveIntensity: 0.45,
+              roughness: 0.45,
+              metalness: 0.4
+            });
+      const ped = new THREE.Mesh(pedGeom, pedMat);
+      ped.position.y = isCeil
+        ? (item.y + item.h + pedH * 0.5) - ringCenterY
+        : -ringCenterY + pedH * 0.5;
+      const pedWire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(pedGeom),
+        new THREE.LineBasicMaterial({ color: col })
+      );
+      pedWire.position.y = ped.position.y;
+      const collar = new THREE.Mesh(
+        new THREE.BoxGeometry(1.22, 0.14, 0.82),
+        new THREE.MeshBasicMaterial({ color: col })
+      );
+      collar.position.y = isCeil
+        ? (item.y + item.h + 0.05) - ringCenterY
+        : -ringCenterY + pedH - 0.05;
+      grp.add(ped, pedWire, collar);
+    }
+  }
+
+  // Ch II Silicon Via / Return Via: physical Z-axis copper/violet trace conduit linking Trace A (z=0) & Trace B (z=BUS_B_Z)!
+  if (item.gateKind === 'trace_b' || item.gateKind === 'trace_a') {
+    const isToB = item.gateKind === 'trace_b';
+    const yOff = -ringCenterY + 0.08;
+    const zDir = isToB ? -1 : 1;
+    const bridgeMat = new THREE.MeshBasicMaterial({ color: col });
+    const deckMat = new THREE.MeshBasicMaterial({
+      color: isToB ? 0x3b1f73 : 0x164a3a,
+      transparent: true,
+      opacity: 0.92
+    });
+    const conduit = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.08, 4.5), deckMat);
+    conduit.position.set(0, yOff, zDir * 2.2);
+    const leftRail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 4.5), bridgeMat);
+    leftRail.position.set(-0.62, yOff + 0.02, zDir * 2.2);
+    const rightRail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 4.5), bridgeMat);
+    rightRail.position.set(0.62, yOff + 0.02, zDir * 2.2);
+    const padStart = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.34), bridgeMat);
+    padStart.position.set(0, yOff + 0.02, 0);
+    const padEnd = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.34), bridgeMat);
+    padEnd.position.set(0, yOff + 0.02, zDir * -BUS_B_Z);
+    grp.add(conduit, leftRail, rightRail, padStart, padEnd);
+  }
+  grp.position.set(cx, ringCenterY, zPos);
+  return { mesh: grp };
+}

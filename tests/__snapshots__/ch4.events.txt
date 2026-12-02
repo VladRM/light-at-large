@@ -1,0 +1,62 @@
+   7.003 jump y=0.00
+   7.920 iris_pass y=3.30
+   8.507 land y=0.00
+  10.010 jump y=0.00
+  11.000 relay excite y=2.85
+  12.503 relay excite y=1.95
+  14.007 relay excite y=1.95
+  15.510 relay excite y=1.95
+  15.987 qualia y=5.65
+  17.197 land y=0.00
+  20.002 jump y=0.00
+  20.588 gate mirror_sync y=2.98
+  21.505 land y=0.00
+  23.008 jump y=0.00
+  23.008 twin_jump y=-1.00
+  24.512 land y=0.00
+  24.530 jump y=0.00
+  24.530 twin_jump y=-1.00
+  26.033 land y=0.00
+  26.052 jump y=0.00
+  26.052 twin_jump y=-1.00
+  27.555 land y=0.00
+  28.508 jump y=0.00
+  28.508 twin_jump y=-1.00
+  29.517 relay excite y=2.85
+  31.277 land y=0.00
+  32.505 jump y=0.00
+  32.505 twin_jump y=-2.30
+  34.008 land y=0.00
+  35.512 jump y=0.00
+  35.512 twin_jump y=-1.00
+  36.502 relay excite y=1.95
+  38.262 land y=0.00
+  38.500 jump y=0.00
+  38.500 twin_jump y=-1.00
+  40.003 land y=0.00
+  40.022 jump y=0.00
+  40.022 twin_jump y=-1.00
+  41.342 land y=1.40
+  41.507 jump y=1.40
+  41.543 twin_jump y=-1.00
+  43.010 land y=1.40
+  43.028 jump y=1.40
+  43.028 twin_jump y=-2.30
+  44.532 land y=1.40
+  44.550 jump y=1.40
+  44.550 twin_jump y=-2.30
+  46.218 land y=0.00
+  46.512 jump y=0.00
+  46.512 twin_jump y=-1.00
+  46.988 qualia twin y=-2.80
+  48.015 land y=0.00
+  51.003 jump y=0.00
+  51.003 twin_jump y=-1.00
+  51.590 gate double_slit y=2.98
+  55.330 qualia y=5.90
+  75.845 chapter_complete y=2.67
+--
+result PASS
+qualia 3/3
+beat 75.845
+hero x=420.595 y=2.674 twinY=2.674

@@ -1,5 +1,6 @@
 import type { ChapterMeta, CompiledChapter } from '../core/types';
 import { ChapterBuilder } from './ChapterBuilder';
+import { WORLD_TOP_Y } from '../core/constants';
 
 export const CH6_META: ChapterMeta = {
   id: 6,
@@ -38,10 +39,10 @@ export function buildChapter6(): CompiledChapter {
     b.hint(30.0, 'WAVE FORM — FLY & PHASE THROUGH FULL-HEIGHT BARRIERS');
     b.gate(31.5, 'double_slit');
     b.waveChannel(35.5, 2.2, 4.0, 1.5);
-    b.substrate(39.5, 0, 1.5, 8.6, { realityMask: 'cosmic' });
+    b.substrate(39.5, 0, 1.5, WORLD_TOP_Y, { realityMask: 'cosmic' });
     b.qualia(40.0, 4.2);
     b.waveChannel(43.5, 1.4, 4.0, 1.5);
-    b.substrate(47.5, 0, 1.5, 8.6, { realityMask: 'retro' });
+    b.substrate(47.5, 0, 1.5, WORLD_TOP_Y, { realityMask: 'retro' });
     b.gate(51.5, 'observer_gate');
   });
 

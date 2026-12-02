@@ -1,0 +1,51 @@
+   5.000 jump y=0.00
+   6.367 land y=0.00
+   9.000 jump y=0.00
+  10.367 land y=0.00
+  12.000 jump y=0.00
+  13.317 land y=0.85
+  13.333 jump y=0.85
+  14.600 land y=1.70
+  14.617 jump y=1.70
+  15.650 qualia y=3.30
+  15.883 land y=2.55
+  16.950 land y=0.00
+  21.000 jump y=0.00
+  22.150 land y=1.65
+  22.167 jump y=1.65
+  23.417 land y=2.65
+  23.500 jump y=2.65
+  24.483 qualia y=4.00
+  24.800 land y=3.25
+  25.450 land y=2.45
+  26.883 land y=0.00
+  35.000 jump y=0.00
+  36.367 land y=0.00
+  36.383 jump y=0.00
+  37.750 land y=0.00
+  40.000 jump y=0.00
+  41.367 land y=0.00
+  45.500 jump y=0.00
+  46.867 land y=0.00
+  47.500 jump y=0.00
+  48.817 land y=0.90
+  48.833 jump y=0.90
+  50.083 qualia y=2.55
+  50.100 land y=1.80
+  51.300 land y=0.00
+  54.000 jump y=0.00
+  55.317 gate overclock y=0.43
+  55.367 land y=0.00
+  57.500 jump y=0.00
+  58.867 land y=0.00
+  60.600 capacitor boost y=0.00
+  62.200 land y=0.00
+  64.000 jump y=0.00
+  65.367 land y=0.00
+  67.500 jump y=0.00
+  68.667 chapter_complete y=1.54
+--
+result PASS
+qualia 3/3
+beat 68.667
+hero x=344.768 y=1.538 twinY=0.000

@@ -1,0 +1,241 @@
+import * as THREE from 'three';
+import { BUS_B_Z } from '../core/constants';
+import type { ChapterFeatures, EraId } from '../core/types';
+import type { ItemFrameOutputs } from './items/types';
+import type { ScreenFx } from './ScreenFx';
+import type { ExitCameraView, FrameContext } from './types';
+
+function smooth01(t: number): number {
+  const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
+  return c * c * (3 - 2 * c);
+}
+
+/**
+ * The dynamic camera rig: per-chapter / per-skin framings, the 3D-corridor orbit and Ch IV mirror blends, the Ch IV
+ * aperture push-in, the chapter-exit swing onto the final portal, FOV kicks and shake.
+ * Gameplay framings (bus B / Echo Twin / Chrono-Dilate) follow the chapter's features; the rest follow the skin.
+ */
+export class CameraRig {
+  private camera: THREE.PerspectiveCamera;
+  /** Reads `shake`, consumes `fovKick` (decays it). */
+  private screen: Pick<ScreenFx, 'shake' | 'fovKick'>;
+  private camPos = new THREE.Vector3(4, 3.8, 16);
+  private camLook = new THREE.Vector3(4, 3.0, 0);
+  private targetPos = new THREE.Vector3();
+  private targetLook = new THREE.Vector3();
+  private corridorK = 0;
+  private mirrorK = 0;
+
+  constructor(camera: THREE.PerspectiveCamera, screen: Pick<ScreenFx, 'shake' | 'fovKick'>) {
+    this.camera = camera;
+    this.screen = screen;
+  }
+
+  /** 0..1 blend into the 3D Z-corridor orbit. */
+  public get corridorBlend(): number {
+    return this.corridorK;
+  }
+
+  /** 0..1 blend into the Ch IV dual-plane (Echo Twin) framing. */
+  public get mirrorBlend(): number {
+    return this.mirrorK;
+  }
+
+  public resetBlends(): void {
+    this.corridorK = 0;
+    this.mirrorK = 0;
+  }
+
+  /** Place the camera on its framing at once (seek / closure), with the corridor / mirror blends settled. */
+  public snap(
+    heroX: number,
+    heroY: number,
+    heroZ: number,
+    visualEra: EraId,
+    progress: number,
+    inCorridor3D: boolean,
+    mirrorActive: boolean,
+    features: ChapterFeatures
+  ): void {
+    this.corridorK = inCorridor3D ? 1 : 0;
+    this.mirrorK = mirrorActive ? 1 : 0;
+    if (inCorridor3D) {
+      this.camPos.set(heroX - 6.8, heroY + 3.2, heroZ * 0.55);
+      this.camLook.set(heroX + 11.0, 2.2, heroZ * 0.25);
+    } else if (features.busB) {
+      // Parallel-bus framing keeps bus B (z = BUS_B_Z) in view: gameplay, so it follows the chapter, not the skin.
+      const mode7 = Math.max(0, (progress - 0.78) / 0.22);
+      const layerB = Math.max(0, Math.min(1, heroZ / BUS_B_Z));
+      this.camPos.set(
+        heroX + 5.5 - mode7 * 3.6 - layerB * 0.6,
+        3.8 + mode7 * 1.4 + layerB * 1.85,
+        17.5 + layerB * 2.2 - mode7 * 2.0
+      );
+      this.camLook.set(heroX + 6.0 + mode7 * 2.4, 3.2 - layerB * 0.55, heroZ * 0.52);
+    } else if (features.mirror) {
+      // Dual-plane framing so the Echo Twin under the glass stays in view (gameplay: follows the chapter).
+      const mb = this.mirrorK;
+      this.camPos.set(
+        heroX + 4.8,
+        (3.15 + heroY * 0.16) * (1 - mb) + (1.35 + heroY * 0.1) * mb,
+        16.8 + mb * 1.6
+      );
+      this.camLook.set(heroX + 6.2, 2.35 * (1 - mb) + 0.45 * mb, 0);
+    } else if (visualEra === 3) {
+      this.camPos.set(heroX + 2.4, 4.6 + heroY * 0.2, 16.5);
+      this.camLook.set(heroX + 6.8, 3.0 + heroY * 0.18, 0);
+    } else {
+      this.camPos.set(heroX + 4.8, 3.8 + heroY * 0.15, 16.5);
+      this.camLook.set(heroX + 6.0, 3.2, heroZ * 0.45);
+    }
+    this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camLook);
+  }
+
+  /** Epilogue: a fixed view onto the phosphor pixel. */
+  public epilogue(): void {
+    this.camera.position.set(0, 0, 12);
+    this.camera.lookAt(0, 0, 0);
+    this.camera.fov = 42;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /**
+   * One frame of the rig. `iris`: this frame's Ch IV aperture focus / flare (item updates); `exit`: the chapter-exit
+   * portal framing.
+   */
+  public update(
+    f: FrameContext,
+    features: ChapterFeatures,
+    iris: Readonly<ItemFrameOutputs>,
+    exit: ExitCameraView
+  ): void {
+    const { dt, time, hero, visualEra, progress } = f;
+    const bass = f.spectrum.bass;
+    const pos = this.targetPos;
+    const look = this.targetLook;
+    let fov = 42;
+
+    // Smooth cinematic 90° camera orbit blend into/out of the 3D Z-Corridor!
+    const targetBlend = hero.inCorridor3D ? 1 : 0;
+    const blendStep = dt * (hero.inCorridor3D ? 1.45 : 1.75);
+    if (this.corridorK < targetBlend) {
+      this.corridorK = Math.min(1, this.corridorK + blendStep);
+    } else if (this.corridorK > targetBlend) {
+      this.corridorK = Math.max(0, this.corridorK - blendStep);
+    }
+
+    if (this.corridorK > 0.001) {
+      const cEase = this.corridorK * this.corridorK * (3 - 2 * this.corridorK);
+      const a0 = Math.atan2(2.4, 16.5);
+      const a1 = -Math.PI * 0.5;
+      const r0 = Math.hypot(2.4, 16.5);
+      const r1 = 6.8;
+      const ang = a0 + (a1 - a0) * cEase;
+      const rad = r0 + (r1 - r0) * cEase;
+
+      pos.set(
+        hero.x + Math.sin(ang) * rad,
+        (4.6 + hero.y * 0.2) * (1 - cEase) + (hero.y + 3.2) * cEase,
+        Math.cos(ang) * rad + hero.corridorZOffset * 0.55 * cEase
+      );
+      look.set(
+        hero.x + 6.8 * (1 - cEase) + 11.0 * cEase,
+        (3.0 + hero.y * 0.18) * (1 - cEase) + 2.2 * cEase,
+        hero.corridorZOffset * 0.25 * cEase
+      );
+      fov = 44 * (1 - cEase) + (58 + bass * 3.5) * cEase;
+    } else if (features.busB) {
+      // Gameplay framings (bus B / Echo Twin / Chrono-Dilate) follow the chapter and take precedence over the
+      // skin-only framings (era 1 / era 3 / default) below.
+      const mode7 = Math.max(0, (progress - 0.78) / 0.22);
+      const layerB = Math.max(0, Math.min(1, hero.z / BUS_B_Z));
+      pos.set(
+        hero.x + 5.5 - mode7 * 3.6 - layerB * 0.6,
+        3.8 + mode7 * 1.4 + layerB * 1.85,
+        17.5 + layerB * 2.2 - mode7 * 2.0
+      );
+      look.set(hero.x + 6.0 + mode7 * 2.4, 3.2 - layerB * 0.55, hero.z * 0.52);
+      fov = 38 + mode7 * 8 + layerB * 3;
+    } else if (features.mirror) {
+      // Smoothly transition into symmetric dual-plane framing during Phase 4.3 Mirror Resonance!
+      const targetMirror = hero.mirrorActive ? 1 : 0;
+      const mStep = dt * 2.4;
+      if (this.mirrorK < targetMirror) {
+        this.mirrorK = Math.min(1, this.mirrorK + mStep);
+      } else if (this.mirrorK > targetMirror) {
+        this.mirrorK = Math.max(0, this.mirrorK - mStep);
+      }
+      const mEase = this.mirrorK * this.mirrorK * (3 - 2 * this.mirrorK);
+      pos.set(
+        hero.x + 4.8,
+        (3.15 + hero.y * 0.16) * (1 - mEase) + (1.35 + hero.y * 0.1) * mEase,
+        16.8 + mEase * 1.6
+      );
+      look.set(hero.x + 6.2, (2.35 + hero.y * 0.08) * (1 - mEase) + 0.45 * mEase, 0);
+      fov = 44 + mEase * 1.5 + bass * 2.0;
+    } else if (features.chrono) {
+      const chronoZoom = hero.chronoActive ? -2.6 : 0;
+      pos.set(hero.x + 3.6, 3.9 + hero.y * 0.24, 16.2 + chronoZoom);
+      look.set(hero.x + 7.5, 3.3 + hero.y * 0.18, -1.5);
+      fov = (hero.chronoActive ? 39 : 47) + bass * 3.0;
+    } else if (visualEra === 1) {
+      pos.set(hero.x + 5.2, 3.6, 17.5);
+      look.set(hero.x + 5.2, 3.6, 0);
+      fov = 34;
+    } else if (visualEra === 3) {
+      pos.set(hero.x + 2.4, 4.6 + hero.y * 0.2, 16.5);
+      look.set(hero.x + 6.8, 3.0 + hero.y * 0.18, 0);
+      fov = 44;
+    } else {
+      pos.set(hero.x + 4.0 + Math.sin(time * 0.9) * 1.1, 4.0 + hero.y * 0.2, 16.5);
+      look.set(hero.x + 6.8, 3.2 + hero.y * 0.15, 0);
+      fov = 46 + bass * 2.8;
+    }
+
+    // Ch IV aperture: over the last ~2 beats the camera pushes in, lowers its FOV and centres on the pupil; on the
+    // crossing it breathes outward with the flare, then eases back to the normal framing (camera only, no time change).
+    if (iris.irisFocus > 0.001 && this.corridorK <= 0.001) {
+      const w = iris.irisFocus * iris.irisFocus * (3 - 2 * iris.irisFocus);
+      const fp = iris.irisFocusPos;
+      pos.x -= 2.6 * w;
+      pos.z -= 3.0 * w;
+      pos.y += (fp.y + 0.5 - pos.y) * 0.35 * w;
+      look.x += (fp.x + 1.0 - look.x) * 0.62 * w;
+      look.y += (fp.y - look.y) * 0.45 * w;
+      fov -= 5.5 * w;
+    }
+    fov += 6.5 * iris.irisFlare;
+
+    // Chapter exit: the camera swings round to look into the final portal (more face-on) while the hero is drawn
+    // in, then holds on it for the release. Ch IV mirror: framed on the glass so both halves stay in view.
+    if (exit.focus > 0.001) {
+      const w = smooth01(exit.focus);
+      const P = exit.portal;
+      const fy = exit.mirror ? 0.2 : P.y;
+      if (this.corridorK <= 0.001) {
+        pos.x += (P.x - 2.6 - pos.x) * w;
+        pos.y += (fy + 0.9 - pos.y) * 0.55 * w;
+        pos.z -= (exit.mirror ? 1.0 : 2.4) * w;
+      }
+      look.x += (P.x + 0.6 - look.x) * 0.9 * w;
+      look.y += (fy - look.y) * 0.65 * w;
+      fov -= 3 * w;
+    }
+    fov += this.screen.fovKick + exit.fovPunch;
+    this.screen.fovKick = Math.max(0, this.screen.fovKick - dt * 10);
+
+    if (hero.clockBoost > 1.05) fov += (hero.clockBoost - 1.0) * 16;
+
+    const rate = Math.min(1, dt * (hero.inCorridor3D ? 8.5 : 10.5));
+    this.camPos.lerp(pos, rate);
+    this.camLook.lerp(look, rate);
+    this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 8);
+    this.camera.updateProjectionMatrix();
+
+    const sx = (Math.random() - 0.5) * this.screen.shake;
+    const sy = (Math.random() - 0.5) * this.screen.shake;
+    this.camera.position.set(this.camPos.x + sx, this.camPos.y + sy, this.camPos.z);
+    this.camera.lookAt(this.camLook);
+  }
+}

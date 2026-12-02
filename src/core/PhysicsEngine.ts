@@ -11,12 +11,19 @@ import { getIrisOpening, IRIS_FORGIVENESS } from './iris';
 import { BUS_B_Z, CEILING_Y, CORRIDOR_LANE_WIDTH, FLOOR_Y, twinMirrorY } from './constants';
 import {
   aabbOverlap,
+  capacitorTriggerBox,
+  corridorObstacleTop,
+  gateApertureBox,
   HERO_BODY_LEFT,
   HERO_BODY_RIGHT,
   heroBodyBox,
   heroHurtbox,
+  irisPupilBox,
+  isItemActive,
   outsideBroadphase,
   qualiaSweepHit,
+  RELAY_REACH,
+  solidBox,
   spikeHitbox,
   veilHitbox
 } from './hitboxes';
@@ -380,17 +387,7 @@ export class PhysicsEngine {
   }
 
   private isItemActive(item: LevelItem): boolean {
-    const h = this.hero;
-    if (item.collected) return false;
-    if (item.kind === 'qualia') {
-      if (item.busLayer && item.busLayer !== 'both' && item.busLayer !== h.busLayer) return false;
-      return true;
-    }
-    if (item.busLayer && item.busLayer !== 'both' && item.busLayer !== h.busLayer) return false;
-    if (item.realityMask && item.realityMask !== 'any' && item.realityMask !== h.quantumPhase) {
-      return false;
-    }
-    return true;
+    return isItemActive(item, this.hero);
   }
 
   private tryTriggerRelay(chapter: CompiledChapter, events: SimEvent[]): boolean {
@@ -404,7 +401,7 @@ export class PhysicsEngine {
       const iy = getItemY(item, this.musicTime);
       const dx = hx - (item.x + item.w * 0.5);
       const dy = hy - (iy + item.h * 0.5);
-      if (dx * dx + dy * dy <= 1.6 * 1.6) {
+      if (dx * dx + dy * dy <= RELAY_REACH * RELAY_REACH) {
         item.triggered = true;
         h.jumpBufferTimer = 0;
         if (item.relayKind === 'polarity') {
@@ -543,10 +540,10 @@ export class PhysicsEngine {
       if (item.kind !== 'substrate' || item.mirror !== 'bottom') continue;
       if (outsideBroadphase(item, h.x)) continue;
       if (!this.isItemActive(item)) continue;
-      const iy = getItemY(item, this.musicTime);
-      const bBottom = iy;
-      const bTop = iy + item.h;
-      if (!(pRight > item.x && pLeft < item.x + item.w && h.twinY + 1.0 > bBottom && h.twinY < bTop)) continue;
+      const b = solidBox(item, getItemY(item, this.musicTime));
+      const bBottom = b.minY;
+      const bTop = b.maxY;
+      if (!(pRight > b.minX && pLeft < b.maxX && h.twinY + 1.0 > bBottom && h.twinY < bTop)) continue;
       if (prevTwinY >= bTop - 0.52 && h.twinVy <= 3.5) {
         h.twinY = bTop;
         h.twinVy = 0;
@@ -583,9 +580,10 @@ export class PhysicsEngine {
       const tTop = h.twinY + 1.0;
 
       if (item.kind === 'substrate') {
-        const bBottom = iy;
-        const bTop = iy + item.h;
-        if (!(pRight > item.x && pLeft < item.x + item.w && tTop > bBottom && tBottom < bTop)) continue;
+        const b = solidBox(item, iy);
+        const bBottom = b.minY;
+        const bTop = b.maxY;
+        if (!(pRight > b.minX && pLeft < b.maxX && tTop > bBottom && tBottom < bTop)) continue;
         if (prevTwinY >= bTop - 0.44) {
           h.y = bTop;
           h.vy = Math.max(0, h.vy);
@@ -650,7 +648,6 @@ export class PhysicsEngine {
     const hLeft = hurt.minX;
     const hRight = hurt.maxX;
     const hBottom = hurt.minY;
-    const hTop = hurt.maxY;
 
     for (const item of chapter.items) {
       if (outsideBroadphase(item, h.x)) continue;
@@ -672,10 +669,11 @@ export class PhysicsEngine {
         case 'substrate': {
           // mirror 'bottom' lenses live in twin space and only bind the mirrored wave (see resolveTwinWave)
           if (item.mirror === 'bottom') continue;
-          const bLeft = item.x;
-          const bRight = item.x + item.w;
-          const bBottom = iy;
-          const bTop = iy + item.h;
+          const b = solidBox(item, iy);
+          const bLeft = b.minX;
+          const bRight = b.maxX;
+          const bBottom = b.minY;
+          const bTop = b.maxY;
 
           if (pRight > bLeft && pLeft < bRight && pTop > bBottom && pBottom < bTop) {
             const prevBottom = prevY;
@@ -731,7 +729,7 @@ export class PhysicsEngine {
 
         case 'capacitor': {
           if (item.triggered) break;
-          if (pRight > item.x && pLeft < item.x + item.w && pTop > iy && pBottom < iy + item.h + 0.35) {
+          if (aabbOverlap(body, capacitorTriggerBox(item, iy))) {
             item.triggered = true;
             h.grounded = false;
             if (item.capacitorKind === 'polarity') {
@@ -751,18 +749,14 @@ export class PhysicsEngine {
           if (item.triggered) break;
           if (pRight > item.x && pLeft < item.x + item.w) {
             if (item.requireAperture) {
-              const inAperture =
-                pTop > item.y + 0.12 && pBottom < item.y + item.h - 0.12;
+              const ap = gateApertureBox(item);
+              const inAperture = pTop > ap.minY && pBottom < ap.maxY;
               if (inAperture) {
                 item.triggered = true;
                 this.applyGate(item, events);
               } else if (hRight > item.x + 0.12 && hLeft < item.x + item.w - 0.12) {
-                const hitBase =
-                  item.dir === 'down'
-                    ? pBottom >= item.y + item.h - 0.12
-                    : pTop <= item.y + 0.12;
-                const hitTopHousing =
-                  item.gateKind === 'observer_gate' && pBottom >= item.y + item.h - 0.12;
+                const hitBase = item.dir === 'down' ? pBottom >= ap.maxY : pTop <= ap.minY;
+                const hitTopHousing = item.gateKind === 'observer_gate' && pBottom >= ap.maxY;
                 if (hitBase || hitTopHousing) {
                   this.handleCollapse(events, 'hero', item);
                   return;
@@ -779,12 +773,7 @@ export class PhysicsEngine {
         case 'corridor_obstacle': {
           if (!h.inCorridor3D) break;
           if (hRight > item.x && hLeft < item.x + item.w && item.lanes?.includes(h.corridorLane)) {
-            if (item.corridorKind === 'low_bar') {
-              if (hBottom < 1.0) {
-                this.handleCollapse(events, 'hero', item);
-                return;
-              }
-            } else if (hBottom < iy + item.h) {
+            if (hBottom < corridorObstacleTop(item, iy)) {
               this.handleCollapse(events, 'hero', item);
               return;
             }
@@ -795,10 +784,8 @@ export class PhysicsEngine {
         case 'iris_gate': {
           // Floor-to-ceiling membrane; the hero's box must fit the breathing pupil while overlapping it.
           if (hRight > item.x && hLeft < item.x + item.w) {
-            const half = getIrisOpening(item, this.musicTime, chapter.meta.bpm) * 0.5;
-            const lo = iy - half - IRIS_FORGIVENESS;
-            const hi = iy + half + IRIS_FORGIVENESS;
-            if (pBottom < lo || pTop > hi) {
+            const pupil = irisPupilBox(item, iy, this.musicTime, chapter.meta.bpm);
+            if (pBottom < pupil.minY || pTop > pupil.maxY) {
               this.handleCollapse(events, 'hero', item);
               return;
             }

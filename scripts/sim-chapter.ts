@@ -11,8 +11,6 @@ import type { EraId } from '../src/core/types';
 import type { RouteStep } from './routes/types';
 import { formatResult, runSim } from './sim-core';
 
-declare const process: { argv: string[]; exit(code: number): never };
-
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const trace = args.includes('--trace');

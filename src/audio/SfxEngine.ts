@@ -1,4 +1,5 @@
 import type { EraId, SimEvent } from '../core/types';
+import { assertNever } from '../core/util';
 
 export class SfxEngine {
   private ctx: AudioContext;
@@ -58,6 +59,11 @@ export class SfxEngine {
           this.tone(now + i * 0.05, 'triangle', f, f, 0.9, 0.11)
         );
         break;
+      case 'land':
+        // Silent by design: landing is felt through squash & stretch, not sound.
+        break;
+      default:
+        assertNever(ev.type, 'SfxEngine.play');
     }
   }
 
