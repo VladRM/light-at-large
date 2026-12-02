@@ -62,7 +62,7 @@ export function buildChapter4(): CompiledChapter {
       // be seen coming. The aperture stop sits above the floor (opening 1.4 – 5.2 u at arrival), so walking
       // under it dies; it dilates on the "a" of the beat, exactly when the apex of an on-beat jump arrives.
       // Physics: light enters the eye only through the pupil's centre. Story: the light enters the eye.
-      b.irisGate(7.75, 3.3, 3.8, { minOpening: 0.6, phaseBeats: 0.75 });
+      b.irisGate(7.75, 3.3, 3.8, { minOpening: 0.6, phaseBeats: 1.75, periodBeats: 2 });
 
       // The optic nerve — saltatory conduction (beats 10 – 15). Jump on 10, then tap the Golden Synapse
       // Rings on 11, 12.5 and 14: each node re-fires the signal every 1.5 beats (a dotted rhythm), like an

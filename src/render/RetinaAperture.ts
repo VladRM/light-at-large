@@ -63,7 +63,7 @@ void main() {
   float aaR = max(fwidth(r), 0.003);
 
   // Wall: dark smoked glass with a slow faint sheen and a hairline champagne frame (solid, but quiet)
-  float sheen = 0.5 + 0.5 * sin(vLocal.x * 1.1 + vLocal.y * 0.3 - uTime * 0.25);
+  float sheen = 0.5 + 0.5 * sin(vLocal.x * 1.1 + vLocal.y * 0.3 - uTime * 0.12);
   vec3 col = vec3(0.028, 0.024, 0.04) + vec3(0.045, 0.036, 0.05) * sheen * sheen * (1.0 + 0.6 * uCharge);
   float a = 0.7;
   float ex = uHalfW - abs(vLocal.x);
@@ -98,7 +98,7 @@ void main() {
   float bladeMask = outside * inHousing;
   float rs = clamp((r - uPupilR) / max(uRingR - uPupilR, 0.001), 0.0, 1.0);
   vec3 blade = mix(vec3(0.16, 0.12, 0.1), vec3(0.065, 0.052, 0.068), rs);
-  blade += CHAMPAGNE * (0.07 + 0.1 * uCharge) * pow(0.5 + 0.5 * cos(2.0 * ang - 0.8 - uCharge * 1.6), 6.0);
+  blade += CHAMPAGNE * (0.07 + 0.1 * uCharge) * pow(0.5 + 0.5 * cos(2.0 * ang - 0.8 - uCharge * 0.7), 6.0);
   blade *= 1.0 - 0.35 * min(shadow, 1.0);
   blade += CHAMPAGNE * min(seam, 1.0) * (0.28 + 0.3 * uCharge * uOpen);
   blade += CHAMPAGNE * exp(-max(pd - uPupilR, 0.0) / 0.3) * (0.16 * uCharge + 0.5 * uFlare);
@@ -168,8 +168,8 @@ void main() {
 
   // Lens-glass disc with slow soft caustics (rH .. rH + 1.5)
   float disc = smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(1.3, 1.5, t));
-  float c1 = sin(ang * 7.0 + r * 3.1 - uTime * 0.35 + 1.4 * sin(ang * 3.0 + uTime * 0.2));
-  float c2 = sin(ang * 11.0 - r * 2.3 + uTime * 0.27);
+  float c1 = sin(ang * 7.0 + r * 3.1 - uTime * 0.14 + 1.4 * sin(ang * 3.0 + uTime * 0.08));
+  float c2 = sin(ang * 11.0 - r * 2.3 + uTime * 0.1);
   float caustic = pow(max(c1 * c2, 0.0), 2.0);
   col += mix(ROSE_GOLD, CHAMPAGNE, 0.5 + 0.5 * c2) * disc * (0.03 + 0.14 * caustic) * lift;
 
@@ -190,8 +190,8 @@ void main() {
   col += ROSE_GOLD * ticks * 0.3 * lift * breathe;
 
   // Gathering light: fine radial rays carrying pulses INWARD into the pupil
-  float rays = pow(max(cos(ang * 18.0 + 2.0 * sin(ang * 5.0 + uTime * 0.3)), 0.0), 10.0);
-  float flow = pow(fract(r * 0.32 + uTime * 1.5), 5.0);
+  float rays = pow(max(cos(ang * 18.0 + 2.0 * sin(ang * 5.0 + uTime * 0.12)), 0.0), 10.0);
+  float flow = pow(fract(r * 0.32 + uTime * 0.55), 5.0);
   float gatherEnv = smoothstep(0.0, 0.6, t) * exp(-t / 3.5);
   col += WARM_WHITE * rays * (0.3 + 0.7 * flow) * gatherEnv * uCharge * uCharge * 0.3;
 
@@ -246,6 +246,8 @@ const LENS_STACK = [
 ];
 
 const LENS_FIELD_HALF = 10.5;
+/** Crossing flare duration (s): soft attack, long gentle decay. */
+const FLARE_LEN = 2.0;
 
 function smoothstep(e0: number, e1: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
@@ -400,15 +402,15 @@ export class RetinaAperture {
     this.flare = 0;
     if (this.flareStart >= 0) {
       const age = time - this.flareStart;
-      if (age >= 1.5 || age < 0) {
+      if (age >= FLARE_LEN || age < 0) {
         this.flareStart = -1;
       } else {
-        this.flare = (1 - Math.exp(-age / 0.035)) * Math.exp(-age / 0.42);
-        flareP = 1 - Math.pow(1 - age / 1.5, 2.2);
+        this.flare = (1 - Math.exp(-age / 0.12)) * Math.exp(-age / 0.6);
+        flareP = 1 - Math.pow(1 - age / FLARE_LEN, 2.2);
       }
     }
 
-    this.spin += dt * (0.05 + 0.5 * charge + 2.2 * this.flare);
+    this.spin += dt * (0.035 + 0.1 * charge + 0.7 * this.flare);
 
     const m = this.membrane.uniforms;
     m.uPupilR.value = open * 0.5;
