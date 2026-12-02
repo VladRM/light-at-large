@@ -446,12 +446,13 @@ export class PhysicsEngine {
     const prevTwinY = h.twinY;
 
     if (h.waveForm) {
-      // Wave Form: the twin mirrors the hero exactly; no twin hazard collisions.
+      // Wave Form: the twin mirrors the hero exactly — one wave, two sides of the glass.
       h.twinY = Math.max(0, h.y);
       h.twinVy = h.vy;
       h.twinGrounded = h.grounded;
       h.twinRotation = h.rotation;
       h.twinPendingJumps.length = 0;
+      if (!this.resolveTwinWave(chapter, prevTwinY, events)) return;
       this.collectTwinQualia(chapter, prevX, prevTwinY, events);
       return;
     }
@@ -519,6 +520,59 @@ export class PhysicsEngine {
     }
 
     this.collectTwinQualia(chapter, prevX, prevTwinY, events);
+  }
+
+  /**
+   * Mirrored Wave Form (Ch IV finale): the twin's strand collides with twin-space items
+   * (`mirror: 'bottom'`, authored in twin space). Its height IS the hero's height, so a twin-space
+   * lens (substrate) binds the shared wave exactly like a hero-side lens: slide along its lip when
+   * met from above/below (adjusting the hero too), collapse on its face; twin-space prisms collapse.
+   * Only runs while `waveForm && mirrorActive`. Returns false if the twin collapsed.
+   */
+  private resolveTwinWave(chapter: CompiledChapter, prevTwinY: number, events: SimEvent[]): boolean {
+    const h = this.hero;
+    const pLeft = h.x + 0.08;
+    const pRight = h.x + 0.92;
+    const hLeft = h.x + 0.24;
+    const hRight = h.x + 0.76;
+    for (const item of chapter.items) {
+      if (item.mirror !== 'bottom') continue;
+      if (item.kind !== 'substrate' && item.kind !== 'hazard') continue;
+      if (item.x + item.w < h.x - 2.4 || item.x > h.x + 3.4) continue;
+      if (!this.isItemActive(item)) continue;
+      const iy = getItemY(item, this.musicTime);
+      const tBottom = h.twinY;
+      const tTop = h.twinY + 1.0;
+
+      if (item.kind === 'substrate') {
+        const bBottom = iy;
+        const bTop = iy + item.h;
+        if (!(pRight > item.x && pLeft < item.x + item.w && tTop > bBottom && tBottom < bTop)) continue;
+        if (prevTwinY >= bTop - 0.44) {
+          h.y = bTop;
+          h.vy = Math.max(0, h.vy);
+        } else if (prevTwinY + 1.0 <= bBottom + 0.44) {
+          h.y = Math.max(FLOOR_Y, bBottom - 1.0);
+          h.vy = Math.min(0, h.vy);
+        } else {
+          this.handleCollapse(events, 'twin', item);
+          return false;
+        }
+        h.twinY = Math.max(0, h.y);
+        h.twinVy = h.vy;
+        continue;
+      }
+
+      const sLeft = item.x + item.w * 0.25;
+      const sRight = item.x + item.w * 0.75;
+      const sBottom = iy + (item.dir === 'down' ? item.h * 0.28 : 0.04);
+      const sTop = iy + (item.dir === 'down' ? item.h - 0.04 : item.h * 0.72);
+      if (hRight > sLeft && hLeft < sRight && tBottom + 0.82 > sBottom && tBottom + 0.18 < sTop) {
+        this.handleCollapse(events, 'twin', item);
+        return false;
+      }
+    }
+    return true;
   }
 
   private collectTwinQualia(
@@ -595,6 +649,8 @@ export class PhysicsEngine {
       }
 
       if (item.kind === 'substrate') {
+        // mirror 'bottom' lenses live in twin space and only bind the mirrored wave (see resolveTwinWave)
+        if (item.mirror === 'bottom') continue;
         const bLeft = item.x;
         const bRight = item.x + item.w;
         const bBottom = iy;

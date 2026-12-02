@@ -33,10 +33,12 @@ export interface ItemOpts {
 
 /**
  * TWIN-SPACE CONVENTION (Ch IV Echo Twin):
- * Items with `mirror: 'bottom'` (hazards, qualia) are authored in TWIN SPACE: y is the height above
- * the twin's own floor (the underside of the glass), y = 0 sits on the twin floor, y must be >= 0.
- * A twin-space span [y, y + h] maps to world space [-(y + h), -y]. `dir: 'up'` (default) points away
- * from the twin floor (i.e. downward in world space) — exactly like a floor spike for the hero.
+ * Items with `mirror: 'bottom'` (hazards, qualia, and substrates / wave channels) are authored in
+ * TWIN SPACE: y is the height above the twin's own floor (the underside of the glass), y = 0 sits on
+ * the twin floor, y must be >= 0. A twin-space span [y, y + h] maps to world space [-(y + h), -y].
+ * `dir: 'up'` (default) points away from the twin floor (i.e. downward in world space) — exactly like
+ * a floor spike for the hero. Twin-space substrates only collide with the twin in mirrored Wave Form
+ * (PhysicsEngine.resolveTwinWave); the hero ignores them.
  */
 
 export class ChapterBuilder {
@@ -85,6 +87,11 @@ export class ChapterBuilder {
   }
 
   public substrateAtX(x: number, y: number, w = 2.8, h = 1.0, opts: ItemOpts = {}): this {
+    if (opts.mirror === 'bottom' && y < 0) {
+      throw new Error(
+        `ChapterBuilder: mirror 'bottom' substrate at x=${x.toFixed(2)} has y=${y}; twin-space y must be >= 0`
+      );
+    }
     this.items.push({
       id: this.nextId++,
       phaseId: this.currentPhaseId,

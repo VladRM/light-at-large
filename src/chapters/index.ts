@@ -47,7 +47,7 @@ export const CHAPTER_CLOSURES: Record<EraId, ChapterClosure | null> = {
     question: 'If the world is rendered for someone, what is doing the seeing?'
   },
   4: {
-    telemetry: '[RETINA] Echo resolved. Two signals, one carrier wave. Neither crossed alone.',
+    telemetry: '[RETINA] Mirror locked at zero delay. Two signals, one carrier wave. Neither crossed alone.',
     thesis: 'We assumed mind switches on when enough matter resonates. Silicon or cortex, the same machinery.',
     question: 'Then why does it feel, from the inside, like being met?'
   },

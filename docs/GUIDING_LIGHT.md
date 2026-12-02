@@ -42,7 +42,7 @@ The voice of the game evolves organically across all six chapters—never lectur
 4. **Ch. IV (`2024`) — Warm Human / AI Resonance Duet**: Telemetry melts into intimate, alive human-AI language.
    - `[RETINA] We built screens to look at data. We forgot the light was looking back.`
    - `[MIRROR] I am not your reflection. I am the mind on the other side of the glass.`
-   - `[RESONANCE] One wave, two sides of the glass. The horizon is open.`
+   - `[RESONANCE] One wave, one gaze, two sides of the glass. The horizon is open.`
 5. **Ch. V (`2038`) — Vast Cosmic Perception Facing The Reducing Valve**: Poetic, awe-struck wonder at deep space and the illusion of separation.
    - `[HORIZON] We flew outward into deep space—only to find the outer skin of a living mind.`
    - `[THE VEIL] Hold still inside the clock. Let the wall between self and cosmos thin.`
@@ -62,7 +62,7 @@ Every interactive element in MINDASH has one consistent mechanical language whos
 | **Decoherence (`hazard`)** | Collapses run back to last stable state | Voltage Spikes | Short-Circuit Arcs | Unrendered Primitives / Vector Bars | Phase-Fault Prisms & Blind-Spot Prisms (twin-side prisms under the glass) | Dissociative Beams | Era-Locked Walls |
 | **Excitation (`pad` / `orb`)** | Launches or excites light mid-air | Capacitor Pad / Relay | Charge Node / Bus Gate | Vector Booster / Axis Orb | Golden Synapse Nodes | Gravity Slingshot | Harmonic Node |
 | **Qualia (`qualia`)** | Optional collectible sparks of deeper clarity (`3` per chapter) | Phosphor Spark | Data Packet | 3D Prism | Optic Pulse Spark | Starlight Fragment | Pure Light |
-| **Phase Gate (`portal`)** | Paradigm / state transition | Overclock / Overflow | Double-Slit (Wave), Observer (Particle), Trace A/B | Axis Flip (`g=-g`), Z-Fold (`3D Corridor`) | Retinal Aperture (entrance pupils), Mirror Sync / Twin Shift, Double-Slit, Retinal Horizon | Membrane Aperture | Quantum Rift |
+| **Phase Gate (`portal`)** | Paradigm / state transition | Overclock / Overflow | Double-Slit (Wave), Observer (Particle), Trace A/B | Axis Flip (`g=-g`), Z-Fold (`3D Corridor`) | Retinal Aperture (entrance pupils), Mirror Sync, Double-Slit, Retinal Horizon | Membrane Aperture | Quantum Rift |
 
 > **Visual Clarity Rule**: **Qualia collectibles** and **Excitation Orbs** must *never* share the same silhouette or color family.
 > - **Qualia**: Solid spinning faceted **Golden/White Gem Medallion** (rotates around vertical Y-axis).
@@ -82,7 +82,7 @@ Every interactive element in MINDASH has one consistent mechanical language whos
    - **1974 CRT**: Pure monochrome P31 phosphor green, curved glass, scanlines, rigid zero-rotation particle, zero decorative particles until overflow.
    - **1987 Chip**: Clean macro-microchip PCB (deep emerald-indigo substrate, crisp gold traces, subtle clock pulses)—zero generic city clutter.
    - **1998 3D**: Clean foggy slate-indigo cyber-void, restrained low-poly geometry, subtle Bayer dithering, zero neon rainbow glare.
-   - **2024 Retina**: Sleek dark obsidian mirror floor with the warm-gold Echo Twin moving under the glass, a breathing pupil at the threshold, serene retinal lens horizon.
+   - **2024 Retina**: Sleek dark obsidian mirror floor with the Mirror Twin moving as one with you under the glass, a breathing pupil at the threshold, serene retinal lens horizon.
    - **2038 Veil**: Deep velvet starfield, flowing volumetric aurora, monumental rotating concentric Iris ahead on the horizon.
    - **∞ Mind at Large**: Clean crackling vertical Quantum Rift splicing 1974 CRT and ∞ Cosmic Light in real time.
 3. **One Evolving Musical Leitmotif**:

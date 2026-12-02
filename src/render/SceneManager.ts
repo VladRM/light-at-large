@@ -640,7 +640,9 @@ export class SceneManager {
       const built = this.createItemVisual(item, visualEra, pal, tex, zPos);
       if (!built) continue;
       this.chapterGroup.add(built.mesh);
-      const twinSpace = item.mirror === 'bottom' && (item.kind === 'hazard' || item.kind === 'qualia');
+      const twinSpace =
+        item.mirror === 'bottom' &&
+        (item.kind === 'hazard' || item.kind === 'qualia' || item.kind === 'substrate');
 
       // Ch IV Retina: faint reflections of the hero's world under the obsidian glass.
       // Twin-space items are NOT reflected (they live under the glass for real).
@@ -794,6 +796,8 @@ export class SceneManager {
       const geom = new THREE.BoxGeometry(item.w, item.h, depth);
       const isRetro = item.realityMask === 'retro';
       const isCosmic = item.realityMask === 'cosmic';
+      // Ch IV twin-space lens (mirror 'bottom'): lives under the glass for real, in the twin's rose palette.
+      const twinLens = era === 4 && item.mirror === 'bottom';
 
       let mat: THREE.Material & { opacity?: number; transparent?: boolean };
       if (era === 1) {
@@ -856,6 +860,14 @@ export class SceneManager {
           flatShading: true,
           transparent: Boolean(item.observerMaterialize),
           opacity: item.observerMaterialize ? 0.08 : 1.0
+        });
+      } else if (twinLens) {
+        mat = new THREE.MeshStandardMaterial({
+          color: 0x1a0a1e,
+          emissive: 0x4a0c40,
+          emissiveIntensity: 0.62,
+          roughness: 0.18,
+          metalness: 0.8
         });
       } else {
         const col = isRetro ? 0x44ff77 : isCosmic ? 0x00e5ff : pal.sub;
@@ -1005,14 +1017,19 @@ export class SceneManager {
         // Ch IV Phase 4.4 Photonic Lens Aperture: dark-obsidian waveguide with luminous gold-ivory refractive lips & warm glass sheen!
         const isLower = item.y < 0.5;
         const lipY = isLower ? item.h * 0.5 - 0.1 : -item.h * 0.5 + 0.1;
+        // Twin-space lenses (under the glass) wear the twin's rose-gold lip and magenta trim.
         const lip = new THREE.Mesh(
           new THREE.BoxGeometry(item.w + 0.16, 0.2, depth + 0.16),
-          new THREE.MeshBasicMaterial({ color: 0xffd278 })
+          new THREE.MeshBasicMaterial({ color: twinLens ? 0xffa6cf : 0xffd278 })
         );
         lip.position.y = lipY;
         const irisTrim = new THREE.Mesh(
           new THREE.BoxGeometry(item.w + 0.08, 0.34, depth + 0.08),
-          new THREE.MeshBasicMaterial({ color: 0xff5a9c, transparent: true, opacity: 0.44 })
+          new THREE.MeshBasicMaterial({
+            color: twinLens ? 0xff3cc8 : 0xff5a9c,
+            transparent: true,
+            opacity: twinLens ? 0.6 : 0.44
+          })
         );
         irisTrim.position.y = isLower ? lipY - 0.24 : lipY + 0.24;
         grp.add(lip, irisTrim);
@@ -1060,7 +1077,9 @@ export class SceneManager {
               ? 0x3298b8
               : era === 2 && item.visualStyle === 'destructive_node'
                 ? 0x5ef2ff
-                : pal.edge;
+                : twinLens
+                  ? 0xff8fb8
+                  : pal.edge;
       grp.add(
         new THREE.LineSegments(
           new THREE.EdgesGeometry(geom),
@@ -1071,7 +1090,13 @@ export class SceneManager {
           })
         )
       );
-      grp.position.set(cx, cy, zPos);
+      if (item.mirror === 'bottom') {
+        // TWIN SPACE: world span [-(y+h), -y]; flipped so the lens lip still faces the twin's opening.
+        grp.rotation.z = Math.PI;
+        grp.position.set(cx, -cy, zPos);
+      } else {
+        grp.position.set(cx, cy, zPos);
+      }
       return { mesh: grp, solidMat: mat };
     }
 
