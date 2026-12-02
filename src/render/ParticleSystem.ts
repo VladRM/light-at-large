@@ -12,10 +12,12 @@ interface Particle {
   life: number;
   maxLife: number;
   size: number;
+  /** Gravity multiplier (1 = normal fall, 0 = free flight). */
+  grav: number;
   color: THREE.Color;
 }
 
-const MAX_PARTICLES = 360;
+const MAX_PARTICLES = 520;
 
 export class ParticleSystem {
   public mesh: THREE.InstancedMesh;
@@ -44,6 +46,7 @@ export class ParticleSystem {
         life: 0,
         maxLife: 1,
         size: 0.1,
+        grav: 1,
         color: new THREE.Color(0xffffff)
       });
       this.dummy.position.set(0, -999, 0);
@@ -90,6 +93,82 @@ export class ParticleSystem {
       p.life = maxLife * (0.65 + Math.random() * 0.5);
       p.maxLife = p.life;
       p.size = size * (0.6 + Math.random() * 0.8);
+      p.grav = 1;
+      p.color.setHex(hex);
+    }
+  }
+
+  /**
+   * Sparks streaming through a portal along the travel axis: born on a disc of `radius` (in the Y/Z plane around
+   * x,y,z) and flung forward along +X (dirX = -1 flips it), with only a whisper of gravity.
+   */
+  public spray(
+    x: number,
+    y: number,
+    z: number,
+    count: number,
+    hex: number,
+    speed: number,
+    radius: number,
+    size = 0.16,
+    maxLife = 0.5,
+    dirX = 1
+  ): void {
+    for (let i = 0; i < count; i++) {
+      const p = this.pool[this.cursor];
+      this.cursor = (this.cursor + 1) % MAX_PARTICLES;
+      const a = Math.random() * Math.PI * 2;
+      const r = radius * Math.sqrt(Math.random());
+      const cy = Math.sin(a);
+      const cz = Math.cos(a);
+      const spd = speed * (0.55 + Math.random() * 0.75);
+      p.active = true;
+      p.x = x + (Math.random() - 0.5) * 0.3;
+      p.y = y + cy * r;
+      p.z = z + cz * r * 0.6;
+      p.vx = dirX * spd;
+      // Slight flare outward from the portal axis
+      p.vy = cy * spd * 0.22;
+      p.vz = cz * spd * 0.16;
+      p.life = maxLife * (0.6 + Math.random() * 0.55);
+      p.maxLife = p.life;
+      p.size = size * (0.6 + Math.random() * 0.8);
+      p.grav = 0.12;
+      p.color.setHex(hex);
+    }
+  }
+
+  /** Sparks drawn INTO a point: born on a ring of `radius` (screen plane) and converging on x,y,z as they fade. */
+  public implode(
+    x: number,
+    y: number,
+    z: number,
+    count: number,
+    hex: number,
+    radius: number,
+    size = 0.14,
+    maxLife = 0.4
+  ): void {
+    for (let i = 0; i < count; i++) {
+      const p = this.pool[this.cursor];
+      this.cursor = (this.cursor + 1) % MAX_PARTICLES;
+      const a = Math.random() * Math.PI * 2;
+      const r = radius * (0.7 + Math.random() * 0.45);
+      const ox = Math.cos(a) * r;
+      const oy = Math.sin(a) * r;
+      const oz = (Math.random() - 0.5) * 0.6;
+      const life = maxLife * (0.8 + Math.random() * 0.35);
+      p.active = true;
+      p.x = x + ox;
+      p.y = y + oy;
+      p.z = z + oz;
+      p.vx = -ox / life;
+      p.vy = -oy / life;
+      p.vz = -oz / life;
+      p.life = life;
+      p.maxLife = life;
+      p.size = size * (0.7 + Math.random() * 0.6);
+      p.grav = 0;
       p.color.setHex(hex);
     }
   }
@@ -116,6 +195,7 @@ export class ParticleSystem {
     p.life = era >= 4 ? 0.34 : 0.22;
     p.maxLife = p.life;
     p.size = 0.14;
+    p.grav = 1;
     p.color.setHex(pal[era]);
   }
 
@@ -134,7 +214,7 @@ export class ParticleSystem {
         this.mesh.setMatrixAt(i, this.dummy.matrix);
         continue;
       }
-      p.vy -= 13.0 * dt;
+      p.vy -= 13.0 * p.grav * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;

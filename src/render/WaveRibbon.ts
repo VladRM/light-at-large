@@ -75,6 +75,11 @@ export class WaveRibbon {
   private headPhase = 0;
   private smoothedAngle = 0;
 
+  /** Chapter-exit fly-in: overall size of the wave (1 = normal, 0 = collapsed to a point). */
+  public absorbScale = 1;
+  /** Chapter-exit fly-in: fraction of the way every trailing sample is pulled toward the head this frame. */
+  public absorbPull = 0;
+
   constructor(opts: WaveRibbonOptions = {}) {
     this.group = new THREE.Group();
     this.phaseSign = opts.mirrored ? -1 : 1;
@@ -143,6 +148,9 @@ export class WaveRibbon {
     this.history = [];
     this.headPhase = 0;
     this.smoothedAngle = 0;
+    this.absorbScale = 1;
+    this.absorbPull = 0;
+    this.headGroup.scale.setScalar(1);
     this.group.visible = false;
   }
 
@@ -208,6 +216,19 @@ export class WaveRibbon {
       }
     }
 
+    // Chapter exit: the whole wave is drawn into its own head (the portal) and shrinks to a point.
+    if (this.absorbPull > 0) {
+      const k = Math.min(1, this.absorbPull);
+      for (let i = 1; i < this.history.length; i++) {
+        const s = this.history[i];
+        s.x += (x - s.x) * k;
+        s.y += (y - s.y) * k;
+        s.z += (z - s.z) * k;
+      }
+    }
+    const absorb = this.absorbScale;
+    this.headGroup.scale.setScalar(absorb);
+
     // Orient wavefront crescent head smoothly along flight tangent
     const targetAngle = Math.atan2(vy, 12.0);
     this.smoothedAngle += (targetAngle - this.smoothedAngle) * 0.28;
@@ -251,13 +272,13 @@ export class WaveRibbon {
       const headRamp = Math.sin(Math.min(1, i / 3.8) * (Math.PI * 0.5));
       const tailFade = Math.min(1, t / 0.28);
       const tailTaper = Math.pow(t, 0.36) * tailFade;
-      const waveAmp = sample.amp * headRamp * tailTaper;
+      const waveAmp = sample.amp * headRamp * tailTaper * absorb;
 
       // Calm, hypnotic wave oscillation along the frozen world-integrated phase (zero tearing at 60 FPS!)
       const sVal = this.phaseSign * Math.sin(sample.phase - time * 5.8);
 
       // 1. Subtle |psi|^2 Probability Envelope (stays visually light)
-      const envHalf = (waveAmp + 0.16) * (0.4 + 0.6 * headRamp) * tailFade;
+      const envHalf = (waveAmp + 0.16 * absorb) * (0.4 + 0.6 * headRamp) * tailFade;
       const idx = i * 6;
       this.envelopePos[idx] = sample.x + nx * envHalf;
       this.envelopePos[idx + 1] = sample.y + ny * envHalf;
@@ -268,7 +289,7 @@ export class WaveRibbon {
 
       // 2. Primary Carrier Sine Strand (sleek, high-contrast gold crest)
       const priCenter = sVal * waveAmp;
-      const priHalf = (0.088 * t + 0.028) * tailFade;
+      const priHalf = (0.088 * t + 0.028) * tailFade * (0.35 + 0.65 * absorb);
       this.primaryPos[idx] = sample.x + nx * (priCenter + priHalf);
       this.primaryPos[idx + 1] = sample.y + ny * (priCenter + priHalf);
       this.primaryPos[idx + 2] = sample.z + 0.03;
@@ -278,7 +299,7 @@ export class WaveRibbon {
 
       // 3. Counter-phased Harmonic Companion Strand (pi-shifted cyan E/B wave)
       const harCenter = -sVal * waveAmp * 0.92;
-      const harHalf = (0.068 * t + 0.022) * tailFade;
+      const harHalf = (0.068 * t + 0.022) * tailFade * (0.35 + 0.65 * absorb);
       this.harmonicPos[idx] = sample.x + nx * (harCenter + harHalf);
       this.harmonicPos[idx + 1] = sample.y + ny * (harCenter + harHalf);
       this.harmonicPos[idx + 2] = sample.z + 0.01;

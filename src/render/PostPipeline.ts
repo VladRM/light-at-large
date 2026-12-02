@@ -14,7 +14,11 @@ export interface PostState {
   lensFlare: number;
   lensFlareX: number;
   lensFlareY: number;
+  /** Streak/bloom tint of the lens flare (defaults to the warm Ch IV aperture gold). */
+  lensFlareTint?: THREE.Color;
 }
+
+const DEFAULT_FLARE_TINT = new THREE.Color(1.0, 0.86, 0.6);
 
 export class PostPipeline {
   private renderer: THREE.WebGLRenderer;
@@ -50,7 +54,8 @@ export class PostPipeline {
         uRiftSplitX: { value: 0.15 },
         uViewportTilt: { value: 0 },
         uLensFlare: { value: 0 },
-        uLensFlarePos: { value: new THREE.Vector2(0.5, 0.5) }
+        uLensFlarePos: { value: new THREE.Vector2(0.5, 0.5) },
+        uLensFlareTint: { value: DEFAULT_FLARE_TINT.clone() }
       },
       depthTest: false,
       depthWrite: false
@@ -82,6 +87,7 @@ export class PostPipeline {
     u.uViewportTilt.value = state.viewportTilt;
     u.uLensFlare.value = state.lensFlare;
     (u.uLensFlarePos.value as THREE.Vector2).set(state.lensFlareX, state.lensFlareY);
+    (u.uLensFlareTint.value as THREE.Color).copy(state.lensFlareTint ?? DEFAULT_FLARE_TINT);
 
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.scene, this.camera);

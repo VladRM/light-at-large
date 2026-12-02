@@ -23,6 +23,7 @@ uniform float uRiftSplitX;
 uniform float uViewportTilt;
 uniform float uLensFlare;
 uniform vec2 uLensFlarePos;
+uniform vec3 uLensFlareTint;
 
 float hash12(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -182,7 +183,7 @@ vec3 apertureFlare(vec2 uv) {
   float streak = exp(-abs(dv.y) * 70.0) * exp(-abs(dv.x) * 1.6);
   float bloom = exp(-dist * 6.5);
   float core = exp(-dist * 26.0);
-  vec3 col = vec3(1.0, 0.86, 0.6) * (streak * 0.55 + bloom * 0.35) + vec3(1.0, 0.95, 0.85) * core * 0.7;
+  vec3 col = uLensFlareTint * (streak * 0.55 + bloom * 0.35) + vec3(1.0, 0.95, 0.85) * core * 0.7;
   vec2 axis = vec2(0.5) - uLensFlarePos;
   for (int i = 0; i < 3; i++) {
     float k = i == 0 ? 0.7 : (i == 1 ? 1.35 : 1.9);

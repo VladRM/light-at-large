@@ -47,6 +47,28 @@ interface ItemVisual {
   fadeBase?: number[];
   iris?: RetinaAperture;
   cue?: CueFx;
+  /** Gates: where/how the hero passes through it (portal-pass FX + chapter-exit fly-in target). */
+  portal?: PortalInfo;
+  /** Gates: the ring/doorway sub-groups (origin = ring centre) that flare, pop and collapse on a pass. */
+  doorways?: THREE.Object3D[];
+  /** Seconds since the hero passed through this portal (-1 = idle). */
+  passAge: number;
+}
+
+/** Portal frame of a gate, in world space. */
+interface PortalInfo {
+  x: number;
+  y: number;
+  z: number;
+  /** Aperture radius (vertical semi-axis). */
+  r: number;
+  /** Rotation about Y of the portal plane (the doorway's own orientation). */
+  rotY: number;
+  /** Horizontal squash of the ring in its own plane (doorways are drawn 0.78 wide). */
+  sx: number;
+  color: number;
+  /** Ch IV mirror exit portal: the rose half under the glass (centred at y = -this.y). */
+  twinColor?: number;
 }
 
 interface WavePulseFx {
@@ -57,8 +79,39 @@ interface WavePulseFx {
   startScale: number;
   endScale: number;
   startOpacity: number;
-  kind: 'ripple' | 'collapse_ring' | 'beam_flash';
+  kind: 'ripple' | 'collapse_ring' | 'beam_flash' | 'portal_ring' | 'portal_disc';
+  /** Horizontal squash (portal rings follow the 0.78-wide doorway ellipse). */
+  sx: number;
 }
+
+/** Gate colours (also the colour of each portal's pass flare). */
+const GATE_COLORS: Record<string, number> = {
+  double_slit: 0x5ef2ff,
+  observer_gate: 0xffd24c,
+  trace_b: 0xc078ff,
+  trace_a: 0x44ff99,
+  invert_y: 0x33ddff,
+  restore_y: 0xffd24c,
+  z_fold: 0x00f0ff,
+  z_unfold: 0xff8833,
+  mirror_sync: 0xffb84d,
+  mirror_end: 0x5ef2ff,
+  twin_shift: 0xffc84a,
+  overclock: 0xff8833,
+  normal_clock: 0x88ffaa,
+  rift_auto: 0xffffff,
+  chapter_aperture: 0xffffff
+};
+
+function smooth01(t: number): number {
+  const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
+  return c * c * (3 - 2 * c);
+}
+
+/** Chapter-exit fly-in / release phases. */
+const EXIT_NONE = 0;
+const EXIT_FLYING = 1;
+const EXIT_RELEASED = 2;
 
 const INTERFERENCE_VERTEX = /* glsl */ `
 varying vec2 vUv;
@@ -206,10 +259,43 @@ export class SceneManager {
   private visualById = new Map<number, ItemVisual>();
   private pulseRingGeom = new THREE.RingGeometry(0.84, 1.0, 40);
   private pulseBeamGeom = new THREE.PlaneGeometry(1.1, 6.4);
+  // Portal-pass FX: a crisp thin shockwave ring and a soft flash disc (shared, never disposed per pulse)
+  private portalRingGeom = new THREE.RingGeometry(0.9, 1.0, 64);
+  private portalDiscGeom = new THREE.CircleGeometry(1.0, 48);
+
+  /** prefers-reduced-motion: the portal FX keep their shakes / flashes gentle. */
+  public reducedMotion = false;
+
+  // Chapter exit: the hero is drawn into the final portal, then the portal releases a big burst.
+  private exitState = EXIT_NONE;
+  private exitU = 0;
+  private exitAge = 0;
+  private exitSpin = 0;
+  private exitImplodeTimer = 0;
+  private exitChargeRings = 0;
+  private exitVisual: ItemVisual | null = null;
+  private exitPortal: PortalInfo = { x: 0, y: 0, z: 0, r: 1.6, rotY: -Math.PI * 0.42, sx: 0.78, color: 0xffffff };
+  private exitMirror = false;
+  private exitAccent = 0xffffff;
+  private exitFocus = 0;
+  private exitFlare = 0;
+  private exitFovPunch = 0;
+  private exitFlarePos = new THREE.Vector3();
+  private exitFlareTint = new THREE.Color();
+  private heroLightBase = 0;
+  private exitGlow: THREE.Group;
+  private exitGlowHalo: THREE.MeshBasicMaterial;
+  private exitGlowCore: THREE.MeshBasicMaterial;
+  private exitTwinGlow: THREE.Group;
+  private exitTwinGlowHalo: THREE.MeshBasicMaterial;
+  private exitTwinGlowCore: THREE.MeshBasicMaterial;
+  /** Small camera FOV kick on every portal pass (decays). */
+  private portalFovPunch = 0;
   private lastTime = 0;
   // Ch III lock-in light pop targets (soft white-cyan, never blinding)
   private flareEmissive = new THREE.Color(0x9fe6ff);
   private flareWire = new THREE.Color(0xeafcff);
+  private flareWhite = new THREE.Color(0xffffff);
   private ch3Trap: ReturnType<SceneManager['getCh3TrapAssets']> | null = null;
   /** Ch IV caustic splinter hazards ('caustic_knot'): neighbour keys, so fringes get a cracked link. */
   private causticKnotKeys = new Set<string>();
@@ -450,6 +536,41 @@ export class SceneManager {
     );
     this.ghostMesh.visible = false;
     this.scene.add(this.ghostMesh);
+
+    // Chapter-exit glow: the light the hero becomes as the final portal draws it in (hero + Ch IV twin).
+    const makeGlow = (): { grp: THREE.Group; halo: THREE.MeshBasicMaterial; core: THREE.MeshBasicMaterial } => {
+      const halo = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const core = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const grp = new THREE.Group();
+      const haloMesh = new THREE.Mesh(this.portalDiscGeom, halo);
+      const coreMesh = new THREE.Mesh(this.portalDiscGeom, core);
+      coreMesh.scale.setScalar(0.34);
+      coreMesh.position.z = 0.02;
+      grp.add(haloMesh, coreMesh);
+      grp.visible = false;
+      this.scene.add(grp);
+      return { grp, halo, core };
+    };
+    const g1 = makeGlow();
+    this.exitGlow = g1.grp;
+    this.exitGlowHalo = g1.halo;
+    this.exitGlowCore = g1.core;
+    const g2 = makeGlow();
+    this.exitTwinGlow = g2.grp;
+    this.exitTwinGlowHalo = g2.halo;
+    this.exitTwinGlowCore = g2.core;
   }
 
   public resize(): void {
@@ -480,6 +601,7 @@ export class SceneManager {
     this.tetherBendVel = 0;
     this.particles.clear();
     this.clearWavePulses();
+    this.clearPortalExit();
     this.corridorBlend = 0;
     this.mirrorBlend = 0;
   }
@@ -568,8 +690,323 @@ export class SceneManager {
       startScale,
       endScale,
       startOpacity,
-      kind
+      kind,
+      sx: 1
     });
+  }
+
+  /**
+   * Portal-pass FX pulse (additive): a shockwave ring or a flash disc lying in the plane rotated `rotY` about Y
+   * (the doorway's own plane; 0 = facing the camera). Scales are radii; `delay` staggers rings in a burst.
+   */
+  private spawnPortalPulse(
+    kind: 'portal_ring' | 'portal_disc',
+    x: number,
+    y: number,
+    z: number,
+    color: number,
+    rotY: number,
+    sx: number,
+    duration: number,
+    startScale: number,
+    endScale: number,
+    startOpacity: number,
+    delay = 0
+  ): void {
+    const mat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const mesh = new THREE.Mesh(kind === 'portal_ring' ? this.portalRingGeom : this.portalDiscGeom, mat);
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = rotY;
+    mesh.scale.set(startScale * sx, startScale, startScale);
+    mesh.visible = delay <= 0;
+    this.waveFxGroup.add(mesh);
+    this.wavePulses.push({
+      mesh,
+      mat,
+      age: -delay,
+      duration,
+      startScale,
+      endScale,
+      startOpacity,
+      kind,
+      sx
+    });
+  }
+
+  private gateColor(item: LevelItem, era: EraId): number {
+    if (era === 1) return 0xffffff;
+    if (item.gateKind === 'twin_shift' || item.gateKind === 'mirror_sync') {
+      return twinModeColor(item.twinDelay ?? (item.gateKind === 'mirror_sync' ? 1 : 0));
+    }
+    return GATE_COLORS[item.gateKind ?? 'chapter_aperture'] ?? 0xffffff;
+  }
+
+  /** World-space portal frame of a gate (mirrors the geometry choices in createItemVisual). */
+  private portalInfo(item: LevelItem, era: EraId, mesh: THREE.Object3D): PortalInfo {
+    const k = item.gateKind;
+    const aperture = k === 'chapter_aperture';
+    let y: number;
+    let r: number;
+    let rotY = era === 2 ? -Math.PI * 0.36 : -Math.PI * 0.42;
+    let sx = 0.78;
+    let color = this.gateColor(item, era);
+    let twinColor: number | undefined;
+    if (k === 'double_slit' || k === 'observer_gate') {
+      const bottom = item.requireAperture ? item.y : k === 'double_slit' ? 0 : 0.45;
+      const top = item.requireAperture ? item.y + item.h : k === 'double_slit' ? 6.2 : 5.95;
+      y = (bottom + top) * 0.5;
+      r = (top - bottom) * 0.46;
+      sx = 0.6;
+    } else if (k === 'z_unfold' && item.requireAperture) {
+      // Ch III 3-lane corridor exit arch: spans Z, so its plane is Y/Z
+      y = item.y + item.h * 0.5;
+      r = item.h * 0.5;
+      rotY = Math.PI / 2;
+      sx = 1.25;
+    } else {
+      y = mesh.position.y;
+      const ringTall = item.requireAperture
+        ? Math.min(item.h * 0.96, aperture ? 4.2 : 2.85)
+        : aperture
+          ? 4.8
+          : 3.2;
+      r = ringTall * 0.42;
+      if (era === 4 && aperture) {
+        rotY = -Math.PI * 0.37;
+        color = 0xffc84a;
+        twinColor = 0xff9cc8;
+      }
+    }
+    return { x: item.x + item.w * 0.5, y, z: mesh.position.z, r, rotY, sx, color, twinColor };
+  }
+
+  /** The shared "I went through something" FX at one portal centre (cy) for a body passing at bodyY. */
+  private emitPortalPass(P: PortalInfo, cy: number, color: number, bodyY: number, bodyZ: number, sparks: number): void {
+    // Shockwave in the portal's own plane + a brief surge across its field
+    this.spawnPortalPulse('portal_ring', P.x, cy, P.z, color, P.rotY, P.sx, 0.5, P.r * 1.0, P.r * 2.7, 0.95);
+    this.spawnPortalPulse('portal_ring', P.x, cy, P.z, 0xffffff, P.rotY, P.sx, 0.36, P.r * 0.9, P.r * 1.75, 0.65, 0.05);
+    this.spawnPortalPulse('portal_disc', P.x, cy, P.z, color, P.rotY, P.sx, 0.3, P.r * 0.92, P.r * 1.06, 0.5);
+    // Camera-facing ripple around the body, so the pass reads even where the doorway is seen edge-on
+    this.spawnPortalPulse('portal_ring', P.x, bodyY, bodyZ + 0.15, color, 0, 1, 0.42, 0.45, 2.3, 0.55);
+    // Sparks pulled through along the travel direction
+    this.particles.spray(P.x + 0.15, bodyY, bodyZ, sparks, color, 12, 0.5, 0.15, 0.45);
+    this.particles.spray(P.x + 0.15, bodyY, bodyZ, Math.round(sparks * 0.4), 0xffffff, 16, 0.3, 0.1, 0.3);
+  }
+
+  private portalPassFx(v: ItemVisual, era: EraId, hero: HeroState | undefined): void {
+    const P = v.portal;
+    if (!P) return;
+    v.passAge = 0;
+    const rm = this.reducedMotion;
+    const bodyY = hero ? hero.y + 0.5 : P.y;
+    const bodyZ = hero ? hero.z : P.z;
+    this.emitPortalPass(P, P.y, P.color, bodyY, bodyZ, 24);
+    // Ch IV duet: the twin goes through the rose reflection of the same portal under the glass.
+    if (era === 4 && hero?.mirrorActive) {
+      this.emitPortalPass(P, -P.y, 0xff9cc8, hero.mirrorY + 0.5, bodyZ, 16);
+    }
+    this.addShake(rm ? 0.03 : 0.08);
+    this.triggerFlash(rm ? 0.05 : 0.14);
+    if (!rm) this.portalFovPunch = Math.max(this.portalFovPunch, 3.2);
+  }
+
+  // ---- chapter exit: drawn into the final portal ------------------------------------------------
+
+  /** Start drawing the hero (and the Ch IV twin) into the final portal. Returns the portal centre. */
+  public beginPortalExit(item: LevelItem | null, hero: HeroState, visualEra: EraId): { x: number; y: number; z: number } {
+    this.clearPortalExit();
+    const v = item ? (this.visualById.get(item.id) ?? null) : null;
+    const P = this.exitPortal;
+    if (v?.portal) {
+      Object.assign(P, v.portal);
+    } else {
+      P.x = hero.x + 1.1;
+      P.y = hero.y + 0.5;
+      P.z = hero.z;
+      P.r = 1.6;
+      P.rotY = -Math.PI * 0.42;
+      P.sx = 0.78;
+      P.color = 0xffffff;
+      P.twinColor = undefined;
+    }
+    this.exitVisual = v;
+    this.exitState = EXIT_FLYING;
+    this.exitMirror = visualEra === 4 && hero.mirrorActive;
+    this.exitAccent = P.color === 0xffffff ? this.getPalette(visualEra).accent : P.color;
+
+    // Contact: the portal catches the light
+    const rm = this.reducedMotion;
+    this.spawnPortalPulse('portal_ring', P.x, P.y, P.z, this.exitAccent, P.rotY, P.sx, 0.45, P.r, P.r * 2.0, 0.8);
+    this.spawnPortalPulse('portal_disc', P.x, P.y, P.z, this.exitAccent, P.rotY, P.sx, 0.35, P.r * 0.95, P.r * 1.05, 0.45);
+    if (this.exitMirror) {
+      const tc = P.twinColor ?? 0xff9cc8;
+      this.spawnPortalPulse('portal_ring', P.x, -P.y, P.z, tc, P.rotY, P.sx, 0.45, P.r, P.r * 2.0, 0.7);
+      this.spawnPortalPulse('portal_disc', P.x, -P.y, P.z, tc, P.rotY, P.sx, 0.35, P.r * 0.95, P.r * 1.05, 0.4);
+    }
+    this.triggerFlash(rm ? 0.06 : 0.18);
+    this.addShake(rm ? 0.03 : 0.1);
+    return { x: P.x, y: P.y, z: P.z };
+  }
+
+  /** Fly-in progress (0..1), driven by main.ts while it moves the hero into the portal. */
+  public setPortalExitProgress(u: number): void {
+    if (this.exitState === EXIT_FLYING) this.exitU = Math.max(0, Math.min(1, u));
+  }
+
+  /** The hero is in: the portal releases the big burst and collapses. */
+  public releasePortalExit(): void {
+    if (this.exitState !== EXIT_FLYING) return;
+    this.exitState = EXIT_RELEASED;
+    this.exitAge = 0;
+    this.exitU = 1;
+    const P = this.exitPortal;
+    const rm = this.reducedMotion;
+    this.emitExitBurst(P.y, this.exitAccent, 1);
+    if (this.exitMirror) this.emitExitBurst(-P.y, P.twinColor ?? 0xff9cc8, 0.7);
+    this.triggerFlash(rm ? 0.3 : 0.8);
+    this.addShake(rm ? 0.06 : 0.45);
+    this.exitFlare = rm ? 0.45 : 1.0;
+    this.exitFlarePos.set(P.x, this.exitMirror ? 0 : P.y, P.z);
+    this.exitFlareTint.setHex(this.exitAccent).lerp(this.flareWhite, 0.35);
+    if (!rm) this.exitFovPunch = 7;
+  }
+
+  private emitExitBurst(cy: number, color: number, k: number): void {
+    const P = this.exitPortal;
+    const r = P.r;
+    // Shockwaves in the portal's plane (staggered), then camera-facing ones that sweep the whole frame
+    this.spawnPortalPulse('portal_ring', P.x, cy, P.z, color, P.rotY, P.sx, 1.0, r, r * 9, 0.95);
+    this.spawnPortalPulse('portal_ring', P.x, cy, P.z, 0xffffff, P.rotY, P.sx, 0.75, r * 0.8, r * 6, 0.8, 0.06);
+    this.spawnPortalPulse('portal_ring', P.x, cy, P.z, color, P.rotY, P.sx, 1.3, r, r * 13, 0.6, 0.16);
+    this.spawnPortalPulse('portal_disc', P.x, cy, P.z, color, P.rotY, P.sx, 0.5, r * 0.9, r * 1.5, 0.85);
+    this.spawnPortalPulse('portal_ring', P.x, cy, P.z + 0.3, color, 0, 1, 1.1, 0.6, 15 * k, 0.85);
+    this.spawnPortalPulse('portal_ring', P.x, cy, P.z + 0.3, 0xffffff, 0, 1, 0.6, 0.4, 8 * k, 0.7, 0.04);
+    // Bloom: a soft accent disc and a white-hot core
+    this.spawnPortalPulse('portal_disc', P.x, cy, P.z + 0.35, color, 0, 1, 0.55, 0.5, 4.5 * k, 0.75);
+    this.spawnPortalPulse('portal_disc', P.x, cy, P.z + 0.4, 0xffffff, 0, 1, 0.3, 0.3, 1.8 * k, 0.75);
+    this.particles.burst(P.x, cy, P.z, Math.round(64 * k), color, 15, 0.26, 1.0);
+    this.particles.burst(P.x, cy, P.z, Math.round(30 * k), 0xffffff, 10, 0.18, 0.8);
+    // The release streams on through the portal, along the direction of travel
+    this.particles.spray(P.x + 0.2, cy, P.z, Math.round(40 * k), color, 20, r * 0.8, 0.2, 0.8);
+  }
+
+  private clearPortalExit(): void {
+    if (this.exitVisual?.doorways) for (const d of this.exitVisual.doorways) d.scale.setScalar(1);
+    this.exitVisual = null;
+    this.exitState = EXIT_NONE;
+    this.exitU = 0;
+    this.exitAge = 0;
+    this.exitSpin = 0;
+    this.exitImplodeTimer = 0;
+    this.exitChargeRings = 0;
+    this.exitFocus = 0;
+    this.exitFlare = 0;
+    this.exitFovPunch = 0;
+    this.exitMirror = false;
+    this.exitGlow.visible = false;
+    this.exitTwinGlow.visible = false;
+    this.heroLight.intensity = this.heroLightBase;
+    this.waveRibbon.absorbScale = 1;
+    this.waveRibbon.absorbPull = 0;
+    this.twinRibbon.absorbScale = 1;
+    this.twinRibbon.absorbPull = 0;
+  }
+
+  /** Hero (and twin) size while being drawn in (1 = normal). */
+  private exitShrink(): number {
+    if (this.exitState === EXIT_FLYING) return 1 - 0.94 * smooth01((this.exitU - 0.12) / 0.88);
+    return this.exitState === EXIT_RELEASED ? 0 : 1;
+  }
+
+  /** Scale of the exit portal's rings: charging while the hero is drawn in, then flare and collapse. */
+  private exitDoorScale(time: number): number {
+    if (this.exitState === EXIT_FLYING) {
+      const u = this.exitU;
+      return 1 + 0.12 * u + 0.035 * Math.sin(time * 38) * u;
+    }
+    const b = this.exitAge;
+    if (b < 0.09) return 1.12 + 0.5 * (b / 0.09);
+    return Math.max(0.001, 1.62 * (1 - smooth01((b - 0.09) / 0.5)));
+  }
+
+  private updatePortalExit(dt: number, time: number, hero: HeroState): void {
+    if (this.exitState === EXIT_NONE) return;
+    const P = this.exitPortal;
+    const twinCol = P.twinColor ?? 0xff9cc8;
+    const hx = hero.x + 0.5;
+    const hy = hero.y + 0.5;
+    if (this.exitState === EXIT_FLYING) {
+      const u = this.exitU;
+      this.exitFocus = Math.min(1, this.exitFocus + dt / 0.6);
+      this.exitSpin += dt * (3 + 22 * u * u);
+      const shrink = this.exitShrink();
+      const pull = Math.min(1, dt * (2 + 16 * u));
+      this.waveRibbon.absorbScale = shrink;
+      this.waveRibbon.absorbPull = pull;
+      this.twinRibbon.absorbScale = shrink;
+      this.twinRibbon.absorbPull = pull;
+
+      // Light drawn into the portal from all around
+      this.exitImplodeTimer += dt;
+      while (this.exitImplodeTimer >= 0.035) {
+        this.exitImplodeTimer -= 0.035;
+        this.particles.implode(P.x, P.y, P.z + 0.2, 2, this.exitAccent, P.r * 2.2, 0.14, 0.38);
+        if (this.exitMirror) this.particles.implode(P.x, -P.y, P.z + 0.2, 1, twinCol, P.r * 2.2, 0.13, 0.38);
+      }
+      // Three rings contracting into the aperture over the fly-in
+      const want = Math.min(3, Math.floor(u * 3) + 1);
+      while (this.exitChargeRings < want) {
+        this.exitChargeRings++;
+        this.spawnPortalPulse('portal_ring', P.x, P.y, P.z, this.exitAccent, P.rotY, P.sx, 0.45, P.r * 2.6, P.r * 0.85, 0.75);
+        if (this.exitMirror) {
+          this.spawnPortalPulse('portal_ring', P.x, -P.y, P.z, twinCol, P.rotY, P.sx, 0.45, P.r * 2.6, P.r * 0.85, 0.6);
+        }
+      }
+
+      // The hero becomes a point of light
+      const g = smooth01(u / 0.85);
+      const flick = 0.07 * Math.sin(time * 31) * g;
+      this.exitGlow.visible = true;
+      this.exitGlow.position.set(hx, hy, hero.z + 0.6);
+      this.exitGlow.scale.setScalar(0.45 + 0.85 * g + flick);
+      this.exitGlowHalo.color.setHex(this.exitAccent);
+      this.exitGlowHalo.opacity = 0.16 + 0.5 * g;
+      this.exitGlowCore.opacity = 0.3 + 0.7 * g;
+      this.heroLight.intensity = this.heroLightBase + 7 * g;
+      this.exitTwinGlow.visible = this.exitMirror;
+      if (this.exitMirror) {
+        this.exitTwinGlow.position.set(hx, hero.mirrorY + 0.5, hero.z + 0.6);
+        this.exitTwinGlow.scale.setScalar(0.45 + 0.8 * g + flick);
+        this.exitTwinGlowHalo.color.setHex(twinCol);
+        this.exitTwinGlowHalo.opacity = 0.14 + 0.45 * g;
+        this.exitTwinGlowCore.opacity = 0.25 + 0.65 * g;
+      }
+    } else {
+      this.exitAge += dt;
+      const b = this.exitAge;
+      // The point of light blooms out with the release, then is gone
+      const f = Math.max(0, 1 - b / 0.35);
+      this.exitGlow.visible = f > 0;
+      this.exitGlow.scale.setScalar(1.6 + 7 * b);
+      this.exitGlowHalo.opacity = 0.66 * f;
+      this.exitGlowCore.opacity = f;
+      this.exitTwinGlow.visible = this.exitMirror && f > 0;
+      this.exitTwinGlow.scale.setScalar(1.5 + 6 * b);
+      this.exitTwinGlowHalo.opacity = 0.6 * f;
+      this.exitTwinGlowCore.opacity = 0.9 * f;
+      this.heroLight.intensity = this.heroLightBase + 7 * Math.max(0, 1 - b / 0.5);
+      this.waveRibbon.absorbScale = 0;
+      this.twinRibbon.absorbScale = 0;
+    }
+    this.exitFlare = Math.max(0, this.exitFlare - dt * 1.1);
+    this.exitFovPunch *= Math.exp(-dt * 3.2);
   }
 
   public clearCheckpoints(): void {
@@ -600,6 +1037,7 @@ export class SceneManager {
     this.visualById.clear();
     this.waveRibbon.reset();
     this.twinRibbon.reset();
+    this.clearPortalExit();
     this.collapseWho = null;
     this.particles.clear();
     this.clearWavePulses();
@@ -689,8 +1127,17 @@ export class SceneManager {
         baseY: built.mesh.position.y,
         ySign: twinSpace ? -1 : 1,
         iris: built.mesh.userData.irisFx as RetinaAperture | undefined,
-        cue: built.mesh.userData.cueFx as CueFx | undefined
+        cue: built.mesh.userData.cueFx as CueFx | undefined,
+        passAge: -1
       };
+      if (item.kind === 'gate') {
+        v.portal = this.portalInfo(item, visualEra, built.mesh);
+        const doors: THREE.Object3D[] = [];
+        built.mesh.traverse((o) => {
+          if (o.userData.isDoorway) doors.push(o);
+        });
+        v.doorways = doors;
+      }
 
       // hiddenUntilNear: collect every material once (iris gates fade through their own uniforms)
       if (item.hiddenUntilNear && !v.iris) {
@@ -714,6 +1161,7 @@ export class SceneManager {
     this.ambient.intensity = visualEra === 1 ? 1.0 : visualEra >= 4 ? 0.58 : 0.8;
     this.sunLight.intensity = visualEra === 1 ? 0.2 : visualEra >= 4 ? 1.5 : 1.1;
     this.heroLight.intensity = visualEra >= 4 ? 4.0 : 0.0;
+    this.heroLightBase = this.heroLight.intensity;
     // Warm gold key light in the 2024 Retina (a cyan highlight on the obsidian glass read as a stray object)
     this.heroLight.color.setHex(visualEra === 4 ? 0xffc870 : 0x5ef2ff);
     this.styleHero(visualEra);
@@ -1619,31 +2067,9 @@ export class SceneManager {
     }
 
     if (item.kind === 'gate') {
-      const colMap: Record<string, number> = {
-        double_slit: 0x5ef2ff,
-        observer_gate: 0xffd24c,
-        trace_b: 0xc078ff,
-        trace_a: 0x44ff99,
-        invert_y: 0x33ddff,
-        restore_y: 0xffd24c,
-        z_fold: 0x00f0ff,
-        z_unfold: 0xff8833,
-        mirror_sync: 0xffb84d,
-        mirror_end: 0x5ef2ff,
-        twin_shift: 0xffc84a,
-        overclock: 0xff8833,
-        normal_clock: 0x88ffaa,
-        rift_auto: 0xffffff,
-        chapter_aperture: 0xffffff
-      };
       const isTwinGate = item.gateKind === 'twin_shift' || item.gateKind === 'mirror_sync';
       const twinGateDelay = item.twinDelay ?? (item.gateKind === 'mirror_sync' ? 1 : 0);
-      const col =
-        era === 1
-          ? 0xffffff
-          : isTwinGate
-            ? twinModeColor(twinGateDelay)
-            : (colMap[item.gateKind ?? 'chapter_aperture'] ?? 0xffffff);
+      const col = this.gateColor(item, era);
       const grp = new THREE.Group();
       const tall = item.gateKind === 'chapter_aperture' ? 4.8 : 3.2;
 
@@ -1853,6 +2279,7 @@ export class SceneManager {
         // True 3D portal doorway oriented along the +X travel axis (facing the approaching player, NOT flat toward camera!)
         const doorway = new THREE.Group();
         doorway.rotation.y = era === 2 ? -Math.PI * 0.36 : -Math.PI * 0.42;
+        doorway.userData.isDoorway = true;
 
         if (era === 1) {
           // Ch I (1974 CRT): Stark monochrome phosphor oscilloscope doorway ring
@@ -2287,7 +2714,7 @@ export class SceneManager {
     return null;
   }
 
-  public processEvents(events: SimEvent[], visualEra: EraId): void {
+  public processEvents(events: SimEvent[], visualEra: EraId, hero?: HeroState): void {
     const pal = this.getPalette(visualEra);
     for (const ev of events) {
       const z = ev.z ?? 0;
@@ -2324,6 +2751,13 @@ export class SceneManager {
           this.particles.burst(ev.x + 0.5, ev.y + 0.5, z, 22, 0x5ef2ff, 9.0, 0.2, 0.55);
           this.addShake(0.2);
           this.triggerFlash(0.28);
+        }
+        // Shared portal-pass FX on top of the bespoke one: the portal flares and a shockwave crosses its plane.
+        for (const v of this.visuals) {
+          if (v.portal && v.item.x === ev.x && v.item.gateKind === ev.detail) {
+            this.portalPassFx(v, visualEra, hero);
+            break;
+          }
         }
       } else if (ev.type === 'iris_pass') {
         // The light enters the eye: the aperture blooms (RetinaAperture flare) and a warm spray of light follows.
@@ -2366,10 +2800,8 @@ export class SceneManager {
         }
         this.addShake(0.5);
         this.triggerFlash(0.4);
-      } else if (ev.type === 'chapter_complete') {
-        this.triggerFlash(0.92);
-        this.addShake(0.3);
       }
+      // 'chapter_complete': main.ts drives the exit fly-in (beginPortalExit / releasePortalExit).
     }
   }
 
@@ -2441,6 +2873,8 @@ export class SceneManager {
     this.skyMat.uniforms.uEpilogue.value = 0.0;
     this.lastTime = time;
     if (hero.alive) this.collapseWho = null;
+    this.updatePortalExit(dt, time, hero);
+    const exitGone = this.exitState === EXIT_RELEASED;
 
     // 1. Hero: Particle Square OR Uncollapsed Wave Ribbon!
     const hx = hero.x + 0.5;
@@ -2450,7 +2884,7 @@ export class SceneManager {
     const blinkHide = hero.invulnTimer > 0 && Math.floor(time * 24) % 2 === 1;
     // When the Echo Twin collapses, the hero stays frozen in view while the twin fractures.
     this.heroGroup.visible =
-      (hero.alive || (this.collapseWho === 'twin' && hero.mirrorActive)) && !hero.waveForm && !blinkHide;
+      (hero.alive || (this.collapseWho === 'twin' && hero.mirrorActive)) && !hero.waveForm && !blinkHide && !exitGone;
     this.heroRailGlow.visible = hero.alive && visualEra === 2 && !hero.waveForm;
 
     if (hero.alive) {
@@ -2458,6 +2892,11 @@ export class SceneManager {
       this.heroGroup.rotation.z = hero.inCorridor3D ? 0 : hero.rotation;
       this.heroGroup.rotation.x = hero.inCorridor3D ? -hero.rotation * 0.5 : 0;
       this.heroGroup.scale.set(hero.scaleX, hero.scaleY, 1);
+      if (this.exitState === EXIT_FLYING) {
+        // Drawn into the final portal: spinning faster and faster as it shrinks into a point of light
+        this.heroGroup.scale.multiplyScalar(this.exitShrink());
+        this.heroGroup.rotation.z += this.exitSpin;
+      }
       this.shieldMesh.visible = hero.shieldCharges > 0;
       if (this.shieldMesh.visible) this.shieldMesh.rotation.y = time * 2.2;
 
@@ -2499,7 +2938,7 @@ export class SceneManager {
               : 0xc088ff;
       const audioPulse = Math.min(1, spectrum.bass * 0.65 + spectrum.mid * 0.35);
       this.waveRibbon.update(
-        hero.waveForm && !blinkHide,
+        hero.waveForm && !blinkHide && !exitGone,
         hx,
         hy,
         hz,
@@ -2511,7 +2950,7 @@ export class SceneManager {
       );
 
       this.trailTimer += dt;
-      if (!hero.waveForm && this.trailTimer >= 0.028) {
+      if (!hero.waveForm && !exitGone && this.trailTimer >= 0.028) {
         this.trailTimer = 0;
         this.particles.trail(hero.x, hero.y + 0.45, hz, visualEra);
       }
@@ -2529,6 +2968,8 @@ export class SceneManager {
     for (let i = this.wavePulses.length - 1; i >= 0; i--) {
       const fx = this.wavePulses[i];
       fx.age += dt;
+      if (fx.age < 0) continue; // staggered (delayed) pulse not started yet
+      fx.mesh.visible = true;
       const p = Math.min(1, fx.age / fx.duration);
       if (p >= 1) {
         this.waveFxGroup.remove(fx.mesh);
@@ -2540,6 +2981,11 @@ export class SceneManager {
       if (fx.kind === 'beam_flash') {
         fx.mesh.scale.set(1.0 + (1 - p) * 0.75, 1.0, 1.0);
         fx.mat.opacity = fx.startOpacity * (1 - p);
+      } else if (fx.kind === 'portal_ring' || fx.kind === 'portal_disc') {
+        const e = 1 - (1 - p) * (1 - p) * (1 - p);
+        const s = fx.startScale + (fx.endScale - fx.startScale) * e;
+        fx.mesh.scale.set(s * fx.sx, s, s);
+        fx.mat.opacity = fx.startOpacity * (fx.kind === 'portal_disc' ? (1 - p) * (1 - p) : Math.pow(1 - p, 1.4));
       } else {
         const s = fx.startScale + (fx.endScale - fx.startScale) * ease;
         fx.mesh.scale.setScalar(s);
@@ -2782,6 +3228,24 @@ export class SceneManager {
         } else {
           v.mesh.scale.set(1.0 + spectrum.bass * 0.12, 1.0 + spectrum.bass * 0.12, 1);
         }
+        // Portal pass: the ring flares open (fast attack) and settles back in ~0.5 s.
+        let pop = 0;
+        if (v.passAge >= 0) {
+          v.passAge += dt;
+          const a = v.passAge;
+          pop = a < 0.07 ? a / 0.07 : Math.exp(-(a - 0.07) * 7.5);
+          if (a > 0.75) {
+            v.passAge = -1;
+            pop = 0;
+          }
+        }
+        const doorScale = v === this.exitVisual ? this.exitDoorScale(time) : 1 + 0.3 * pop;
+        if (v.doorways && v.doorways.length > 0) {
+          for (const d of v.doorways) d.scale.setScalar(doorScale);
+        } else if (doorScale !== 1) {
+          v.mesh.scale.x *= doorScale;
+          v.mesh.scale.z *= doorScale;
+        }
       }
 
       if (it.realityMask && it.realityMask !== 'any') {
@@ -2854,6 +3318,15 @@ export class SceneManager {
       flareNdc.copy(this.irisFlarePos).project(this.camera);
       if (flareNdc.z < 1) lensFlare = this.irisFlare;
     }
+    // Chapter exit release: the same lens flare, tinted to the portal's accent, at the portal centre.
+    let flareTint: THREE.Color | undefined;
+    if (this.exitFlare > 0.001 && this.exitFlare > lensFlare) {
+      flareNdc.copy(this.exitFlarePos).project(this.camera);
+      if (flareNdc.z < 1) {
+        lensFlare = this.exitFlare;
+        flareTint = this.exitFlareTint;
+      }
+    }
 
     this.post.render(this.scene, this.camera, {
       time,
@@ -2866,7 +3339,8 @@ export class SceneManager {
       viewportTilt,
       lensFlare,
       lensFlareX: flareNdc.x * 0.5 + 0.5,
-      lensFlareY: flareNdc.y * 0.5 + 0.5
+      lensFlareY: flareNdc.y * 0.5 + 0.5,
+      lensFlareTint: flareTint
     });
   }
 
@@ -2892,6 +3366,7 @@ export class SceneManager {
       // A touch more open than the mirror_sync doorway (-0.42 PI) so both apertures still read as rings at the
       // crossing, where the camera (ahead of the hero) sees them nearly edge-on.
       doorway.rotation.y = -Math.PI * 0.37;
+      doorway.userData.isDoorway = true;
       const bezel = new THREE.Mesh(
         new THREE.TorusGeometry(ringTall * 0.46, 0.15, 12, 40),
         new THREE.MeshStandardMaterial({
@@ -3331,9 +3806,12 @@ export class SceneManager {
     const beatPulse = Math.exp(-beatPhase * 6);
 
     // Particle-form twin (before the mirror_sync gate, era 4 keeps a faint true reflection of the hero)
-    const showBox = active
-      ? !twinDead && !hero.waveForm
-      : visualEra === 4 && hero.alive && !hero.waveForm;
+    const exitGone = this.exitState === EXIT_RELEASED;
+    const showBox = exitGone
+      ? false
+      : active
+        ? !twinDead && !hero.waveForm
+        : visualEra === 4 && hero.alive && !hero.waveForm;
     this.mirrorGroup.visible = showBox;
     const ty = active ? hero.mirrorY + 0.5 : -hero.y - 0.5;
     if (showBox) {
@@ -3341,6 +3819,11 @@ export class SceneManager {
       if (active) {
         this.mirrorGroup.rotation.z = -hero.twinRotation;
         this.mirrorGroup.scale.set(1, 1, 1);
+        if (this.exitState === EXIT_FLYING) {
+          // The twin is drawn into the rose half of the exit portal, mirroring the hero
+          this.mirrorGroup.scale.setScalar(this.exitShrink());
+          this.mirrorGroup.rotation.z -= this.exitSpin;
+        }
       } else {
         this.mirrorGroup.rotation.z = -hero.rotation;
         this.mirrorGroup.scale.set(hero.scaleX, hero.scaleY, 1);
@@ -3367,7 +3850,7 @@ export class SceneManager {
     // Wave-form twin: mirrored rose-gold ribbon under the glass
     const audioPulse = Math.min(1, spectrum.bass * 0.65 + spectrum.mid * 0.35);
     this.twinRibbon.update(
-      active && hero.waveForm && hero.alive,
+      active && hero.waveForm && hero.alive && !exitGone,
       hx,
       ty,
       hz,
@@ -3379,7 +3862,7 @@ export class SceneManager {
     );
 
     // Resonance tether
-    const showTether = active && hero.alive;
+    const showTether = active && hero.alive && !exitGone;
     this.mirrorTether.visible = showTether;
     if (!showTether) return;
 
@@ -3578,6 +4061,24 @@ export class SceneManager {
       fov -= 5.5 * w;
     }
     fov += 6.5 * this.irisFlare;
+
+    // Chapter exit: the camera swings round to look into the final portal (more face-on) while the hero is drawn
+    // in, then holds on it for the release. Ch IV mirror: framed on the glass so both halves stay in view.
+    if (this.exitFocus > 0.001) {
+      const w = smooth01(this.exitFocus);
+      const P = this.exitPortal;
+      const fy = this.exitMirror ? 0.2 : P.y;
+      if (this.corridorBlend <= 0.001) {
+        pos.x += (P.x - 2.6 - pos.x) * w;
+        pos.y += (fy + 0.9 - pos.y) * 0.55 * w;
+        pos.z -= (this.exitMirror ? 1.0 : 2.4) * w;
+      }
+      look.x += (P.x + 0.6 - look.x) * 0.9 * w;
+      look.y += (fy - look.y) * 0.65 * w;
+      fov -= 3 * w;
+    }
+    fov += this.portalFovPunch + this.exitFovPunch;
+    this.portalFovPunch = Math.max(0, this.portalFovPunch - dt * 10);
 
     if (hero.clockBoost > 1.05) fov += (hero.clockBoost - 1.0) * 16;
 

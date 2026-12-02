@@ -36,7 +36,13 @@ const CLOSURE_HANDOFF_SEC = 0.7;
 const CLOSURE_SWAP_SEC = 0.35; // when the target screen is shown during hand-off
 const CLOSURE_MIN_ADVANCE_GAP = 0.25;
 
-type UiState = 'title' | 'interlude' | 'playing' | 'epilogue' | 'closure';
+// Chapter-end fly-in: the hero is drawn into the final portal, the portal releases, then the closure fades in.
+const FINISH_FLY_SEC = 0.95;
+const FINISH_CLOSURE_DELAY_SEC = 0.4; // after the release (the overlay's own 1.2 s fade overlaps the burst)
+const FINISH_FLY_SEC_REDUCED = 0.5;
+const FINISH_CLOSURE_DELAY_SEC_REDUCED = 0.2;
+
+type UiState = 'title' | 'interlude' | 'playing' | 'finishing' | 'epilogue' | 'closure';
 type ClosurePhase = 'exit' | 'card' | 'handoff';
 type ClosureTarget = { kind: 'interlude'; era: EraId } | { kind: 'epilogue' } | { kind: 'advanced' };
 
@@ -69,6 +75,21 @@ class LightAtLargeApp {
   private reducedMotion =
     typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /** 'finishing': fly-in into the final portal (hero state is animated here; physics is already finished). */
+  private finish = {
+    t: 0,
+    dur: FINISH_FLY_SEC,
+    closureAt: FINISH_FLY_SEC + FINISH_CLOSURE_DELAY_SEC,
+    released: false,
+    x0: 0,
+    x1: 0,
+    y0: 0,
+    y1: 0,
+    twinY0: 0,
+    mirror: false,
+    ease: 6
+  };
+
   private chapter: CompiledChapter;
   private checkpoints: CheckpointState[] = [];
   private autoCpTimer = 0;
@@ -96,6 +117,7 @@ class LightAtLargeApp {
     this.ghost = new GhostRecorder();
     this.synth = new SynthEngine();
     this.scene = new SceneManager(this.canvas);
+    this.scene.reducedMotion = this.reducedMotion;
 
     this.hud = new HudManager(hudRoot, {
       onBeginWalk: () => this.beginWalk(),
@@ -196,7 +218,7 @@ class LightAtLargeApp {
   }
 
   // ---- chapter-end closure ------------------------------------------
-  private beginClosure(): void {
+  private beginClosure(fromPortal = false): void {
     const era = this.currentEra;
     const walkNext = this.playMode === 'walk' && era < 6;
     this.closureEra = era;
@@ -221,9 +243,70 @@ class LightAtLargeApp {
     this.closureSinceAdvance = 0;
     this.clearInput();
 
-    this.scene.triggerFlash(0.35);
+    if (!fromPortal) this.scene.triggerFlash(0.35);
     this.synth.fadeOutMaster(this.reducedMotion ? 0.5 : CLOSURE_MUSIC_FADE_SEC);
     this.hud.showClosure(era, stats, this.reducedMotion);
+  }
+
+  /**
+   * The hero touched the final portal (or ran past the chapter end): instead of stopping dead, it is drawn into
+   * the portal (~1 s), the portal releases a big burst, and only then does the closure fade in.
+   */
+  private beginFinishing(): void {
+    const h = this.physics.hero;
+    const aperture = this.chapter.items.find((i) => i.kind === 'gate' && i.gateKind === 'chapter_aperture') ?? null;
+    const c = this.scene.beginPortalExit(aperture, h, this.effectiveVisualEra());
+    const f = this.finish;
+    const rm = this.reducedMotion;
+    f.t = 0;
+    f.dur = rm ? FINISH_FLY_SEC_REDUCED : FINISH_FLY_SEC;
+    f.closureAt = f.dur + (rm ? FINISH_CLOSURE_DELAY_SEC_REDUCED : FINISH_CLOSURE_DELAY_SEC);
+    f.released = false;
+    f.x0 = h.x;
+    f.y0 = h.y;
+    // Rendered body centre = (x + 0.5, y + 0.5): end at the aperture's centre height, just past its plane: the hero
+    // keeps moving a little beyond the plane while it shrinks to a point, so it reads as flying INTO the portal.
+    f.x1 = Math.max(h.x + 0.6, c.x - 0.5 + 0.9);
+    f.y1 = c.y - 0.5;
+    f.mirror = h.mirrorActive;
+    f.twinY0 = h.twinY;
+    // Ease-out exponent so the fly-in starts at the hero's running speed (then glides to a stop inside the ring).
+    const speed = this.chapter.meta.baseSpeed * h.speedMultiplier;
+    f.ease = Math.max(2, Math.min(10, (speed * f.dur) / Math.max(0.05, f.x1 - f.x0)));
+    this.uiState = 'finishing';
+    this.clearInput();
+  }
+
+  private updateFinishing(dt: number): void {
+    const f = this.finish;
+    const h = this.physics.hero;
+    f.t += dt;
+    const u = Math.min(1, f.t / f.dur);
+    const ex = 1 - Math.pow(1 - u, f.ease);
+    const uy = Math.min(1, u / 0.55);
+    const ey = uy * uy * (3 - 2 * uy);
+    h.x = f.x0 + (f.x1 - f.x0) * ex;
+    h.y = f.y0 + (f.y1 - f.y0) * ey;
+    h.vy *= Math.exp(-dt * 6);
+    if (f.mirror) {
+      // The Echo Twin flies into the rose half under the glass: its bottom mirrors the hero's (twinY = y).
+      h.twinY = f.twinY0 + (f.y1 - f.twinY0) * ey;
+      h.twinVy *= Math.exp(-dt * 6);
+      h.mirrorY = -h.twinY - 1.0;
+    }
+
+    // The music plays on until the closure fades it out.
+    this.physics.musicTime += dt;
+    const steps = this.clock.update(this.physics.musicTime);
+    for (const s of steps) this.synth.triggerStep(s, this.effectiveVisualEra(), h.quantumPhase);
+
+    this.scene.setPortalExitProgress(u);
+    if (!f.released && u >= 1) {
+      f.released = true;
+      this.scene.releasePortalExit();
+      this.synth.playSfx({ type: 'gate', x: h.x, y: h.y, z: h.z, detail: 'chapter_aperture' }, this.effectiveVisualEra(), h.quantumPhase);
+    }
+    if (f.released && f.t >= f.closureAt) this.beginClosure(true);
   }
 
   private updateClosure(dt: number, pressed: boolean): void {
@@ -324,6 +407,7 @@ class LightAtLargeApp {
   }
 
   private openAdvanced(): void {
+    if (this.uiState === 'finishing') this.beginClosure(true);
     if (this.uiState === 'closure') this.finishClosureNow();
     this.advancedOpen = true;
     this.hud.setAdvancedVisible(true, this.uiState === 'playing' || this.uiState === 'interlude');
@@ -468,7 +552,7 @@ class LightAtLargeApp {
 
     const inp = this.input.consume();
 
-    if (inp.menuPressed && this.uiState === 'closure') {
+    if (inp.menuPressed && (this.uiState === 'closure' || this.uiState === 'finishing')) {
       this.openAdvanced();
     } else if (inp.menuPressed) {
       if (this.advancedOpen) this.closeAdvanced();
@@ -480,6 +564,9 @@ class LightAtLargeApp {
         this.physics.hero.x = (this.realTime * 4.0) % Math.max(20, this.chapter.lengthX * 0.45);
         this.physics.hero.y = 0;
         if (inp.primaryPressed) this.beginWalk();
+      } else if (this.uiState === 'finishing') {
+        // Input is ignored while the hero is drawn into the final portal (Esc / menu is handled above).
+        this.updateFinishing(rawDt);
       } else if (this.uiState === 'closure') {
         this.updateClosure(rawDt, inp.primaryPressed);
       } else if (this.uiState === 'interlude') {
@@ -621,10 +708,10 @@ class LightAtLargeApp {
       if (ev.type === 'chapter_complete') {
         this.bestProgress[this.currentEra] = 1.0;
         this.ghost.commitIfBest(this.currentEra);
-        this.beginClosure();
+        this.beginFinishing();
       }
     }
-    this.scene.processEvents(events, this.effectiveVisualEra());
+    this.scene.processEvents(events, this.effectiveVisualEra(), h);
 
     if (!h.alive && h.deathTimer >= COLLAPSE_RESPAWN_DELAY) {
       this.restartAttempt(true);
