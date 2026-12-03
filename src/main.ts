@@ -26,7 +26,6 @@ const FIXED_DT = 1 / 120;
 const COLLAPSE_RESPAWN_DELAY = 0.42;
 const AUTO_CHECKPOINT_SEC = 6.5;
 const INTERLUDE_GUARD_SEC = 0.5;
-const CLOSURE_AUTO_SEC = 5; // auto-continue this long after the closure question appears
 const CLOSURE_MIN_ADVANCE_GAP = 0.25;
 /** Upper bound on fixed steps for a URL fast-forward (a stuck route must not hang the tab). */
 const SEEK_MAX_STEPS = 200_000;
@@ -34,41 +33,59 @@ const SEEK_MAX_STEPS = 200_000;
 /**
  * Timings (seconds) that have a reduced-motion variant — all of them live here.
  * closure*: chapter-end closure card. finish*: fly-in into the final portal, then the delay
- * (after the portal's release) before the closure fades in — the overlay's own 1.2 s fade overlaps the burst.
+ * (after the portal's release) before the closure fades in — the overlay's own 2 s fade overlaps the burst.
+ * ambience* / musicFadeIn: interlude ambience (starts under the closure) and the chapter music's return on play.
  */
 interface Timings {
+  /** Closure overlay fade-in; the card text starts once it is in. */
   closureExit: number;
+  /** The beat-locked music keeps playing (muffled, fading) this long into the closure. */
   closureMusicFade: number;
   closureGuard: number;
+  /** Whole fade-through-black hand-off (card text out → overlay out → target state). */
   closureHandoff: number;
-  /** When, during the hand-off, the target screen is revealed beneath the fading closure overlay. */
+  /** When, during the hand-off, the target is built beneath the still-opaque overlay and the overlay starts to fade. */
   closureSwap: number;
+  ambienceDelay: number;
+  ambienceFadeIn: number;
+  ambienceFadeOut: number;
+  musicFadeIn: number;
   finishFly: number;
   finishClosureDelay: number;
   grandFinale: number;
 }
 const TIMINGS: Record<'full' | 'reduced', Timings> = {
   full: {
-    closureExit: 1.4,
-    closureMusicFade: 1.5,
+    closureExit: 2.0,
+    closureMusicFade: 2.6,
     closureGuard: 1.2,
-    closureHandoff: 0.7,
-    closureSwap: 0.35,
+    closureHandoff: 2.2,
+    closureSwap: 1.0,
+    ambienceDelay: 0.8,
+    ambienceFadeIn: 3.0,
+    ambienceFadeOut: 1.5,
+    musicFadeIn: 1.0,
     finishFly: 0.95,
     finishClosureDelay: 0.4,
     grandFinale: 8.6
   },
   reduced: {
     closureExit: 0.5,
-    closureMusicFade: 0.5,
+    closureMusicFade: 1.2,
     closureGuard: 0.6,
-    closureHandoff: 0.3,
-    closureSwap: 0.15,
+    closureHandoff: 0.6,
+    closureSwap: 0.2,
+    ambienceDelay: 0.2,
+    ambienceFadeIn: 1.5,
+    ambienceFadeOut: 0.8,
+    musicFadeIn: 0.5,
     finishFly: 0.5,
     finishClosureDelay: 0.2,
     grandFinale: 3.4
   }
 };
+/** Short ambience fade when leaving the chapter flow (finale, epilogue, URL seek). */
+const AMBIENCE_QUICK_FADE = 0.6;
 
 /** Feeds a headless reference route (scripts/routes/ch<N>.ts) into the live game: URL seek + dev autoplay. */
 interface RouteInput {
@@ -122,7 +139,10 @@ type UiState =
       stats: string | null;
       fromPortal: boolean;
       phase: ClosurePhase;
+      /** Time in the current phase. */
       t: number;
+      /** Total time in the closure (drives the music tail). */
+      age: number;
       sinceAdvance: number;
       /** The target screen has been revealed beneath the overlay. */
       swapped: boolean;
@@ -236,7 +256,10 @@ class LightAtLargeApp {
     this.hud.setAdvancedVisible(false, false);
 
     window.addEventListener('resize', () => this.scene.resize());
-    const unlockAudio = () => this.synth.unlock();
+    const unlockAudio = () => {
+      this.synth.unlock();
+      if (this.ui.name === 'title') this.synth.startInterludeMusic(1, 3);
+    };
     window.addEventListener('pointerdown', unlockAudio);
     window.addEventListener('keydown', unlockAudio);
     this.applyUrlPreview();
@@ -281,37 +304,57 @@ class LightAtLargeApp {
     }
   }
 
-  private enterState(s: UiState, _prev: UiState): void {
+  private enterState(s: UiState, prev: UiState): void {
+    const T = this.timings;
     switch (s.name) {
       case 'title':
         // Title is the full reset: no other overlay may survive under it.
-        this.hud.hideInterlude();
+        // Title plays the calm track in Chapter I colour; it carries on into the Chapter I intro.
+        this.synth.startInterludeMusic(1, 3);
+        this.hud.hideInterlude(true);
         this.hud.hideEpilogue();
         this.hud.hideClosure(true);
         this.hud.setTitleVisible(true);
         break;
       case 'seeking':
-      case 'complete':
+        this.synth.stopInterludeMusic(AMBIENCE_QUICK_FADE);
+        this.hud.setHudVisible(false);
+        break;
+      case 'complete': // the closure's ambience plays on under the Advanced Studio (returnTitle stops it)
         this.hud.setHudVisible(false);
         break;
       case 'interlude':
         this.hud.setHudVisible(false);
-        this.hud.showInterlude(s.era); // idempotent if the closure hand-off already revealed it
+        // Both idempotent: after a closure hand-off the ambience is already playing and the screen already shown.
+        this.synth.startInterludeMusic(s.era, 2);
+        this.hud.showInterlude(s.era, { reduced: this.reducedMotion });
         break;
       case 'playing':
         this.hud.setHudVisible(true);
+        if (prev.name === 'interlude') {
+          this.synth.stopInterludeMusic(T.ambienceFadeOut);
+          this.synth.fadeInMusic(T.musicFadeIn);
+        } else {
+          this.synth.stopInterludeMusic(AMBIENCE_QUICK_FADE);
+        }
         break;
       case 'finishing':
         break;
       case 'finale':
+        this.synth.stopInterludeMusic(AMBIENCE_QUICK_FADE);
         this.hud.setHudVisible(false);
         break;
-      case 'closure':
+      case 'closure': {
         if (!s.fromPortal) this.scene.triggerFlash(0.35);
-        this.synth.fadeOutMaster(this.timings.closureMusicFade);
+        // The music recedes (muffled) while SFX such as the portal burst ring out; the next screen's ambience rises.
+        this.synth.fadeOutMusic(T.closureMusicFade, true);
+        const ambienceEra = s.target.kind === 'interlude' ? s.target.era : s.era;
+        this.synth.startInterludeMusic(ambienceEra, T.ambienceFadeIn, T.ambienceDelay);
         this.hud.showClosure(s.era, s.stats, this.reducedMotion);
         break;
+      }
       case 'epilogue':
+        this.synth.stopInterludeMusic(AMBIENCE_QUICK_FADE);
         this.hud.setHudVisible(false);
         this.hud.showEpilogue(s.attempts); // idempotent if the closure hand-off already revealed it
         break;
@@ -334,10 +377,15 @@ class LightAtLargeApp {
         break;
       case 'interlude':
         // Strictly wait for explicit human input (Space / Enter / Click) — never auto-start!
+        // A press while the screen is still revealing only completes the reveal.
         s.elapsed += dt;
         if (inp.primaryPressed && s.elapsed >= INTERLUDE_GUARD_SEC) {
-          this.transition({ name: 'playing', autoCpTimer: 0 });
-          this.scene.triggerFlash(0.5);
+          if (!this.hud.interludeRevealDone()) {
+            this.hud.completeInterludeReveal();
+          } else {
+            this.transition({ name: 'playing', autoCpTimer: 0 });
+            this.scene.triggerFlash(0.25);
+          }
         }
         break;
       case 'playing':
@@ -397,7 +445,8 @@ class LightAtLargeApp {
     this.transition({ name: 'interlude', era, elapsed: 0 });
   }
 
-  private loadChapter(era: EraId): void {
+  /** `flash` = false when the chapter is built beneath an opaque overlay (closure hand-off). */
+  private loadChapter(era: EraId, flash = true): void {
     this.currentEra = era;
     this.chapter = compileChapter(era);
     this.clock.setBpm(this.chapter.meta.bpm);
@@ -407,7 +456,7 @@ class LightAtLargeApp {
     this.physics.reset(this.zenMode);
     this.ghost.startRun();
     this.scene.buildChapter(this.chapter, this.effectiveVisualEra());
-    this.scene.triggerFlash(0.8);
+    if (flash) this.scene.triggerFlash(0.8);
     this.clearInput();
   }
 
@@ -722,11 +771,7 @@ class LightAtLargeApp {
     }
 
     // The music plays on until the closure fades it out.
-    this.physics.musicTime += dt;
-    const steps = this.clock.update(this.physics.musicTime);
-    const finBeat = this.physics.musicTime / (60 / this.chapter.meta.bpm);
-    const finSym = this.currentEra === 6 && getCh6Choreography(finBeat).isSymphony;
-    for (const s of steps) this.synth.triggerStep(s, this.effectiveVisualEra(), h.quantumPhase, finSym);
+    this.stepMusicTail(dt);
 
     this.scene.setPortalExitProgress(u);
     if (!f.released && u >= 1) {
@@ -735,6 +780,16 @@ class LightAtLargeApp {
       this.synth.playSfx({ type: 'gate', x: h.x, y: h.y, z: h.z, detail: 'chapter_aperture' }, this.effectiveVisualEra(), h.quantumPhase);
     }
     if (f.released && f.t >= f.closureAt) this.beginClosure(true);
+  }
+
+  /** Keep the beat-locked music sequenced after the run ended (fly-in, closure fade). */
+  private stepMusicTail(dt: number): void {
+    const h = this.physics.hero;
+    this.physics.musicTime += dt;
+    const steps = this.clock.update(this.physics.musicTime);
+    const beat = this.physics.musicTime / (60 / this.chapter.meta.bpm);
+    const sym = this.currentEra === 6 && getCh6Choreography(beat).isSymphony;
+    for (const st of steps) this.synth.triggerStep(st, this.effectiveVisualEra(), h.quantumPhase, sym);
   }
 
   private beginClosure(fromPortal = false): void {
@@ -762,6 +817,7 @@ class LightAtLargeApp {
       fromPortal,
       phase: 'exit',
       t: 0,
+      age: 0,
       sinceAdvance: 0,
       swapped: false
     });
@@ -769,7 +825,10 @@ class LightAtLargeApp {
 
   private updateClosure(s: StateOf<'closure'>, dt: number, pressed: boolean): void {
     const T = this.timings;
+    // The music tail plays (fading) under the overlay; never after the next chapter was built.
+    if (!s.swapped && s.age < T.closureMusicFade) this.stepMusicTail(dt);
     s.t += dt;
+    s.age += dt;
     s.sinceAdvance += dt;
     switch (s.phase) {
       case 'exit':
@@ -784,11 +843,9 @@ class LightAtLargeApp {
         }
         break;
       case 'card':
+        // No timer: the card only moves on with a press.
         this.hud.tickClosure(dt);
         if (pressed) this.advanceClosure(s);
-        if (s.phase === 'card' && this.hud.closureQuestionAge() >= CLOSURE_AUTO_SEC && s.t >= T.closureGuard) {
-          this.startHandoff(s);
-        }
         break;
       case 'handoff':
         if (!s.swapped && s.t >= T.closureSwap) this.revealClosureTarget(s);
@@ -819,7 +876,10 @@ class LightAtLargeApp {
     this.clearInput();
   }
 
-  /** Reveal the screen the closure hands off to beneath the fading overlay (the state stays 'closure'). */
+  /**
+   * Build the screen the closure hands off to beneath the (still opaque) overlay, then start fading the overlay
+   * out over it — a fade through black. The state stays 'closure' until the hand-off ends.
+   */
   private revealClosureTarget(s: StateOf<'closure'>): void {
     s.swapped = true;
     this.checkpoints = [];
@@ -828,9 +888,9 @@ class LightAtLargeApp {
     switch (target.kind) {
       case 'interlude':
         this.attempt = 1;
-        this.loadChapter(target.era);
+        this.loadChapter(target.era, false);
         this.hud.setHudVisible(false);
-        this.hud.showInterlude(target.era);
+        this.hud.showInterlude(target.era, { stagger: true, reduced: this.reducedMotion });
         break;
       case 'epilogue':
         this.hud.setHudVisible(false);
@@ -841,6 +901,7 @@ class LightAtLargeApp {
       default:
         assertNever(target, 'revealClosureTarget');
     }
+    this.hud.hideClosure(false);
     this.clearInput();
   }
 

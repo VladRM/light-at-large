@@ -51,6 +51,9 @@ export class HudManager {
   private interludeYear!: HTMLElement;
   private interludeProse!: HTMLElement;
   private interludeControls!: HTMLElement;
+  private interludeContinue!: HTMLElement;
+  private interludeEra: EraId | null = null;
+  private interludeTimers: number[] = [];
 
   private closureOverlay!: HTMLElement;
   private closureEls!: Record<'eyebrow' | 'title' | 'telemetry' | 'thesis' | 'question' | 'stats' | 'continue', HTMLElement>;
@@ -117,7 +120,7 @@ export class HudManager {
         <div class="interlude-year" id="interlude-year">1974 // PHOSPHOR CRT</div>
         <p class="interlude-prose" id="interlude-prose"></p>
         <div class="interlude-controls" id="interlude-controls"></div>
-        <div class="interlude-continue">[ PRESS SPACE OR CLICK TO BEGIN CHAPTER ]</div>
+        <div class="interlude-continue" id="interlude-continue">[ CLICK OR PRESS SPACE TO BEGIN CHAPTER ]</div>
       </div>
 
       <!-- CHAPTER-END CLOSURE CARD -->
@@ -129,7 +132,7 @@ export class HudManager {
           <p class="closure-line closure-thesis" id="closure-thesis"></p>
           <p class="closure-line closure-question" id="closure-question"></p>
           <div class="closure-line closure-stats" id="closure-stats"></div>
-          <div class="closure-line closure-continue" id="closure-continue">[ SPACE / CLICK TO CONTINUE ]</div>
+          <div class="closure-line closure-continue" id="closure-continue">[ CLICK OR PRESS SPACE TO CONTINUE ]</div>
         </div>
       </div>
 
@@ -234,6 +237,7 @@ export class HudManager {
     this.interludeYear = this.root.querySelector('#interlude-year')!;
     this.interludeProse = this.root.querySelector('#interlude-prose')!;
     this.interludeControls = this.root.querySelector('#interlude-controls')!;
+    this.interludeContinue = this.root.querySelector('#interlude-continue')!;
 
     this.closureOverlay = this.root.querySelector('#closure-overlay')!;
     const cq = (id: string) => this.root.querySelector(`#closure-${id}`) as HTMLElement;
@@ -344,7 +348,36 @@ export class HudManager {
     this.advResumeBtn.style.display = canResume ? 'inline-block' : 'none';
   }
 
-  public showInterlude(eraId: EraId): void {
+  private static readonly INTERLUDE_STAGGER_START_MS = 500;
+  private static readonly INTERLUDE_STAGGER_STEP_MS = 280;
+
+  private interludeLines(): HTMLElement[] {
+    return [
+      this.interludeChapter,
+      this.interludeTitle,
+      this.interludeYear,
+      this.interludeProse,
+      this.interludeControls,
+      this.interludeContinue,
+    ];
+  }
+
+  private clearInterludeTimers(): void {
+    for (const t of this.interludeTimers) window.clearTimeout(t);
+    this.interludeTimers = [];
+  }
+
+  /**
+   * Show the chapter intro screen. With `stagger` the lines (chapter, title, year, prose, controls, prompt) rise in one by
+   * one (done after 500 + 5 * 280 = 1900 ms); otherwise everything is visible at once. A second call for the era that is
+   * already on screen is a no-op so it never resets an in-progress reveal.
+   */
+  public showInterlude(eraId: EraId, opts: { stagger?: boolean; reduced?: boolean } = {}): void {
+    if (this.interludeEra === eraId && this.interludeOverlay.classList.contains('visible')) return;
+    const reduced = !!opts.reduced;
+    const stagger = !!opts.stagger && !reduced;
+    this.clearInterludeTimers();
+    this.interludeEra = eraId;
     const m = CHAPTER_CATALOG[eraId];
     document.documentElement.style.setProperty('--accent', m.accentHex);
     this.interludeChapter.textContent = m.chapterNum;
@@ -363,13 +396,57 @@ export class HudManager {
         )
         .join('')}
     `;
-    this.interludeOverlay.classList.remove('hidden');
-    requestAnimationFrame(() => this.interludeOverlay.classList.add('visible'));
+    const o = this.interludeOverlay;
+    const lines = this.interludeLines();
+    o.style.transition = '';
+    o.classList.toggle('stagger', stagger);
+    o.classList.toggle('reduced', reduced);
+    for (const l of lines) {
+      l.classList.add('interlude-line');
+      l.classList.remove('shown');
+    }
+    if (stagger) {
+      lines.forEach((l, i) => {
+        this.interludeTimers.push(
+          window.setTimeout(
+            () => l.classList.add('shown'),
+            HudManager.INTERLUDE_STAGGER_START_MS + i * HudManager.INTERLUDE_STAGGER_STEP_MS
+          )
+        );
+      });
+    } else {
+      for (const l of lines) l.classList.add('shown');
+    }
+    o.classList.remove('hidden');
+    requestAnimationFrame(() => o.classList.add('visible'));
   }
 
-  public hideInterlude(): void {
-    this.interludeOverlay.classList.remove('visible');
-    this.interludeOverlay.classList.add('hidden');
+  /** True once every interlude line, including the continue prompt, is shown. */
+  public interludeRevealDone(): boolean {
+    return this.interludeContinue.classList.contains('shown');
+  }
+
+  /** Show every interlude line immediately. */
+  public completeInterludeReveal(): void {
+    this.clearInterludeTimers();
+    for (const l of this.interludeLines()) l.classList.add('shown');
+  }
+
+  /** Fade the interlude out (~0.9 s), or drop it with no transition. */
+  public hideInterlude(instant = false): void {
+    const o = this.interludeOverlay;
+    this.clearInterludeTimers();
+    this.interludeEra = null;
+    if (instant) {
+      o.style.transition = 'none';
+      o.classList.remove('visible');
+      o.classList.add('hidden');
+      void o.offsetWidth;
+      o.style.transition = '';
+      return;
+    }
+    o.classList.remove('visible');
+    o.classList.add('hidden');
   }
 
   // ---- closure card -------------------------------------------------
@@ -381,7 +458,8 @@ export class HudManager {
     const type = text && !this.closureReduced ? text.telemetry.length * HudManager.CLOSURE_CHAR_SEC : 0;
     const thesis = type + 0.6 * k;
     const question = thesis + 1.2 * k;
-    return { type, thesis, question, footer: question + 0.9 * k };
+    // Stats and the continue prompt appear together with the question line.
+    return { type, thesis, question, footer: question };
   }
 
   /** Fade the closure overlay in. `stats` null (or no closure text for the era) shows only the dark fade. */
@@ -478,7 +556,7 @@ export class HudManager {
     }
     o.classList.remove('visible');
     o.classList.add('hidden');
-    this.closureLeaveTimer = window.setTimeout(() => o.classList.remove('leaving'), 600);
+    this.closureLeaveTimer = window.setTimeout(() => o.classList.remove('leaving'), 1300);
   }
 
   public showEpilogue(totalAttempts: number): void {

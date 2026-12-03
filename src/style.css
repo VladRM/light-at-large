@@ -1,5 +1,12 @@
+@property --accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #44ff77;
+}
+
 :root {
   --accent: #44ff77;
+  transition: --accent 1.2s ease;
   --glass: rgba(7, 11, 20, 0.76);
   --border: rgba(255, 255, 255, 0.14);
 }
@@ -341,6 +348,25 @@ body,
   opacity: 1;
 }
 
+.interlude-overlay.visible.stagger {
+  transition-duration: 1.2s;
+}
+
+.interlude-overlay.hidden {
+  transition-duration: 0.9s;
+}
+
+.interlude-line {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.interlude-line.shown {
+  opacity: 1;
+  transform: none;
+}
+
 .interlude-chapter {
   font-family: 'Courier New', Courier, monospace;
   font-size: 12px;
@@ -423,7 +449,10 @@ body,
   font-weight: 800;
   letter-spacing: 0.22em;
   color: var(--accent);
-  animation: pulseFade 1.6s ease-in-out infinite;
+}
+
+.interlude-continue.shown {
+  animation: pulseFade 1.6s ease-in-out 0.6s infinite;
 }
 
 @keyframes pulseFade {
@@ -448,7 +477,7 @@ body,
     radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--accent, #44ff77) 14%, transparent) 0%, transparent 55%),
     radial-gradient(circle at 50% 50%, #03050b 0%, #010206 100%);
   opacity: 0;
-  transition: opacity 1.2s ease;
+  transition: opacity 2s ease;
 }
 
 .closure-overlay.visible {
@@ -458,7 +487,7 @@ body,
 .closure-overlay.hidden {
   pointer-events: none;
   opacity: 0;
-  transition-duration: 0.35s;
+  transition-duration: 1.2s;
 }
 
 .closure-overlay.leaving {
@@ -471,7 +500,7 @@ body,
   display: flex;
   flex-direction: column;
   align-items: center;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.8s ease;
 }
 
 .closure-overlay.leaving .closure-card {
@@ -579,7 +608,10 @@ body,
 @media (prefers-reduced-motion: reduce) {
   .closure-overlay { transition-duration: 0.4s; }
   .closure-line { transition-duration: 0.2s; }
-  .interlude-overlay { transition-duration: 0.2s; }
+  .interlude-overlay, .interlude-overlay.hidden, .interlude-overlay.visible.stagger { transition-duration: 0.2s; }
+  .interlude-line { transition-duration: 0.2s; transform: none; }
+  .interlude-continue.shown { animation: none; }
+  :root { transition: none; }
   .closure-continue.shown { animation: none; }
   .epilogue-overlay:not(.hidden) { animation-duration: 0.25s; }
 }

@@ -1,5 +1,6 @@
 import type { EraId, SimEvent } from '../core/types';
 import { LEITMOTIF_TRACKS, midiToFreq } from './LeitmotifTracks';
+import { InterludeAmbience } from './InterludeAmbience';
 import { SfxEngine } from './SfxEngine';
 
 export interface SpectrumData {
@@ -15,6 +16,10 @@ export class SynthEngine {
   private masterGain: GainNode | null = null;
   private musicBus: GainNode | null = null;
   private sfxBus: GainNode | null = null;
+  /** Interlude ambience: straight into the compressor, so muffling / chrono never touch it (mute still does). */
+  private ambienceBus: GainNode | null = null;
+  private ambience: InterludeAmbience | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
   private masterFilter: BiquadFilterNode | null = null;
   private analyser: AnalyserNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
@@ -43,6 +48,7 @@ export class SynthEngine {
       this.masterGain.gain.value = this.muted ? 0 : 0.72;
 
       const comp = this.ctx.createDynamicsCompressor();
+      this.compressor = comp;
       comp.threshold.value = -10;
       comp.knee.value = 12;
       comp.ratio.value = 6;
@@ -62,16 +68,20 @@ export class SynthEngine {
       this.musicBus.gain.value = 0.85;
       this.sfxBus = this.ctx.createGain();
       this.sfxBus.gain.value = 0.95;
+      this.ambienceBus = this.ctx.createGain();
+      this.ambienceBus.gain.value = 1;
 
       this.musicBus.connect(this.masterFilter);
       this.masterFilter.connect(comp);
       this.sfxBus.connect(comp);
+      this.ambienceBus.connect(this.compressor);
       comp.connect(this.masterGain);
       this.masterGain.connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
 
       this.noiseBuffer = this.makeNoise(this.ctx);
       this.sfx = new SfxEngine(this.ctx, this.sfxBus, this.noiseBuffer);
+      this.ambience = new InterludeAmbience(this.ctx, this.ambienceBus);
 
       // Ch V Photon Frame: continuous glassy D-Dorian sustain pad (silent until SHIFT is held)
       this.chronoPadGain = this.ctx.createGain();
@@ -117,18 +127,47 @@ export class SynthEngine {
     g.linearRampToValueAtTime(0, t + Math.max(0.05, seconds));
   }
 
-  /** Smoothly fade only the music bus to silence, keeping SFX (e.g. Ch VI Grand Finale sound design) at full volume. */
-  public fadeOutMusic(seconds: number): void {
+  /**
+   * Smoothly fade only the music bus to silence, keeping SFX (e.g. Ch VI Grand Finale sound design) at full volume.
+   * `muffle` also sweeps the music lowpass down (~550 Hz) over the same time, so it recedes as if behind a wall.
+   */
+  public fadeOutMusic(seconds: number, muffle = false): void {
     this.setChronoState(false, false);
     if (!this.musicBus || !this.ctx) return;
+    const dur = Math.max(0.05, seconds);
     const g = this.musicBus.gain;
     const t = this.ctx.currentTime;
     g.cancelScheduledValues(t);
     g.setValueAtTime(g.value, t);
-    g.linearRampToValueAtTime(0, t + Math.max(0.05, seconds));
+    g.linearRampToValueAtTime(0, t + dur);
+    if (muffle && this.masterFilter) {
+      const f = this.masterFilter.frequency;
+      const from = Math.max(20, f.value);
+      f.cancelScheduledValues(t);
+      f.setValueAtTime(from, t);
+      f.exponentialRampToValueAtTime(550, t + dur);
+    }
   }
 
-  /** Bring both the master output and music bus back to their normal levels (respects mute). */
+  /** Bring the music bus back up from silence (after an interlude); also undoes any muffle / master fade. */
+  public fadeInMusic(seconds = 1): void {
+    if (!this.musicBus || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const mg = this.musicBus.gain;
+    mg.cancelScheduledValues(t);
+    mg.setValueAtTime(0, t);
+    mg.linearRampToValueAtTime(0.85, t + Math.max(0.02, seconds));
+    if (this.masterGain) {
+      const g = this.masterGain.gain;
+      const from = g.value;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(from, t);
+      g.setTargetAtTime(this.muted ? 0 : 0.72, t, 0.05);
+    }
+    this.resetMasterFilter(t);
+  }
+
+  /** Bring both the master output and music bus back to their normal levels (respects mute); filter fully open. */
   public restoreMaster(seconds = 0.3): void {
     if (!this.masterGain || !this.ctx) return;
     const t = this.ctx.currentTime;
@@ -142,6 +181,31 @@ export class SynthEngine {
       mg.setValueAtTime(mg.value, t);
       mg.linearRampToValueAtTime(0.85, t + Math.max(0.02, seconds));
     }
+    this.resetMasterFilter(t);
+  }
+
+  private resetMasterFilter(t: number): void {
+    if (!this.masterFilter) return;
+    const f = this.masterFilter.frequency;
+    const from = f.value;
+    f.cancelScheduledValues(t);
+    f.setValueAtTime(from, t);
+    f.setTargetAtTime(18000, t, 0.035);
+  }
+
+  /** Era-flavoured interlude ambience (idempotent: an already-playing piece just keeps going). */
+  public startInterludeMusic(era: EraId, fadeIn = 3, delay = 0): void {
+    if (!this.ctx) return;
+    this.ambience?.start(era, fadeIn, delay);
+  }
+
+  public stopInterludeMusic(fadeOut = 1.5): void {
+    if (!this.ctx) return;
+    this.ambience?.stop(fadeOut);
+  }
+
+  public isInterludeMusicPlaying(): boolean {
+    return this.ambience?.isPlaying() ?? false;
   }
 
   public isMuted(): boolean {
