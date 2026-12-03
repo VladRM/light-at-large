@@ -24,6 +24,9 @@ uniform vec3 uGravityWell;
 uniform vec2 uHorizonDive;
 uniform float uFlash;
 uniform float uRiftSplitX;
+uniform vec4 uQuantumWave;
+uniform vec4 uQuantumMeta;
+uniform vec4 uFinaleFx;
 uniform float uViewportTilt;
 uniform float uLensFlare;
 uniform vec2 uLensFlarePos;
@@ -252,8 +255,36 @@ vec3 apertureFlare(vec2 uv) {
   return col * uLensFlare;
 }
 
+vec3 shadeEraByIndex(vec2 uv, float eraIdx) {
+  if (eraIdx < 1.5) return shade1974CRT(uv, 0.06);
+  if (eraIdx < 2.5) return shade1987Chip(uv);
+  if (eraIdx < 3.5) return shade19983dfx(uv);
+  if (eraIdx < 4.5) return shade2024Retina(uv);
+  return shade2038Cosmos(uv);
+}
+
 void main() {
   vec2 uv = vUv;
+  float aspect = uResolution.x / max(1.0, uResolution.y);
+
+  // Ch VI Grand Finale Stage 2: Reverse Big Bang radial vacuum implosion pulling the entire cosmos inward!
+  float fSupernova = uFinaleFx.x;
+  float fImplode = uFinaleFx.y;
+  float fCrtReveal = uFinaleFx.z;
+  float fPinpoint = uFinaleFx.w;
+  float implodeDim = 1.0;
+  if (fImplode > 0.002) {
+    vec2 cc = uv - 0.5;
+    float r = length(cc * vec2(aspect, 1.0));
+    float pull = 1.0 + fImplode * fImplode * 4.2 * (0.35 + r * 1.4);
+    vec2 warped = cc * pull + 0.5;
+    if (warped.x < 0.0 || warped.x > 1.0 || warped.y < 0.0 || warped.y > 1.0) {
+      implodeDim = 0.0;
+    } else {
+      implodeDim = smoothstep(0.0, 0.08, min(min(warped.x, 1.0 - warped.x), min(warped.y, 1.0 - warped.y)));
+      uv = warped;
+    }
+  }
 
   if (abs(uViewportTilt) > 0.0005) {
     vec2 c = uv - 0.5;
@@ -270,8 +301,8 @@ void main() {
   if (uFlash > 0.02) {
     float band = floor(uv.y * 28.0);
     float n = hash12(vec2(band, floor(uTime * 30.0)));
-    // Ch II: subtle row tear; Ch V (2038 serene velvet cosmos): zero glitch-tearing, pure luminous bloom flash!
-    float tearK = (uEra > 4.5 && uEra < 5.5) ? 0.0 : (uEra > 1.5 && uEra < 2.5) ? 0.2 : 1.0;
+    // Ch II: subtle row tear; Ch V & VI (cosmos / mind at large): zero glitch-tearing, pure luminous bloom flash!
+    float tearK = (uEra > 4.5) ? 0.0 : (uEra > 1.5 && uEra < 2.5) ? 0.2 : 1.0;
     if (n > 0.64) uv.x += (n - 0.8) * 0.12 * uFlash * tearK;
   }
 
@@ -282,17 +313,101 @@ void main() {
   else if (uEra < 4.5) col = shade2024Retina(uv);
   else if (uEra < 5.5) col = shade2038Cosmos(uv);
   else {
-    // Chapter VI: Live Quantum Rift splitting 1974 1-Bit CRT and ∞ Cosmic Light!
-    float jag = (hash12(vec2(floor(uv.y * 55.0), floor(uTime * 24.0))) - 0.5) * 0.016;
-    float split = uRiftSplitX + jag;
-    col = uv.x < split ? shade1974CRT(uv, 0.06) : shade2038Cosmos(uv);
-    float rd = abs(uv.x - split);
-    col += vec3(0.3, 0.95, 1.0) * exp(-rd * 32.0) * 0.6;
-    col += vec3(1.0) * exp(-rd * 190.0) * 1.35;
+    // Chapter VI (MIND AT LARGE): Living Quantum Rift + Expanding Circular Phase Wavefront!
+    vec2 sampleUv = uv;
+
+    // Circular Quantum Wavefront radial ripple when tapping SHIFT
+    float waveW = uQuantumWave.w;
+    float waveRing = 0.0;
+    float waveCore = 0.0;
+    if (waveW > 0.002) {
+      vec2 wv = (uv - uQuantumWave.xy) * vec2(aspect, 1.0);
+      float wd = length(wv);
+      float band = exp(-pow((wd - uQuantumWave.z) / 0.055, 2.0));
+      waveRing = band * waveW;
+      waveCore = exp(-pow((wd - uQuantumWave.z) / 0.014, 2.0)) * waveW;
+      vec2 wdir = wv / max(wd, 0.001);
+      sampleUv = clamp(uv - wdir * vec2(1.0 / aspect, 1.0) * band * 0.018 * waveW, 0.002, 0.998);
+    }
+
+    // Organic multi-band crackling vertical Quantum Rift seam
+    float jag1 = (hash12(vec2(floor(sampleUv.y * 58.0), floor(uTime * 20.0))) - 0.5) * 0.014;
+    float jag2 = sin(sampleUv.y * 22.0 + uTime * 7.5) * 0.0045 * (1.0 + uBass * 0.8);
+    float split = uRiftSplitX + jag1 + jag2;
+
+    vec3 leftCol = shadeEraByIndex(sampleUv, uQuantumMeta.x);
+    vec3 rightCol = shade2038Cosmos(sampleUv);
+    col = sampleUv.x < split ? leftCol : rightCol;
+
+    // Dual-tone plasma seam along the rift: 1974 phosphor green on left, ∞ cosmic cyan on right, blazing white core
+    float rd = abs(sampleUv.x - split);
+    float glowK = uQuantumMeta.z;
+    vec3 seamTint = sampleUv.x < split ? vec3(0.24, 1.0, 0.52) : vec3(0.32, 0.95, 1.0);
+    col += seamTint * exp(-rd * 30.0) * (0.58 + uBass * 0.25) * glowK;
+    col += vec3(0.96, 1.0, 1.0) * exp(-rd * 175.0) * 1.25 * glowK;
+
+    // Expanding Quantum Wavefront shockwave ring radiating from the hero
+    if (waveW > 0.002) {
+      vec3 waveTint = mix(vec3(0.32, 0.96, 1.0), vec3(0.28, 1.0, 0.52), uQuantumMeta.w);
+      col += waveTint * waveRing * 0.95;
+      col += vec3(1.0, 1.0, 0.98) * waveCore * 1.1;
+    }
   }
 
   if (uLensFlare > 0.002) col += apertureFlare(uv);
   col += vec3(0.85, 0.95, 1.0) * uFlash * 0.42 * ((uEra > 1.5 && uEra < 2.5) ? 0.6 : 1.0);
+  col *= implodeDim;
+
+  // Ch VI Grand Finale Stage 1: Full-screen Prismatic Supernova Shockwave Ring!
+  if (fSupernova > 0.002 && fSupernova < 0.998) {
+    vec2 sv = (vUv - 0.5) * vec2(aspect, 1.0);
+    float sd = length(sv);
+    float sr = mix(0.04, 1.48, fSupernova);
+    float fade = sin(fSupernova * 3.14159) * (1.0 - fSupernova * 0.35);
+    float ringBand = exp(-pow((sd - sr) / 0.065, 2.0)) * fade;
+    float ringCore = exp(-pow((sd - sr) / 0.016, 2.0)) * fade;
+    float ang = atan(sv.y, sv.x);
+    vec3 prismCol = mix(
+      vec3(0.24, 1.0, 0.52),
+      mix(vec3(1.0, 0.82, 0.32), vec3(0.26, 0.92, 1.0), 0.5 + 0.5 * sin(ang * 3.0 + fSupernova * 8.0)),
+      0.5 + 0.5 * cos(ang * 2.0 - fSupernova * 6.0)
+    );
+    // Radial RGB dispersion along the shockwave crest
+    vec2 sdir = sv / max(sd, 0.001) * vec2(1.0 / aspect, 1.0);
+    vec2 rUv = clamp(vUv - sdir * ringBand * 0.032, 0.002, 0.998);
+    vec2 bUv = clamp(vUv + sdir * ringBand * 0.032, 0.002, 0.998);
+    col.r = mix(col.r, texture2D(tScene, rUv).r, ringBand * 0.65);
+    col.b = mix(col.b, texture2D(tScene, bUv).b, ringBand * 0.65);
+    col += prismCol * ringBand * 1.15 + vec3(1.0, 0.99, 0.96) * ringCore * 1.45;
+  }
+
+  // Ch VI Grand Finale Stage 3: Fleeting 1974 CRT Monitor Glass Bezel Reflection dissolving into the Cosmic Eye!
+  if (fCrtReveal > 0.003) {
+    vec2 cuv = crtCurve(vUv, 0.32 * fCrtReveal);
+    float scan = 0.82 + 0.18 * sin(cuv.y * 150.0 * 6.28318);
+    float luma = dot(col, vec3(0.299, 0.587, 0.114));
+    vec3 crtTint = mix(vec3(0.01, 0.04, 0.018), vec3(0.26, 1.0, 0.48), smoothstep(0.06, 0.55, luma)) * scan;
+    col = mix(col, crtTint, fCrtReveal * 0.72);
+    // Curved vintage CRT inner bezel border + phosphor corner sheen
+    vec2 edge = abs(cuv - 0.5) * 2.0;
+    float boxDist = max(edge.x, edge.y);
+    float bezel = smoothstep(0.84, 0.97, boxDist);
+    float glassRim = exp(-abs(boxDist - 0.86) * 48.0);
+    col = mix(col, vec3(0.012, 0.024, 0.016), bezel * fCrtReveal * 0.92);
+    col += vec3(0.25, 1.0, 0.52) * glassRim * fCrtReveal * 0.75;
+  }
+
+  // Blazing central white-emerald Pinpoint at the peak of the Reverse Big Bang!
+  if (fPinpoint > 0.002) {
+    vec2 pv = (vUv - 0.5) * vec2(aspect, 1.0);
+    float pd = length(pv);
+    float star = exp(-pd * (18.0 - fPinpoint * 11.0)) * fPinpoint * 1.9;
+    float hFlare = exp(-abs(pv.y) * 95.0) * exp(-abs(pv.x) * 3.5) * fPinpoint * 1.35;
+    float vFlare = exp(-abs(pv.x) * 95.0) * exp(-abs(pv.y) * 5.0) * fPinpoint * 0.85;
+    col += vec3(0.86, 1.0, 0.92) * (star + hFlare + vFlare);
+    col = mix(col, vec3(0.95, 1.0, 0.96), smoothstep(0.84, 1.0, fPinpoint) * 0.75);
+  }
+
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;

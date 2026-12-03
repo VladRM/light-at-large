@@ -14,7 +14,8 @@ function buildIris(item: LevelItem & { kind: 'iris_gate' }, ctx: ItemBuildContex
 function updateIris(v: ItemVisual, f: ItemFrameContext): void {
   const ap = v.iris!;
   const irisTime = f.features.veil ? f.hero.veilTime : f.musicTime;
-  ap.update(f.dt, f.time, irisTime, f.bpm, f.baseSpeed * f.secPerBeat, f.hero.x, f.fade);
+  ap.update(f.dt, f.time, irisTime, f.bpm, f.baseSpeed * f.secPerBeat, f.hero.x, f.fade,
+    f.features.veil && f.hero.chronoActive);
   const out = f.out;
   if (ap.focus > out.irisFocus) {
     out.irisFocus = ap.focus;

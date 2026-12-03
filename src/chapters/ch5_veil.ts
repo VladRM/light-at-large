@@ -85,8 +85,10 @@ export function buildChapter5(): CompiledChapter {
         phaseBeats: 16.5
       });
 
-      // 3. First Rotating Clock-Hand (beat 19.0): vertical wall (0..4.4) at 19.0, flat horizontal at 18.0 (y = 2.2)
-      b.clockBeam(19.0, 2.2, 4.4, { periodBeats: 2, phaseBeats: 18.0, spinDir: 1 });
+      // 3. First Rotating Clock-Hands (beat 19.0) — a watch at "6 o'clock": minute hand 2.2, hour hand 1.32 (both lethal).
+      //    Flat at 18.0 (y = 2.2, minute hand pointing back at you); vertical at 19.0 with the minute hand down to the
+      //    floor and the hour hand up to 3.52 -> freeze it flat (press ~17.35 – 18.3) and run beneath it.
+      b.clockBeam(19.0, 2.2, 4.4, { periodBeats: 2, phaseBeats: 16.0, spinDir: 1 });
 
       // 4. Outer Membrane Aperture (beat 21.5, jump on 20.75): shatters Ring 1 (◎◎◎ -> ◎◎)
       b.veilMembrane(21.5, 1, 1.35, 3.3);
@@ -139,11 +141,13 @@ export function buildChapter5(): CompiledChapter {
       });
 
       // Twin Counter-Rotating Clock-Hands (beats 37.5 & 40.8) + Qualia #2 (ETERNAL NOW) in upper pocket (39.3)
-      // Hand 1 (centerY 2.9, len 5.4): vertical spans 0.2..5.6 (blocks floor!), horizontal leaves plenty of room & clean exit!
-      b.clockBeam(37.5, 2.9, 5.4, { periodBeats: 2, phaseBeats: 36.5, spinDir: 1 });
+      // Watch 1 (hub 3.8, minute 3.1 / hour 1.86): flat at 36.5; at 37.5 the minute hand stands DOWN to 0.7 (blocks the
+      // floor) and the hour hand UP to 5.66 -> freeze it flat (press ~34.6 – 37.2) and run beneath it.
+      b.clockBeam(37.5, 3.8, 6.2, { periodBeats: 2, phaseBeats: 34.5, spinDir: 1 });
       b.qualia(39.3, 5.4);
-      // Hand 2 (centerY 4.1, len 4.8): counter-rotates; vertical blocks 1.7..6.5, horizontal lets you glide cleanly above!
-      b.clockBeam(40.8, 4.1, 4.8, { periodBeats: 2, phaseBeats: 39.8, spinDir: -1 });
+      // Watch 2 (hub 3.4, minute 3.1 / hour 1.86): counter-rotates; flat at 39.8; at 40.8 the minute hand stands UP to
+      // 6.5 (blocks the crest line) and the hour hand DOWN to 1.54 -> freeze it flat (press ~38.1 – 40.75), glide above.
+      b.clockBeam(40.8, 3.4, 6.2, { periodBeats: 2, phaseBeats: 37.8, spinDir: -1 });
 
       // Elevated Photon Detector (beat 43.25) -> generous 4.7u window (1.25..5.95) to snap cleanly back to Particle Form
       b.gate(43.25, 'observer_gate', 1.25, 4.7, true);
@@ -209,9 +213,10 @@ export function buildChapter5(): CompiledChapter {
       });
 
       // Inverted Obstacle 2 (beat 66.4 — Clean Payoff, 3.2 beats later): single slow rotating Clock-Hand mirrored from Phase 5.1.
-      // Half-turn every 5 beats: flat horizontal at 64.4 (y = 5.7, ~1.7u clear of the ceiling rail), vertical at 66.9
-      // (spans 3.5..7.9, blocks the ceiling) -> freeze it anywhere in ~63.9 – 66.0 and glide past it along the ceiling.
-      b.clockBeam(66.4, 5.7, 4.4, { periodBeats: 5, phaseBeats: 64.4, spinDir: -1 });
+      // Half-turn every 5 beats (full watch cycle 10): flat at 64.4 (y = 5.7, ~1.7u clear of the ceiling rail, minute
+      // hand pointing back at you); by 66.4 the minute hand sweeps up to the ceiling rail (vertical at 66.9, 5.7..7.9;
+      // hour hand down to 4.38) -> freeze it anywhere in ~61.6 – 66.0 and glide past it along the ceiling.
+      b.clockBeam(66.4, 5.7, 4.4, { periodBeats: 5, phaseBeats: 59.4, spinDir: -1 });
 
       // Wide, Forgiving Ceiling Restore-Gravity Portal (beat 68.8 — 2.4 beats of breathing room after Clock-Hand!):
       // Generous 3.8u aperture (y = 3.4..7.2); tap SPACE anywhere in ~67.1 – 68.6 to drop cleanly through as the cosmos rolls 180° -> 0°!

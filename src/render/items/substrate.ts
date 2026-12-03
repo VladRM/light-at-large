@@ -12,8 +12,9 @@ function buildSubstrate(item: LevelItem & { kind: 'substrate' }, ctx: ItemBuildC
   const isRetro = item.realityMask === 'retro';
   const isCosmic = item.realityMask === 'cosmic';
   // Ch IV twin-space lens (mirror 'bottom'): lives under the glass for real, in the twin's rose palette.
-  // Gameplay (which side of the glass it belongs to), so it follows the chapter and wins over every skin.
-  const twinLens = ctx.features.twinSpace && item.mirror === 'bottom';
+  // Gameplay (which side of the glass it belongs to), so it follows the chapter and wins over every skin —
+  // except reality-masked Ch VI walls, which keep their Cosmic (Cyan) / 1974 (Green) identity on both sides.
+  const twinLens = ctx.features.twinSpace && item.mirror === 'bottom' && !isRetro && !isCosmic;
 
   let mat: THREE.Material & { opacity?: number; transparent?: boolean };
   if (twinLens) {
@@ -98,6 +99,41 @@ function buildSubstrate(item: LevelItem & { kind: 'substrate' }, ctx: ItemBuildC
     });
   }
   grp.add(new THREE.Mesh(geom, mat));
+
+  // Ch VI Dual-Reality silhouette cues so 1974 Retro vs ∞ Cosmic are unmistakable even across the 50/50 CRT split!
+  if (isRetro) {
+    // 1974 CRT horizontal phosphor scan-bars
+    const barCount = Math.max(2, Math.min(8, Math.floor(item.h * 1.15)));
+    const barMat = new THREE.MeshBasicMaterial({
+      color: 0xa8ffbe,
+      transparent: true,
+      opacity: 0.72
+    });
+    for (let i = 0; i < barCount; i++) {
+      const f = (i + 0.5) / barCount - 0.5;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(item.w * 0.82, 0.085, depth + 0.07), barMat);
+      bar.position.y = f * (item.h * 0.84);
+      grp.add(bar);
+    }
+  } else if (isCosmic) {
+    // ∞ Cosmic vertical starlight core vein + diamond crest
+    const veinMat = new THREE.MeshBasicMaterial({
+      color: 0xc8ffff,
+      transparent: true,
+      opacity: 0.82
+    });
+    const vein = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.min(0.2, item.w * 0.24), Math.max(0.24, item.h * 0.84), depth + 0.07),
+      veinMat
+    );
+    grp.add(vein);
+    if (item.w >= 2.2) {
+      // Horizontal starlight top crest on Cosmic bridges
+      const crest = new THREE.Mesh(new THREE.BoxGeometry(item.w * 0.94, 0.1, depth + 0.08), veinMat);
+      crest.position.y = item.h * 0.5 - 0.05;
+      grp.add(crest);
+    }
+  }
 
   // Bespoke architectural details for Chapter II signature substrates
   if (era === 2 && item.visualStyle === 'transistor_lock') {

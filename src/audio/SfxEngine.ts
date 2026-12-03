@@ -43,7 +43,13 @@ export class SfxEngine {
         this.irisPass(now);
         break;
       case 'phase_shift':
-        this.tone(now, ev.detail === 'retro' ? 'square' : 'sawtooth', ev.detail === 'retro' ? 1100 : 190, ev.detail === 'retro' ? 180 : 1200, 0.13, 0.18);
+        if (ev.detail === 'retro') {
+          this.tone(now, 'square', 880, 220, 0.11, 0.13);
+          this.tone(now + 0.015, 'square', 440, 293.66, 0.12, 0.08);
+        } else {
+          this.tone(now, 'triangle', 293.66, 880, 0.14, 0.13);
+          this.tone(now + 0.02, 'sine', 587.33, 1174.66, 0.18, 0.09);
+        }
         break;
       case 'lane_switch':
         this.tone(now, 'triangle', 420, 640, 0.055, 0.1);
@@ -78,9 +84,11 @@ export class SfxEngine {
         else this.collapse(now, e);
         break;
       case 'chapter_complete':
-        [293.66, 440, 587.33, 739.99, 880].forEach((f, i) =>
-          this.tone(now + i * 0.05, 'triangle', f, f, 0.9, 0.11)
-        );
+        if (era !== 6) {
+          [293.66, 440, 587.33, 739.99, 880].forEach((f, i) =>
+            this.tone(now + i * 0.05, 'triangle', f, f, 0.9, 0.11)
+          );
+        }
         break;
       case 'land':
         // Silent by design: landing is felt through squash & stretch, not sound.
@@ -88,6 +96,155 @@ export class SfxEngine {
       default:
         assertNever(ev.type, 'SfxEngine.play');
     }
+  }
+
+  /**
+   * Chapter VI Grand Finale ("The Observer Wakes Up") 4-stage cathedral sound design:
+   * - 'align': monumental sub-bass drop + rising harmonic alignment + prismatic shockwave
+   * - 'implode': Reverse Big Bang vacuum sweep accelerating upward into dead silence
+   * - 'ping': one lone stark 1974 1-bit phosphor square ping (D5) ringing out alone in silence
+   * - 'awaken': cathedral-scale 6.8 s D-Major 9th warm choir resolution (first Major chord of the game!)
+   */
+  public playFinaleStage(stage: 'align' | 'implode' | 'ping' | 'awaken'): void {
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    if (stage === 'align') {
+      // Deep cinematic sub-bass drop (62 Hz -> 28 Hz)
+      const sub = ctx.createOscillator();
+      const sg = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(62, now);
+      sub.frequency.exponentialRampToValueAtTime(28, now + 1.85);
+      sg.gain.setValueAtTime(0.001, now);
+      sg.gain.exponentialRampToValueAtTime(0.34, now + 0.12);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 2.0);
+      sub.connect(sg);
+      sg.connect(this.out);
+      sub.start(now);
+      sub.stop(now + 2.05);
+
+      // Rising harmonic alignment fifths swelling into the supernova lock
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(380, now);
+      lp.frequency.exponentialRampToValueAtTime(5200, now + 1.6);
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(0.001, now);
+      cg.gain.exponentialRampToValueAtTime(0.14, now + 1.45);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + 2.15);
+      lp.connect(cg);
+      cg.connect(this.out);
+      for (const f of [146.83, 220.0, 293.66, 440.0, 587.33]) {
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(f * 0.96, now);
+        o.frequency.exponentialRampToValueAtTime(f, now + 1.55);
+        o.connect(lp);
+        o.start(now);
+        o.stop(now + 2.2);
+      }
+
+      // Airy prismatic supernova burst right at alignment lock (+1.55 s)
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      noise.loop = true;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 1.2;
+      bp.frequency.setValueAtTime(420, now + 1.4);
+      bp.frequency.exponentialRampToValueAtTime(4600, now + 1.75);
+      bp.frequency.exponentialRampToValueAtTime(750, now + 2.45);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, now + 1.4);
+      ng.gain.exponentialRampToValueAtTime(0.22, now + 1.62);
+      ng.gain.exponentialRampToValueAtTime(0.0008, now + 2.5);
+      noise.connect(bp);
+      bp.connect(ng);
+      ng.connect(this.out);
+      noise.start(now + 1.4);
+      noise.stop(now + 2.55);
+      return;
+    }
+
+    if (stage === 'implode') {
+      // Reverse Big Bang vacuum sweep pulling upward into an abrupt breathless silence cut!
+      const dur = 1.95;
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      noise.loop = true;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 3.2;
+      bp.frequency.setValueAtTime(160, now);
+      bp.frequency.exponentialRampToValueAtTime(3400, now + dur);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.0005, now);
+      ng.gain.exponentialRampToValueAtTime(0.2, now + dur - 0.04);
+      ng.gain.linearRampToValueAtTime(0.0001, now + dur);
+      noise.connect(bp);
+      bp.connect(ng);
+      ng.connect(this.out);
+      noise.start(now);
+      noise.stop(now + dur + 0.02);
+
+      // Spiraling harmonic pitch collapse toward D5
+      for (const [f0, f1] of [
+        [146.83, 587.33],
+        [220.0, 587.33],
+        [329.63, 1174.66]
+      ] as const) {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f0, now);
+        o.frequency.exponentialRampToValueAtTime(f1, now + dur);
+        g.gain.setValueAtTime(0.0005, now);
+        g.gain.exponentialRampToValueAtTime(0.075, now + dur - 0.04);
+        g.gain.linearRampToValueAtTime(0.0001, now + dur);
+        o.connect(g);
+        g.connect(this.out);
+        o.start(now);
+        o.stop(now + dur + 0.02);
+      }
+      return;
+    }
+
+    if (stage === 'ping') {
+      // One stark, crystalline 1974 1-bit phosphor square ping ringing out alone in total silence!
+      this.tone(now, 'square', 587.33, 587.33, 0.62, 0.12);
+      this.tone(now + 0.01, 'sine', 1174.66, 1174.66, 0.85, 0.045);
+      return;
+    }
+
+    // 'awaken': Cathedral-scale 6.8 s D-Major 9th warm choir resolution — the Observer wakes up!
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(340, now);
+    lp.frequency.exponentialRampToValueAtTime(3600, now + 1.8);
+    lp.frequency.exponentialRampToValueAtTime(1250, now + 6.6);
+    const cg = ctx.createGain();
+    cg.gain.setValueAtTime(0.0001, now);
+    cg.gain.exponentialRampToValueAtTime(0.145, now + 1.15);
+    cg.gain.setValueAtTime(0.135, now + 3.2);
+    cg.gain.exponentialRampToValueAtTime(0.0008, now + 6.8);
+    lp.connect(cg);
+    cg.connect(this.out);
+
+    const chord = [73.42, 110.0, 146.83, 185.0, 220.0, 329.63, 369.99, 587.33, 880.0];
+    chord.forEach((freq, idx) => {
+      for (const detune of [-7, 7]) {
+        const o = ctx.createOscillator();
+        o.type = idx < 2 ? 'sine' : 'triangle';
+        o.frequency.value = freq;
+        o.detune.value = detune;
+        o.connect(lp);
+        o.start(now + idx * 0.045);
+        o.stop(now + 6.85);
+      }
+    });
+    // Whisper-soft high D6 starlight shimmer
+    this.tone(now + 0.55, 'sine', 1174.66, 1174.66, 4.4, 0.028);
   }
 
   private tone(

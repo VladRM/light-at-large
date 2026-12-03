@@ -155,10 +155,16 @@ export class SynthEngine {
     }
   }
 
-  public triggerStep(stepIndex: number, eraId: EraId, quantumPhase: 'cosmic' | 'retro'): void {
+  public triggerStep(
+    stepIndex: number,
+    eraId: EraId,
+    quantumPhase: 'cosmic' | 'retro',
+    symphony = false
+  ): void {
     if (!this.ctx || !this.musicBus || !this.noiseBuffer || this.ctx.state !== 'running') return;
 
-    const synthEra: EraId = eraId === 6 && quantumPhase === 'retro' ? 1 : eraId;
+    const symAll = eraId === 6 && symphony;
+    const synthEra: EraId = eraId === 6 && !symAll && quantumPhase === 'retro' ? 1 : eraId;
     const track = LEITMOTIF_TRACKS[eraId];
     const now = this.ctx.currentTime;
     const s16 = ((stepIndex % 16) + 16) % 16;
@@ -169,19 +175,35 @@ export class SynthEngine {
     // During Ch V Surrender Wall (chronoInfinite), strip percussion so only the transcendent harmonic chord floats!
     const stripDrums = eraId === 5 && this.chronoInfinite;
     if (!stripDrums) {
-      if (track.kick[s16] > 0) this.playKick(now, track.kick[s16], synthEra);
+      if (track.kick[s16] > 0) {
+        this.playKick(now, track.kick[s16], synthEra);
+        if (symAll && s16 === 0) this.playKick(now, track.kick[s16] * 0.45, 1);
+      }
       if (track.snare[s16] > 0) this.playSnare(now, track.snare[s16], synthEra);
       if (track.hat[s16] > 0) this.playHat(now, track.hat[s16], synthEra);
     }
 
     const bass = track.bass[s32];
-    if (bass !== null) this.playBass(now, midiToFreq(bass) * this.pitchFactor, synthEra);
+    if (bass !== null) {
+      const f = midiToFreq(bass) * this.pitchFactor;
+      this.playBass(now, f, synthEra);
+      if (symAll && quantumPhase === 'retro') this.playBass(now, f, 1);
+    }
 
     const lead = track.lead[s64];
-    if (lead !== null) this.playLead(now, midiToFreq(lead) * this.pitchFactor, synthEra);
+    if (lead !== null) {
+      const f = midiToFreq(lead) * this.pitchFactor;
+      this.playLead(now, f, synthEra);
+      // Symphony of All Ages: unite the 1974 1-bit phosphor square voice with the ∞ cosmic choir!
+      if (symAll) {
+        this.playLead(now, quantumPhase === 'retro' ? f : f * 0.5, 1);
+      }
+    }
 
     const arp = track.arp[s16];
-    if (arp !== null && synthEra >= 2) this.playArp(now, midiToFreq(arp) * this.pitchFactor, synthEra);
+    if (arp !== null && synthEra >= 2) {
+      this.playArp(now, midiToFreq(arp) * this.pitchFactor, symAll ? 2 : synthEra);
+    }
 
     if (s16 === 0 && synthEra >= 3) {
       const chord = track.chords[bar];
@@ -192,6 +214,11 @@ export class SynthEngine {
   public playSfx(ev: SimEvent, era: EraId, quantumPhase: 'cosmic' | 'retro'): void {
     if (!this.sfx || !this.ctx || this.ctx.state !== 'running') return;
     this.sfx.play(ev, era, quantumPhase);
+  }
+
+  public playFinaleStage(stage: 'align' | 'implode' | 'ping' | 'awaken'): void {
+    if (!this.sfx || !this.ctx || this.ctx.state !== 'running') return;
+    this.sfx.playFinaleStage(stage);
   }
 
   public getSpectrum(): SpectrumData {

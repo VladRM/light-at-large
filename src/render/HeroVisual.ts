@@ -563,6 +563,30 @@ export class HeroVisual {
       rMat.opacity = onB ? 0.85 : 0.58;
     }
 
+    // Ch VI Quantum Phase visual transformation: crisp 1974 P31 Phosphor Green <-> ∞ Cosmic Cyan-White!
+    if (!busB && features.quantumPhase && !(pb > 0.02 || eb > 0.02)) {
+      const mat = this.box.material as THREE.MeshStandardMaterial;
+      const inMat = this.inner.material as THREE.MeshBasicMaterial;
+      const wMat = this.wire.material as THREE.LineBasicMaterial;
+      if (hero.quantumPhase === 'retro') {
+        mat.color.setHex(0x44ff77);
+        mat.emissive.setHex(0x20cc52);
+        mat.emissiveIntensity = 1.2;
+        inMat.color.setHex(0x041a0b);
+        wMat.color.setHex(0xc8ffd8);
+        this.light.color.setHex(0x44ff77);
+        this.light.intensity = Math.max(this.lightBase, 3.8);
+      } else {
+        mat.color.setHex(0xffffff);
+        mat.emissive.setHex(0x70f8ff);
+        mat.emissiveIntensity = 1.45;
+        inMat.color.setHex(0x08162a);
+        wMat.color.setHex(0xffffff);
+        this.light.color.setHex(CYAN);
+        this.light.intensity = Math.max(this.lightBase, 4.2);
+      }
+    }
+
     const wave = this.theme.wave;
     const retro = hero.quantumPhase === 'retro';
     const wavePrimary = retro && wave.retroPrimary !== undefined ? wave.retroPrimary : wave.primary;

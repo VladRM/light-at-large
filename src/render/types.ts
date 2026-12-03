@@ -25,6 +25,8 @@ export interface FrameContext {
   readonly ghost: GhostSample | null;
   /** Full-circle epilogue: only the phosphor pixel in the cosmos is drawn. */
   readonly epilogue: boolean;
+  /** Ch VI Grand Finale normalized progress (0..1) while the 8.6 s live cinematic runs, else undefined. */
+  readonly finaleProgress?: number;
 }
 
 /** Who collapsed last (the survivor stays visible while the other fractures; 'singularity' = sucked into Gargantua). */

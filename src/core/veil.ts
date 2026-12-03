@@ -81,22 +81,47 @@ export function getShutterState(item: LevelItem, veilTime: number, bpm: number):
   };
 }
 
+/**
+ * A `clock_beam` is a watch face at "6 o'clock": two collinear hands pointing in opposite directions from the
+ * hub, a long slender minute hand and a short, broad hour hand. Both are lethal along their whole length.
+ * Hour-hand length as a fraction of the minute hand (the minute hand reaches `item.h / 2`, the dial radius).
+ */
+export const CLOCK_HOUR_HAND_RATIO = 0.6;
+
+/** Hand reaches of a `clock_beam`: minute = dial radius (`item.h / 2`), hour = `CLOCK_HOUR_HAND_RATIO` of it. */
+export function clockHandLengths(item: Pick<LevelItem, 'h'>): { minuteLen: number; hourLen: number } {
+  const minuteLen = item.h * 0.5;
+  return { minuteLen, hourLen: minuteLen * CLOCK_HOUR_HAND_RATIO };
+}
+
 export interface ClockBeamSegment {
+  /** Hub (dial centre). */
   cx: number;
   cy: number;
+  /** Direction the minute hand points (radians, 0 = +x, CCW positive); the hour hand points at `angle + π`. */
   angle: number;
-  halfLen: number;
+  /** Minute-hand reach from the hub (= dial radius, `item.h / 2`). */
+  minuteLen: number;
+  /** Hour-hand reach from the hub (`minuteLen * CLOCK_HOUR_HAND_RATIO`). */
+  hourLen: number;
+  /** Hour-hand tip. */
   x0: number;
   y0: number;
+  /** Minute-hand tip. */
   x1: number;
   y1: number;
 }
 
 /**
- * Current angle and endpoints of a rotating `clock_beam` driven by `veilTime`.
+ * Current angle and hand tips of a rotating `clock_beam` driven by `veilTime`. The lethal segment runs from the
+ * hour-hand tip (`x0, y0`) through the hub to the minute-hand tip (`x1, y1`).
  *
- * `veilPeriodBeats` is the beats per half-turn (π radians). At `veilBeat ≡ phase (mod period)`,
- * the beam is horizontal (`angle = 0`, safest to clear); half a period later it stands vertical (`π/2`).
+ * `veilPeriodBeats` is the beats per half-turn (π radians). At `veilBeat ≡ phase (mod 2·period)` the hands lie flat
+ * with the minute hand pointing +x (3 o'clock side); one period later they are flat again but swapped (minute hand
+ * on −x). Half a period after `phase` the hands stand vertical: minute hand UP for `spinDir = +1`, DOWN for `-1`
+ * (and the other way round one period later). A full visual cycle is therefore `2 · period` beats.
+ *
+ * Physics, renderer, and HitboxOverlay must all call this single source of truth.
  */
 export function getClockBeamSegment(item: LevelItem, veilTime: number, bpm: number): ClockBeamSegment {
   const period = item.veilPeriodBeats && item.veilPeriodBeats > 0 ? item.veilPeriodBeats : 2;
@@ -106,18 +131,19 @@ export function getClockBeamSegment(item: LevelItem, veilTime: number, bpm: numb
   const angle = ((beat - phase) / period) * Math.PI * spinDir;
   const cx = item.x + item.w * 0.5;
   const cy = item.y;
-  const halfLen = item.h * 0.5;
-  const dx = Math.cos(angle) * halfLen;
-  const dy = Math.sin(angle) * halfLen;
+  const { minuteLen, hourLen } = clockHandLengths(item);
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
   return {
     cx,
     cy,
     angle,
-    halfLen,
-    x0: cx - dx,
-    y0: cy - dy,
-    x1: cx + dx,
-    y1: cy + dy
+    minuteLen,
+    hourLen,
+    x0: cx - ux * hourLen,
+    y0: cy - uy * hourLen,
+    x1: cx + ux * minuteLen,
+    y1: cy + uy * minuteLen
   };
 }
 

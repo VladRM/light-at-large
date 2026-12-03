@@ -12,6 +12,7 @@ import { InputManager, type FrameInput } from './core/InputManager';
 import { PhysicsEngine } from './core/PhysicsEngine';
 import { GhostRecorder } from './core/GhostRecorder';
 import { BUS_B_Z } from './core/constants';
+import { getCh6Choreography } from './core/quantum';
 import { getHorizonRollAngle } from './core/veil';
 import { assertNever } from './core/util';
 import { SynthEngine } from './audio/SynthEngine';
@@ -44,6 +45,7 @@ interface Timings {
   closureSwap: number;
   finishFly: number;
   finishClosureDelay: number;
+  grandFinale: number;
 }
 const TIMINGS: Record<'full' | 'reduced', Timings> = {
   full: {
@@ -53,7 +55,8 @@ const TIMINGS: Record<'full' | 'reduced', Timings> = {
     closureHandoff: 0.7,
     closureSwap: 0.35,
     finishFly: 0.95,
-    finishClosureDelay: 0.4
+    finishClosureDelay: 0.4,
+    grandFinale: 8.6
   },
   reduced: {
     closureExit: 0.5,
@@ -62,7 +65,8 @@ const TIMINGS: Record<'full' | 'reduced', Timings> = {
     closureHandoff: 0.3,
     closureSwap: 0.15,
     finishFly: 0.5,
-    finishClosureDelay: 0.2
+    finishClosureDelay: 0.2,
+    grandFinale: 3.4
   }
 };
 
@@ -98,6 +102,18 @@ type UiState =
       twinY0: number;
       mirror: boolean;
       ease: number;
+    }
+  /** Chapter VI 8.6 s zero-cut Grand Finale ("The Observer Wakes Up") flowing seamlessly into the Epilogue. */
+  | {
+      name: 'finale';
+      t: number;
+      dur: number;
+      /** Highest audio cue already triggered (0 = align, 1 = implode, 2 = ping, 3 = awaken). */
+      cue: number;
+      x0: number;
+      y0: number;
+      x1: number;
+      y1: number;
     }
   | {
       name: 'closure';
@@ -256,6 +272,7 @@ class LightAtLargeApp {
       case 'seeking':
       case 'playing':
       case 'finishing': // the HUD stays up under the fly-in and the closure
+      case 'finale':
       case 'complete':
         break;
       default:
@@ -284,6 +301,9 @@ class LightAtLargeApp {
         this.hud.setHudVisible(true);
         break;
       case 'finishing':
+        break;
+      case 'finale':
+        this.hud.setHudVisible(false);
         break;
       case 'closure':
         if (!s.fromPortal) this.scene.triggerFlash(0.35);
@@ -325,6 +345,9 @@ class LightAtLargeApp {
       case 'finishing':
         // Input is ignored while the hero is drawn into the final portal (Esc / menu is handled in the loop).
         this.updateFinishing(s, dt);
+        break;
+      case 'finale':
+        this.updateGrandFinale(s, dt);
         break;
       case 'closure':
         this.updateClosure(s, dt, inp.primaryPressed);
@@ -393,6 +416,9 @@ class LightAtLargeApp {
 
   private openAdvanced(): void {
     // Esc / menu during the chapter ending skips straight to its target screen.
+    if (this.ui.name === 'finale') {
+      this.transition({ name: 'epilogue', attempts: this.totalWalkAttempts }, { instant: true });
+    }
     if (this.ui.name === 'finishing') this.beginClosure(true);
     if (this.ui.name === 'closure') this.landOnClosureTarget(this.ui, true);
     this.advancedOpen = true;
@@ -542,8 +568,10 @@ class LightAtLargeApp {
       this.synth.setTimeScale(h.timeScale);
       this.synth.setChronoState(h.chronoActive, h.chronoInfinite);
       const steps = this.clock.update(this.physics.musicTime);
+      const heroBeat = this.physics.musicTime / (60 / this.chapter.meta.bpm);
+      const symphony = this.currentEra === 6 && getCh6Choreography(heroBeat).isSymphony;
       for (const st of steps) {
-        this.synth.triggerStep(st, this.effectiveVisualEra(), h.quantumPhase);
+        this.synth.triggerStep(st, this.effectiveVisualEra(), h.quantumPhase, symphony);
       }
     } else {
       this.synth.setChronoState(false, false);
@@ -572,7 +600,74 @@ class LightAtLargeApp {
   private completeChapter(): void {
     this.bestProgress[this.currentEra] = 1.0;
     this.ghost.commitIfBest(this.currentEra);
-    this.beginFinishing();
+    if (this.currentEra === 6) {
+      this.beginGrandFinale();
+    } else {
+      this.beginFinishing();
+    }
+  }
+
+  /**
+   * Chapter VI Grand Finale ("The Observer Wakes Up"): zero-cut live 8.6 s cinematic.
+   * Stage 1 (0..2.1s): 42u Nested-Era Cathedral aligns + Prismatic Supernova Shockwave + Sub-Bass Drop.
+   * Stage 2 (2.1..4.7s): Reverse Big Bang Implosion into a razor-sharp pinpoint + Dead Silence + lone 1974 Ping.
+   * Stage 3 (4.7..8.6s): Reverse Zoom out of pinpoint through fleeting 1974 CRT glass into the Cosmic Eye Nebula
+   *                      + Cathedral D-Major 9th choir resolution, flowing seamlessly into the live Epilogue!
+   */
+  private beginGrandFinale(initialProgress = 0): void {
+    const h = this.physics.hero;
+    const aperture = this.chapter.items.find((i) => i.kind === 'gate' && i.gateKind === 'chapter_aperture') ?? null;
+    const c = this.scene.beginPortalExit(aperture, h, this.effectiveVisualEra());
+    const dur = this.timings.grandFinale;
+    const t0 = Math.max(0, Math.min(0.99, initialProgress)) * dur;
+    if (initialProgress <= 0.001) {
+      this.synth.fadeOutMaster(1.65);
+      this.synth.playFinaleStage('align');
+      this.scene.addShake(0.28);
+    }
+    this.transition({
+      name: 'finale',
+      t: t0,
+      dur,
+      cue: initialProgress > 0.59 ? 3 : initialProgress > 0.53 ? 2 : initialProgress > 0.24 ? 1 : 0,
+      x0: h.x,
+      y0: h.y,
+      x1: Math.max(h.x + 0.5, c.x - 0.5 + 0.4),
+      y1: c.y - 0.5
+    });
+  }
+
+  private updateGrandFinale(f: StateOf<'finale'>, dt: number): void {
+    const h = this.physics.hero;
+    f.t += dt;
+    const u = Math.min(1, f.t / f.dur);
+
+    // Hero glides rapidly into the blazing Origin Core during Stage 1, then dissolves at alignment lock!
+    const flyU = Math.min(1, u / 0.18);
+    const eFly = 1 - Math.pow(1 - flyU, 3);
+    h.x = f.x0 + (f.x1 - f.x0) * eFly;
+    h.y = f.y0 + (f.y1 - f.y0) * eFly;
+    this.scene.setPortalExitProgress(flyU);
+
+    if (f.cue < 1 && u >= 0.19) {
+      f.cue = 1;
+      this.scene.releasePortalExit();
+      this.scene.triggerFlash(0.65);
+      this.scene.addShake(0.55);
+      this.synth.playFinaleStage('implode');
+    } else if (f.cue < 2 && u >= 0.53) {
+      f.cue = 2;
+      // Restore master cleanly in total silence so the lone 1974 ping & D-Major cathedral choir ring pure!
+      this.synth.restoreMaster();
+      this.synth.playFinaleStage('ping');
+    } else if (f.cue < 3 && u >= 0.59) {
+      f.cue = 3;
+      this.synth.playFinaleStage('awaken');
+    }
+
+    if (u >= 1) {
+      this.transition({ name: 'epilogue', attempts: this.totalWalkAttempts });
+    }
   }
 
   // ---- chapter ending: fly-in → closure → target ----------------------------
@@ -626,7 +721,9 @@ class LightAtLargeApp {
     // The music plays on until the closure fades it out.
     this.physics.musicTime += dt;
     const steps = this.clock.update(this.physics.musicTime);
-    for (const s of steps) this.synth.triggerStep(s, this.effectiveVisualEra(), h.quantumPhase);
+    const finBeat = this.physics.musicTime / (60 / this.chapter.meta.bpm);
+    const finSym = this.currentEra === 6 && getCh6Choreography(finBeat).isSymphony;
+    for (const s of steps) this.synth.triggerStep(s, this.effectiveVisualEra(), h.quantumPhase, finSym);
 
     this.scene.setPortalExitProgress(u);
     if (!f.released && u >= 1) {
@@ -795,7 +892,7 @@ class LightAtLargeApp {
     const inp = this.input.consume();
 
     if (inp.menuPressed) {
-      const ending = this.ui.name === 'closure' || this.ui.name === 'finishing';
+      const ending = this.ui.name === 'closure' || this.ui.name === 'finishing' || this.ui.name === 'finale';
       if (ending || !this.advancedOpen) this.openAdvanced();
       else this.closeAdvanced();
     }
@@ -825,7 +922,8 @@ class LightAtLargeApp {
       progress,
       veilMembranesLeft: this.physics.veilMembranesLeft,
       ghost,
-      epilogue: this.ui.name === 'epilogue'
+      epilogue: this.ui.name === 'epilogue',
+      finaleProgress: this.ui.name === 'finale' ? Math.min(1, this.ui.t / this.ui.dur) : undefined
     });
 
     const h = this.physics.hero;
@@ -874,6 +972,18 @@ class LightAtLargeApp {
     }
     if (p.get('epilogue') === '1') {
       this.transition({ name: 'epilogue', attempts: 7 });
+      return;
+    }
+    const finParam = p.get('finale');
+    if (finParam !== null) {
+      this.prepareRun('chapter');
+      this.loadChapter(6);
+      const h = this.physics.hero;
+      h.x = this.chapter.lengthX - 0.6;
+      h.y = 3.0;
+      const u = finParam === '1' ? 0 : Math.max(0, Math.min(0.99, Number(finParam) || 0));
+      this.scene.snapCamera(h.x, h.y, h.z, 6, 1, false, false, undefined, 0, 'cosmic', 107);
+      this.beginGrandFinale(u);
       return;
     }
     const clo = Number(p.get('closure'));
@@ -974,7 +1084,9 @@ class LightAtLargeApp {
       h.inCorridor3D,
       h.mirrorActive,
       this.physics.veilMembranesLeft,
-      horizonRoll
+      horizonRoll,
+      h.quantumPhase,
+      heroBeat
     );
   }
 

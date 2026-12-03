@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { ChapterFeatures, CompiledChapter, EraId, HeroState, LevelItem, SimEvent } from '../core/types';
+import { getCh6Choreography } from '../core/quantum';
 import { SKY_FRAGMENT, SKY_VERTEX } from './shaders/skyBackdrop.glsl';
 import { INTERFERENCE_FRAGMENT, INTERFERENCE_VERTEX } from './shaders/interference.glsl';
 import { PostPipeline } from './PostPipeline';
@@ -8,6 +9,7 @@ import { getEraTextures } from './EraTextures';
 import { ParticleSystem } from './ParticleSystem';
 import { WaveRibbon } from './WaveRibbon';
 import { VeilIris } from './VeilIris';
+import { OriginCathedral } from './OriginCathedral';
 import { ERA_THEMES } from './theme';
 import { disposeObject3D, markShared } from './dispose';
 import { collectCausticKnotKeys } from './items/hazard/causticKnot';
@@ -56,6 +58,7 @@ export class SceneManager {
   private particles: ParticleSystem;
   private waveRibbon: WaveRibbon;
   private veil: VeilIris;
+  private cathedral: OriginCathedral;
 
   private skyMesh: THREE.Mesh;
   private skyMat: THREE.ShaderMaterial;
@@ -70,8 +73,9 @@ export class SceneManager {
   private eventFx: EventFx;
   private camRig: CameraRig;
 
-  // Epilogue Full-Circle 1974 Phosphor Pixel floating in infinite cosmos!
+  // Epilogue Full-Circle 1974 Crystalline Phosphor Pixel + 5 miniature era orbital rings in Cosmic Eye Nebula!
   private epiloguePixel: THREE.Group;
+  private epilogueRings: THREE.Mesh[] = [];
   // Best-run Ghost
   private ghostMesh: THREE.Mesh;
 
@@ -105,6 +109,7 @@ export class SceneManager {
   };
   private irisFlareNdc = new THREE.Vector3();
   private gravityWellNdc = new THREE.Vector3();
+  private quantumWaveNdc = new THREE.Vector3();
   private camDir = new THREE.Vector3();
 
   /** Smoothed Ch V shader envelopes (Photon Frame stillness, Phase 5.3 X-Ray, Surrender ∞ & 1974 Rift Crack). */
@@ -113,7 +118,14 @@ export class SceneManager {
   private veilXrayBlend = 0;
   private veilCrackBlend = 0;
 
-  public riftSplitX = 0.16;
+  /** Ch VI Quantum Wavefront ripple + smoothed retro sky blend. */
+  private quantumRetroBlend = 0;
+  private quantumWaveAge = -1;
+  private quantumWaveOriginX = 0.35;
+  private quantumWaveOriginY = 0.35;
+  private quantumWaveToRetro = 0;
+
+  public riftSplitX = 0.5;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({
@@ -147,6 +159,8 @@ export class SceneManager {
         uVeilReveal: { value: 1 },
         uVeilXray: { value: 0 },
         uQuantumRetro: { value: 0 },
+        uSymEra: { value: 5 },
+        uSymBlend: { value: 0 },
         uEpilogue: { value: 0 }
       },
       depthWrite: false
@@ -165,6 +179,7 @@ export class SceneManager {
     this.particles = new ParticleSystem();
     this.waveRibbon = new WaveRibbon();
     this.veil = new VeilIris();
+    this.cathedral = new OriginCathedral();
     this.chapterGroup = new THREE.Group();
     this.pulses = new PulseFx();
     this.scene.add(
@@ -172,6 +187,7 @@ export class SceneManager {
       this.particles.mesh,
       this.waveRibbon.group,
       this.veil.group,
+      this.cathedral.group,
       this.chapterGroup,
       this.pulses.group
     );
@@ -180,26 +196,54 @@ export class SceneManager {
     this.hero = new HeroVisual(this.scene, this.waveRibbon, this.particles, this.pulses, this.screen);
     this.twin = new TwinRenderer(this.scene);
 
-    // Full-Circle Epilogue 1974 Phosphor Pixel in Infinite Cosmos!
+    // Full-Circle Epilogue: Crystalline 1974 Phosphor Voxel orbited by 5 gossamer atomic era rings!
     this.epiloguePixel = new THREE.Group();
-    const epOuter = new THREE.Mesh(
-      new THREE.BoxGeometry(1.15, 1.15, 1.15),
+    const epCore = new THREE.Mesh(
+      new THREE.BoxGeometry(0.92, 0.92, 0.92),
       new THREE.MeshBasicMaterial({ color: 0x44ff77 })
     );
     const epInner = new THREE.Mesh(
-      new THREE.BoxGeometry(0.52, 0.52, 1.18),
-      new THREE.MeshBasicMaterial({ color: 0x030905 })
+      new THREE.BoxGeometry(0.42, 0.42, 0.96),
+      new THREE.MeshBasicMaterial({ color: 0x031108 })
     );
-    const epHalo = new THREE.Mesh(
-      new THREE.RingGeometry(1.2, 1.32, 36),
+    const epShellGeom = new THREE.BoxGeometry(1.16, 1.16, 1.16);
+    const epShell = new THREE.Mesh(
+      epShellGeom,
       new THREE.MeshBasicMaterial({
-        color: 0x44ff77,
-        side: THREE.DoubleSide,
+        color: 0x66ff99,
         transparent: true,
-        opacity: 0.5
+        opacity: 0.22,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
       })
     );
-    this.epiloguePixel.add(epOuter, epInner, epHalo);
+    const epWire = new THREE.LineSegments(
+      new THREE.EdgesGeometry(epShellGeom),
+      new THREE.LineBasicMaterial({ color: 0xc8ffd8, transparent: true, opacity: 0.85 })
+    );
+    this.epiloguePixel.add(epCore, epInner, epShell, epWire);
+
+    const epRingSpecs = [
+      { r: 1.38, tube: 0.022, col: 0x44ff77, op: 0.55 }, // 1974
+      { r: 1.72, tube: 0.018, col: 0xffd24c, op: 0.36 }, // 1987
+      { r: 2.08, tube: 0.017, col: 0x38e8ff, op: 0.32 }, // 1998
+      { r: 2.46, tube: 0.016, col: 0xff70aa, op: 0.28 }, // 2024
+      { r: 2.86, tube: 0.015, col: 0xb094ff, op: 0.24 }  // 2038
+    ];
+    for (const s of epRingSpecs) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(s.r, s.tube, 8, 56),
+        new THREE.MeshBasicMaterial({
+          color: s.col,
+          transparent: true,
+          opacity: s.op,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        })
+      );
+      this.epilogueRings.push(ring);
+      this.epiloguePixel.add(ring);
+    }
     this.epiloguePixel.visible = false;
     this.scene.add(this.epiloguePixel);
 
@@ -290,6 +334,9 @@ export class SceneManager {
     this.chronoInfBlend = 0;
     this.veilXrayBlend = 0;
     this.veilCrackBlend = 0;
+    this.quantumRetroBlend = 0;
+    this.quantumWaveAge = -1;
+    this.riftSplitX = 0.5;
     this.veil.reset(3);
   }
 
@@ -302,10 +349,21 @@ export class SceneManager {
     inCorridor3D = false,
     mirrorActive = false,
     veilMembranesLeft?: number,
-    horizonRoll = 0
+    horizonRoll = 0,
+    quantumPhase: 'cosmic' | 'retro' = 'cosmic',
+    beat = 0
   ): void {
     this.camRig.snap(heroX, heroY, heroZ, visualEra, progress, inCorridor3D, mirrorActive, this.features, horizonRoll);
     if (veilMembranesLeft !== undefined) this.veil.reset(veilMembranesLeft);
+    if (this.features.quantumPhase) {
+      const ch6 = getCh6Choreography(beat);
+      this.quantumRetroBlend = quantumPhase === 'retro' ? 1 : 0;
+      this.riftSplitX = ch6.centerSplit
+        ? 0.5 + (quantumPhase === 'retro' ? 0.025 : -0.025)
+        : quantumPhase === 'retro'
+          ? 0.85
+          : 0.15;
+    }
   }
 
   // ---- chapter exit: drawn into the final portal (PortalFx) -----------------------------------------
@@ -380,7 +438,11 @@ export class SceneManager {
     this.chronoInfBlend = 0;
     this.veilXrayBlend = 0;
     this.veilCrackBlend = 0;
+    this.quantumRetroBlend = 0;
+    this.quantumWaveAge = -1;
+    this.riftSplitX = 0.5;
     this.chamberInterferenceMat = null;
+    this.cathedral.setAnchor(chapter.lengthX, 3.5, -2.8);
 
     const ctx: ItemBuildContext = {
       era: visualEra,
@@ -432,17 +494,32 @@ export class SceneManager {
   }
 
   public processEvents(events: SimEvent[], visualEra: EraId, hero?: HeroState): void {
+    for (const ev of events) {
+      if (ev.type === 'phase_shift') {
+        this.quantumWaveAge = 0;
+        this.quantumWaveToRetro = ev.detail === 'retro' ? 1 : 0;
+        this.quantumWaveNdc.set(ev.x + 0.5, ev.y + 0.5, ev.z ?? 0).project(this.camera);
+        this.quantumWaveOriginX = Math.max(0.05, Math.min(0.95, this.quantumWaveNdc.x * 0.5 + 0.5));
+        this.quantumWaveOriginY = Math.max(0.05, Math.min(0.95, this.quantumWaveNdc.y * 0.5 + 0.5));
+      }
+    }
     this.eventFx.process(events, visualEra, this.lastTime, hero);
   }
 
   // ---- frame ------------------------------------------------------------------------------------------
 
   public render(f: FrameContext): void {
-    // Full-Circle Epilogue Mode: single calm 1974 green phosphor pixel floating in infinite starry cosmos!
-    this.epiloguePixel.visible = f.epilogue;
-    this.chapterGroup.visible = !f.epilogue;
-    if (f.epilogue) {
-      this.renderEpilogue(f);
+    const fu = f.finaleProgress;
+    // Stage 3 of the Ch VI Grand Finale (fu >= 0.55) seamlessly becomes the live Cosmic Eye Epilogue (zero cut!)
+    const inEpilogueWorld = f.epilogue || (fu !== undefined && fu >= 0.55);
+    this.epiloguePixel.visible = inEpilogueWorld;
+    this.chapterGroup.visible = !inEpilogueWorld;
+    if (inEpilogueWorld) {
+      const pullback = fu !== undefined ? Math.max(0, Math.min(1, (fu - 0.55) / 0.45)) : 1;
+      const pinpoint = fu !== undefined ? Math.max(0, 1 - Math.max(0, Math.min(1, (fu - 0.55) / 0.12))) : 0;
+      const crtPhase = fu !== undefined ? Math.max(0, Math.min(1, (fu - 0.56) / 0.26)) : 0;
+      const crtReveal = fu !== undefined && crtPhase > 0 && crtPhase < 1 ? Math.sin(crtPhase * Math.PI) : 0;
+      this.renderEpilogue(f, pullback, crtReveal, pinpoint);
       return;
     }
 
@@ -477,8 +554,8 @@ export class SceneManager {
     }
     this.pulses.update(dt);
 
-    // 3. Echo Twin (Ch IV): lives under the glass at the hero's x.
-    this.twin.update(f, this.features.mirror, this.secPerBeat, collapseWho, this.portalFx);
+    // 3. Echo Twin (Ch IV & Ch VI 2024 vignette): lives under the glass at the hero's x.
+    this.twin.update(f, this.features.mirror, this.secPerBeat, collapseWho, this.portalFx, this.features.quantumPhase);
 
     // 4. Best-run Ghost
     const ghost = f.ghost;
@@ -514,12 +591,19 @@ export class SceneManager {
     const targetCrack = this.features.veil && hero.surrenderPassed ? 1.0 : 0.0;
     this.veilCrackBlend += (targetCrack - this.veilCrackBlend) * Math.min(1, dt * 3.4);
 
+    const beats = f.musicTime / this.secPerBeat;
+    const ch6 = this.features.quantumPhase ? getCh6Choreography(beats) : null;
+    const targetRetro = hero.quantumPhase === 'retro' ? 1.0 : 0.0;
+    this.quantumRetroBlend += (targetRetro - this.quantumRetroBlend) * Math.min(1, dt * 14);
+
     const veilReveal = this.itemOut.hasSingularity ? this.itemOut.singularityReveal : 1.0;
     const astrolabeReveal = this.itemOut.hasSingularity ? this.itemOut.singularityAstrolabe : 1.0;
     this.skyMat.uniforms.uChrono.value = this.chronoBlend;
     this.skyMat.uniforms.uVeilReveal.value = veilReveal;
     this.skyMat.uniforms.uVeilXray.value = this.veilXrayBlend;
-    this.skyMat.uniforms.uQuantumRetro.value = hero.quantumPhase === 'retro' ? 1.0 : 0.0;
+    this.skyMat.uniforms.uQuantumRetro.value = this.quantumRetroBlend;
+    this.skyMat.uniforms.uSymEra.value = ch6 ? ch6.symEra : 5;
+    this.skyMat.uniforms.uSymBlend.value = ch6 ? ch6.symBlend : 0;
 
     // 6. Environment, Dissolving Veil Iris & Particles
     this.env.update(
@@ -534,7 +618,8 @@ export class SceneManager {
       hero.busLayer,
       hero.corridorZOffset,
       this.features.mirror ? this.camRig.mirrorBlend : 0,
-      astrolabeReveal
+      astrolabeReveal,
+      beats
     );
     this.veil.update(
       dt,
@@ -548,23 +633,66 @@ export class SceneManager {
       this.features.veil && progress > 0.04,
       astrolabeReveal
     );
+    // Ch VI Grand Finale envelopes during Stages 1 & 2 (fu in [0, 0.55))
+    let fAlign = 0;
+    let fBlast = 0;
+    let fSupernova = 0;
+    let fImplode = 0;
+    let fPinpoint = 0;
+    if (fu !== undefined) {
+      const s01 = (t: number) => {
+        const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
+        return c * c * (3 - 2 * c);
+      };
+      fAlign = s01(fu / 0.19);
+      fBlast = Math.exp(-Math.pow((fu - 0.195) / 0.038, 2));
+      fSupernova = Math.max(0, Math.min(1, (fu - 0.18) / 0.16));
+      fImplode = s01((fu - 0.24) / 0.27);
+      fPinpoint = s01((fu - 0.43) / 0.10);
+    }
+
+    // Colossal 42u Nested-Era OriginCathedral looming at the end of Chapter VI!
+    this.cathedral.update(
+      this.features.quantumPhase && (beats >= 85 || fu !== undefined),
+      time,
+      beats,
+      spectrum.bass,
+      fAlign,
+      fImplode,
+      fBlast
+    );
+
     this.particles.update(dt * (hero.chronoActive && this.features.veil ? 0.12 : hero.timeScale));
 
-    // 7. Ch VI Quantum Rift Split Sweep: tracks the quantum phase, so it follows the chapter (the post shader only
-    // draws the split in the era-6 skin; the tilt applies in any skin).
+    // 7. Ch VI Living 50/50 Quantum Rift & Expanding Circular Wavefront
+    // During the live Grand Finale Stages 1 & 2, the 50/50 rift converges dead-center and dissolves into pure Cosmos!
     const quantum = this.features.quantumPhase;
-    const targetSplit =
-      quantum
-        ? hero.quantumPhase === 'retro'
-          ? 0.85 + Math.sin(time * 2.2) * 0.025
-          : 0.16 + Math.sin(time * 2.2) * 0.025
-        : 0;
-    this.riftSplitX += (targetSplit - this.riftSplitX) * Math.min(1, dt * 11);
+    const riftGlow = fu !== undefined ? Math.max(0, 1 - fAlign * 1.2) : ch6?.centerSplit ? 1.1 : 0.85;
+    const targetSplit = quantum
+      ? fu !== undefined
+        ? 0.5 * (1 - fAlign)
+        : ch6?.centerSplit
+          ? 0.5 + (hero.quantumPhase === 'retro' ? 0.025 : -0.025) + Math.sin(time * 2.4) * 0.016
+          : (hero.quantumPhase === 'retro' ? 0.85 : 0.15) + Math.sin(time * 2.2) * 0.018
+      : 0;
+    this.riftSplitX += (targetSplit - this.riftSplitX) * Math.min(1, dt * 10);
 
-    const viewportTilt =
-      quantum && progress > 0.58
-        ? Math.sin(time * 2.2) * 0.04 * ((progress - 0.58) / 0.42)
-        : 0;
+    let waveRadius = 0;
+    let waveStrength = 0;
+    if (this.quantumWaveAge >= 0) {
+      this.quantumWaveAge += dt;
+      const dur = 0.52;
+      if (this.quantumWaveAge >= dur) {
+        this.quantumWaveAge = -1;
+      } else {
+        const u = this.quantumWaveAge / dur;
+        const ease = 1 - (1 - u) * (1 - u);
+        waveRadius = 0.04 + ease * 1.95;
+        waveStrength = Math.sin(u * Math.PI) * (1 - u * 0.35);
+      }
+    }
+
+    const viewportTilt = 0;
 
     this.screen.flash = Math.max(0, this.screen.flash - dt * 2.4);
     this.screen.shake = Math.max(0, this.screen.shake - dt * 2.2);
@@ -615,6 +743,18 @@ export class SceneManager {
       horizonDivePhase: this.itemOut.singularityDivePhase,
       flash: this.screen.flash,
       riftSplitX: this.riftSplitX,
+      quantumWaveX: this.quantumWaveOriginX,
+      quantumWaveY: this.quantumWaveOriginY,
+      quantumWaveRadius: waveRadius,
+      quantumWaveStrength: waveStrength,
+      quantumLeftEra: ch6 ? ch6.leftSplitEra : 1,
+      quantumRetro: this.quantumRetroBlend,
+      quantumRiftGlow: riftGlow,
+      quantumWaveToRetro: this.quantumWaveToRetro,
+      finaleSupernova: fSupernova,
+      finaleImplode: fImplode,
+      finaleCrtReveal: 0,
+      finalePinpoint: fPinpoint,
       viewportTilt,
       lensFlare,
       lensFlareX: flareNdc.x * 0.5 + 0.5,
@@ -623,19 +763,31 @@ export class SceneManager {
     });
   }
 
-  private renderEpilogue(f: FrameContext): void {
+  private renderEpilogue(f: FrameContext, pullback = 1, crtReveal = 0, pinpoint = 0): void {
     const { dt, time, visualEra, spectrum } = f;
     this.hero.hide(time);
     this.twin.hide(time);
     this.ghostMesh.visible = false;
+    this.cathedral.update(false, time, 0, 0);
     this.veil.update(dt, time, time, 0, spectrum.bass, 1, 0, false, false);
 
-    this.camRig.epilogue();
+    this.camRig.epilogue(pullback);
 
-    this.epiloguePixel.position.set(0, 2.35 + Math.sin(time * 1.4) * 0.2, 0);
-    this.epiloguePixel.rotation.y = Math.sin(time * 0.5) * 0.25;
-    const pulse = 1.0 + Math.sin(time * 2.2) * 0.06;
+    // Radiant crystalline 1974 phosphor voxel floating dead-center inside the Cosmic Eye's dark starry pupil!
+    const bob = Math.sin(time * 1.25) * 0.09 * pullback;
+    this.epiloguePixel.position.set(0, 2.48 + bob, 0);
+    this.epiloguePixel.rotation.y = time * 0.28;
+    this.epiloguePixel.rotation.x = Math.sin(time * 0.45) * 0.14;
+    const pulse = (0.36 + 0.44 * pullback) * (1.0 + Math.sin(time * 2.0) * 0.045);
     this.epiloguePixel.scale.setScalar(pulse);
+
+    // 5 gossamer miniature atomic orbital rings (1974..2038) precessing serenely around the single pixel!
+    for (let i = 0; i < this.epilogueRings.length; i++) {
+      const r = this.epilogueRings[i];
+      r.rotation.x = 0.55 + i * 0.48 + time * (0.12 + i * 0.025) * (i % 2 === 0 ? 1 : -1);
+      r.rotation.y = i * 0.62 + time * (0.16 - i * 0.018);
+      r.scale.setScalar(0.25 + 0.75 * pullback);
+    }
 
     const camDir = this.camDir;
     this.camera.getWorldDirection(camDir);
@@ -654,11 +806,15 @@ export class SceneManager {
     this.post.render(this.scene, this.camera, {
       time,
       era: 5,
-      bass: 0.15,
+      bass: 0.18,
       progress: 1,
       chrono: 0,
       flash: this.screen.flash,
       riftSplitX: 0,
+      finaleSupernova: 0,
+      finaleImplode: 0,
+      finaleCrtReveal: crtReveal,
+      finalePinpoint: pinpoint,
       viewportTilt: 0,
       lensFlare: 0,
       lensFlareX: 0.5,
@@ -671,7 +827,10 @@ export class SceneManager {
   private updateItems(f: FrameContext): void {
     const { hero, musicTime, time } = f;
     // Reflections of the hero's world recede while the Echo Twin owns the space under the glass.
-    const reflectK = 1 - 0.85 * this.camRig.mirrorBlend;
+    // In Ch VI (quantum + mirror), keep the floor crisp outside the 2024 Echo Twin vignette.
+    const reflectK = this.features.quantumPhase
+      ? 0.14 * this.camRig.mirrorBlend
+      : 1 - 0.85 * this.camRig.mirrorBlend;
     const beats = musicTime / this.secPerBeat;
     this.itemOut.irisFocus = 0;
     this.itemOut.irisFlare = 0;

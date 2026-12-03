@@ -135,9 +135,16 @@ export function updateItemVisuals(visuals: readonly ItemVisual[], frame: ItemFra
 
     if (v.phaseMats) {
       const solid = it.realityMask === hero.quantumPhase;
+      const targetOp = solid ? 0.96 : 0.11;
+      const k = Math.min(1, frame.dt * 24);
       for (const m of v.phaseMats) {
         m.transparent = true;
-        m.opacity = solid ? 0.96 : 0.14;
+        m.opacity += (targetOp - m.opacity) * k;
+        const std = m as unknown as THREE.MeshStandardMaterial;
+        if (std.isMeshStandardMaterial) {
+          const targetEm = solid ? 0.88 : 0.05;
+          std.emissiveIntensity += (targetEm - std.emissiveIntensity) * k;
+        }
       }
     }
   }

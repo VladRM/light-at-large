@@ -108,12 +108,16 @@ export class CameraRig {
     this.camera.lookAt(this.camLook);
   }
 
-  /** Epilogue: a fixed view onto the phosphor pixel. */
-  public epilogue(): void {
+  /** Epilogue: a majestic framing onto the crystalline 1974 pixel inside the Cosmic Eye's pupil. */
+  public epilogue(pullback = 1): void {
+    const p = smooth01(pullback);
     this.camera.up.set(0, 1, 0);
-    this.camera.position.set(0, 0, 12);
-    this.camera.lookAt(0, 0, 0);
-    this.camera.fov = 42;
+    // Pull back exponentially out of the blinding pinpoint (z 2.4 -> 12.2) into the serene Cosmic Eye framing
+    const z = 2.6 + 10.6 * (1 - Math.pow(1 - p, 2.4));
+    const y = 2.48 * (1 - p) + 0.0 * p;
+    this.camera.position.set(0, y, z);
+    this.camera.lookAt(0, y, 0);
+    this.camera.fov = 58 - 16 * p;
     this.camera.updateProjectionMatrix();
   }
 
@@ -185,13 +189,19 @@ export class CameraRig {
         this.mirrorK = Math.max(0, this.mirrorK - mStep);
       }
       const mEase = this.mirrorK * this.mirrorK * (3 - 2 * this.mirrorK);
+      const symWide = features.quantumPhase ? smooth01((progress - 0.58) / 0.12) : 0;
+      const cathWide = features.quantumPhase ? smooth01((progress - 0.80) / 0.16) : 0;
       pos.set(
-        hero.x + 4.8,
-        (3.15 + hero.y * 0.16) * (1 - mEase) + (1.35 + hero.y * 0.1) * mEase,
-        16.8 + mEase * 1.6
+        hero.x + 4.8 - cathWide * 1.4,
+        (3.15 + hero.y * 0.16) * (1 - mEase) + (1.35 + hero.y * 0.1) * mEase + symWide * 0.45 + cathWide * 0.85,
+        16.8 + mEase * 1.6 + symWide * 1.2 + cathWide * 4.4
       );
-      look.set(hero.x + 6.2, (2.35 + hero.y * 0.08) * (1 - mEase) + 0.45 * mEase, 0);
-      fov = 44 + mEase * 1.5 + bass * 2.0;
+      look.set(
+        hero.x + 6.2 + symWide * 0.6 + cathWide * 2.2,
+        (2.35 + hero.y * 0.08) * (1 - mEase) + 0.45 * mEase + symWide * 0.35 + cathWide * 0.8,
+        -cathWide * 1.2
+      );
+      fov = 44 + mEase * 1.5 + symWide * 3.0 + cathWide * 7.0 + bass * 2.0;
     } else if (features.chrono) {
       // Ch V (THE VEIL): crisp Photon Frame zoom + wider inverted horizon framing + wider Stargate framing in Phase 5.4
       const stargate = smooth01((progress - 0.74) / 0.08);
@@ -266,6 +276,19 @@ export class CameraRig {
       look.y += (fy - look.y) * 0.65 * w;
       fov -= 3 * w;
     }
+    // Ch VI Grand Finale ("The Observer Wakes Up"): orbital plunge into the 42u OriginCathedral, then wide pullback!
+    if (f.finaleProgress !== undefined) {
+      const fu = f.finaleProgress;
+      const cx = f.chapter.lengthX;
+      const cy = 3.5;
+      const alignU = smooth01(fu / 0.24);
+      const implU = smooth01((fu - 0.24) / 0.28);
+      // Swing behind & face-on to the monumental 42u Cathedral so all 5 concentric era rings fill the viewport!
+      pos.set(cx - 2.0 * (1 - alignU), cy - 0.6 * (1 - alignU), 26.0 - 9.5 * alignU + 11.0 * implU);
+      look.set(cx, cy, -2.8);
+      fov = 54 + 24 * alignU - 14 * implU;
+    }
+
     fov += this.screen.fovKick + exit.fovPunch;
     this.screen.fovKick = Math.max(0, this.screen.fovKick - dt * 10);
 

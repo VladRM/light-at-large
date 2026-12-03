@@ -13,6 +13,7 @@ import type { HeroState, LevelItem } from './types';
 import { getIrisOpening, IRIS_FORGIVENESS } from './iris';
 import {
   CLOCK_BEAM_HALF_THICKNESS,
+  clockHandLengths,
   getClockBeamSegment,
   getOrbitalPos,
   getShutterState,
@@ -136,7 +137,8 @@ export function orbitalBridgeBox(item: LevelItem, veilTime: number, bpm: number)
 
 /**
  * Exact segment-vs-expanded-AABB overlap test (Liang-Barsky slab method) for Ch V rotating `clock_beam`.
- * Expands `box` by `CLOCK_BEAM_HALF_THICKNESS` on all sides and tests the beam's centreline segment.
+ * Expands `box` by `CLOCK_BEAM_HALF_THICKNESS` on all sides and tests the hands' centreline segment
+ * (hour-hand tip -> hub -> minute-hand tip; both hands are lethal along their whole length).
  */
 export function clockBeamHitsBox(item: LevelItem, veilTime: number, bpm: number, box: Aabb): boolean {
   const seg = getClockBeamSegment(item, veilTime, bpm);
@@ -245,7 +247,7 @@ export const BROADPHASE_AHEAD = 3.4;
 
 /** True when the item is outside the collision window around the hero's x (skip it this step). */
 export function outsideBroadphase(item: LevelItem, heroX: number): boolean {
-  const pad = item.kind === 'clock_beam' ? item.h * 0.5 : item.kind === 'orbital_bridge' ? Math.abs(item.veilAmpX ?? 0) : 0;
+  const pad = item.kind === 'clock_beam' ? clockHandLengths(item).minuteLen : item.kind === 'orbital_bridge' ? Math.abs(item.veilAmpX ?? 0) : 0;
   return item.x + item.w + pad < heroX - BROADPHASE_BEHIND || item.x - pad > heroX + BROADPHASE_AHEAD;
 }
 

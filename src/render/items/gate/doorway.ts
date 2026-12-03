@@ -141,17 +141,34 @@ export function buildDoorwayGate(item: LevelItem, ctx: ItemBuildContext, col: nu
     doorway.add(outer, inner, field);
   } else {
     // Ch VI (∞ Mind at Large): 3D Superposition Dual-Frame Gate (1974 Square + ∞ Cosmic Circle)
+    const isOrigin = item.gateKind === 'chapter_aperture';
     const sq = new THREE.Mesh(
-      new THREE.TorusGeometry(ringTall * 0.48, 0.085, 6, 4),
+      new THREE.TorusGeometry(ringTall * (isOrigin ? 0.52 : 0.48), isOrigin ? 0.11 : 0.085, 6, 4),
       new THREE.MeshBasicMaterial({ color: 0x44ff77 })
     );
     sq.rotation.z = Math.PI / 4;
     sq.scale.set(0.78, 1.0, 1.0);
-    const circ = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.4, 0.075, 10, 32), glowMat);
+    const circ = new THREE.Mesh(
+      new THREE.TorusGeometry(ringTall * (isOrigin ? 0.43 : 0.4), isOrigin ? 0.09 : 0.075, 10, 32),
+      glowMat
+    );
     circ.scale.set(0.78, 1.0, 1.0);
-    const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.4, 28), fieldMat);
+    const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * (isOrigin ? 0.43 : 0.4), 28), fieldMat);
     field.scale.set(0.78, 1.0, 1.0);
     doorway.add(sq, circ, field);
+    if (isOrigin) {
+      const innerHex = new THREE.Mesh(
+        new THREE.TorusGeometry(ringTall * 0.31, 0.055, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0x80f8ff, transparent: true, opacity: 0.9 })
+      );
+      innerHex.scale.set(0.78, 1.0, 1.0);
+      innerHex.userData.isSpinRing = true;
+      const coreDot = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.32, 0.32),
+        new THREE.MeshBasicMaterial({ color: 0x44ff77 })
+      );
+      doorway.add(innerHex, coreDot);
+    }
   }
   grp.add(doorway);
 

@@ -24,7 +24,7 @@ export const route: RouteStep[] = [
   { beat: 33.0, action: 'secondary', hold: 1.4 }, // Lock Gliding Shutter 3 at high crest (centerY 5.8)
   { beat: 36.5, action: 'secondary', hold: 1.4 }, // Freeze Clock-Hand 1 (37.5) flat horizontal; pass beneath it
   { beat: 38.15, action: 'jump', hold: 1.55 }, // Crest up through Qualia #2 (ETERNAL NOW @ 39.3, y 5.4) & over Clock-Hand 2
-  { beat: 39.8, action: 'secondary', hold: 1.6 }, // Freeze Clock-Hand 2 (40.8) flat horizontal; glide above it
+  { beat: 39.6, action: 'secondary', hold: 1.8 }, // Freeze Clock-Hand 2 (40.8) near flat; glide above it, release 41.4
   { beat: 41.7, action: 'jump', hold: 1.1 }, // Catch wave cleanly through Photon Detector (43.25) -> Particle Form
   { beat: 44.75, action: 'jump' }, // Jump through Middle Membrane Aperture (45.5) -> shatters Ring 2!
 

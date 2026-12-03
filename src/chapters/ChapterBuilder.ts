@@ -477,7 +477,12 @@ export class ChapterBuilder {
     return this;
   }
 
-  /** Ch V Rotating Dissociative Clock-Hand driven by `veilTime`. */
+  /**
+   * Ch V Rotating Dissociative Clock-Hands driven by `veilTime`: a watch face at "6 o'clock" whose long minute hand
+   * reaches `length / 2` (the dial radius) and whose short hour hand (`CLOCK_HOUR_HAND_RATIO` of that) points the
+   * other way. Both hands are lethal. getClockBeamSegment documents how `periodBeats` / `phaseBeats` / `spinDir`
+   * orient them.
+   */
   public clockBeam(
     beat: number,
     centerY: number,

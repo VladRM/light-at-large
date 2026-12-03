@@ -919,31 +919,35 @@ body,
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  padding: 40px 24px 48px;
-  background: linear-gradient(180deg, rgba(2, 4, 10, 0.1) 0%, rgba(2, 4, 10, 0.45) 45%, rgba(2, 4, 10, 0.92) 100%);
+  padding: 24px 24px 26px;
+  background: linear-gradient(180deg, rgba(2, 4, 10, 0.0) 0%, rgba(2, 4, 10, 0.0) 58%, rgba(2, 4, 10, 0.82) 100%);
+  opacity: 1;
+  transition: opacity 0.85s ease-out;
 }
 
 .epilogue-overlay.hidden {
-  display: none;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
 }
 
 .epilogue-card {
   max-width: 640px;
   width: 100%;
   text-align: center;
-  padding: 28px 30px;
-  border-radius: 18px;
-  background: rgba(6, 12, 22, 0.84);
-  border: 1px solid rgba(68, 255, 119, 0.36);
+  padding: 20px 26px;
+  border-radius: 16px;
+  background: rgba(5, 11, 20, 0.88);
+  border: 1px solid rgba(68, 255, 119, 0.38);
   backdrop-filter: blur(10px);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   align-items: center;
 }
 
 .epilogue-title {
-  font-size: clamp(24px, 4vw, 38px);
+  font-size: clamp(22px, 3.6vw, 34px);
   font-weight: 900;
   letter-spacing: 0.14em;
   color: #e8ffef;

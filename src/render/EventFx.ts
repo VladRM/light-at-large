@@ -69,11 +69,17 @@ export class EventFx {
           pulses.spawnWave(ev.x + 0.5, -0.02, z, 0xffa8a0, 'ripple', 0.55, 0.3, 2.4, 0.75, true);
           particles.burst(ev.x + 0.5, -0.15, z, 6, 0xffb8c8, 3.5, 0.11, 0.3);
           break;
-        case 'phase_shift':
-          particles.burst(ev.x + 0.5, ev.y + 0.5, z, 18, WHITE, 8.0, 0.18, 0.4);
-          screen.triggerFlash(0.38);
-          screen.addShake(0.16);
+        case 'phase_shift': {
+          const isRetro = ev.detail === 'retro';
+          const col = isRetro ? 0x44ff77 : 0x5ef2ff;
+          pulses.spawnWave(ev.x + 0.5, ev.y + 0.5, z, col, 'ripple', 0.45, 0.35, 6.2, 0.88);
+          particles.burst(ev.x + 0.5, ev.y + 0.5, z, 20, col, 8.8, 0.18, 0.44);
+          particles.burst(ev.x + 0.5, ev.y + 0.5, z, 8, WHITE, 6.5, 0.13, 0.32);
+          screen.triggerFlash(0.24);
+          screen.addShake(0.12);
+          screen.kickFov(2.2);
           break;
+        }
         case 'shield_absorb':
           particles.burst(ev.x + 0.5, ev.y + 0.5, z, 22, CYAN, 9.5, 0.22, 0.5);
           screen.addShake(0.35);

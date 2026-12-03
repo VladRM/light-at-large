@@ -129,7 +129,8 @@ export class TwinRenderer {
     mirrorChapter: boolean,
     secPerBeat: number,
     collapseWho: CollapseWho,
-    exit: ExitPose
+    exit: ExitPose,
+    quantumChapter = false
   ): void {
     const { dt, time, musicTime, hero, spectrum } = f;
     const hx = hero.x + 0.5;
@@ -145,14 +146,19 @@ export class TwinRenderer {
     const beatPhase = musicTime / spb - Math.floor(musicTime / spb);
     const beatPulse = Math.exp(-beatPhase * 6);
 
-    // Particle-form twin (before the mirror_sync gate, era 4 keeps a faint true reflection of the hero)
+    // Particle-form twin (before the mirror_sync gate, era 4 keeps a faint true reflection of the hero;
+    // in Ch VI quantum chapters, keep the floor clean until the 2024 mirror duet opens!)
     const exitGone = exit.released;
     const showBox = exitGone
       ? false
       : active
         ? !twinDead && !hero.waveForm
-        : mirrorChapter && hero.alive && !hero.waveForm;
+        : mirrorChapter && !quantumChapter && hero.alive && !hero.waveForm;
     this.group.visible = showBox;
+    // Ch VI Quantum Twin shines in the OPPOSITE reality across the glass:
+    // hero Cosmic (Cyan) -> twin 1974 Phosphor (Green); hero 1974 (Green) -> twin ∞ Cosmic (Cyan)!
+    const qTwinCosmic = quantumChapter && hero.quantumPhase === 'retro';
+    const qTwinRetro = quantumChapter && hero.quantumPhase === 'cosmic';
     // Before the duet: the hero's own reflection across the glass (same box placement as a twin at height hero.y).
     const ty = active ? hero.mirrorY + 0.5 : twinMirrorY(hero.y) + 0.5;
     if (showBox) {
@@ -173,22 +179,28 @@ export class TwinRenderer {
       const coreMat = this.core.material as THREE.MeshBasicMaterial;
       const wireMat = this.wire.material as THREE.LineBasicMaterial;
       const haloMat = this.halo.material as THREE.MeshBasicMaterial;
-      boxMat.opacity = active ? (lead ? 1.0 : 0.88) : 0.2;
-      boxMat.color.setHex(active && lead ? 0xff9cc8 : 0xff70aa);
+      boxMat.opacity = active ? (lead ? 1.0 : 0.9) : 0.2;
+      boxMat.color.setHex(
+        qTwinRetro ? 0x44ff77 : qTwinCosmic ? 0x5ef2ff : active && lead ? 0xff9cc8 : 0xff70aa
+      );
       coreMat.opacity = active ? 0.95 : 0.2;
-      coreMat.color.setHex(active && lead ? 0xffffff : 0xfff0c8);
+      coreMat.color.setHex(
+        qTwinRetro ? 0xd8ffe4 : qTwinCosmic ? 0xffffff : active && lead ? 0xffffff : 0xfff0c8
+      );
       wireMat.opacity = active ? 0.92 : 0.25;
+      wireMat.color.setHex(qTwinRetro ? 0x99ffbb : qTwinCosmic ? 0xb8f8ff : 0xffd27a);
+      haloMat.color.setHex(qTwinRetro ? 0x44ff77 : qTwinCosmic ? 0x5ef2ff : 0xffb0c8);
       haloMat.opacity = active
         ? lead
           ? 0.26 + 0.2 * beatPulse
           : sync
-            ? 0.1 + 0.08 * beatPulse
+            ? 0.14 + 0.1 * beatPulse
             : 0.08
         : 0;
-      this.halo.scale.setScalar(lead ? 1.0 + 0.12 * beatPulse : 0.85);
+      this.halo.scale.setScalar(lead ? 1.0 + 0.12 * beatPulse : 0.88);
     }
 
-    // Wave-form twin: mirrored rose-gold ribbon under the glass
+    // Wave-form twin: mirrored rose-gold ribbon under the glass (or opposite quantum hue in Ch VI)
     const audioPulse = Math.min(1, spectrum.bass * 0.65 + spectrum.mid * 0.35);
     this.ribbon.update(
       active && hero.waveForm && hero.alive && !exitGone,
@@ -197,8 +209,8 @@ export class TwinRenderer {
       hz,
       -hero.twinVy,
       time,
-      0xff8fb8,
-      0xffd27a,
+      qTwinRetro ? 0x44ff77 : qTwinCosmic ? 0x5ef2ff : 0xff8fb8,
+      qTwinRetro ? 0xd8ffe4 : qTwinCosmic ? 0xffffff : 0xffd27a,
       audioPulse
     );
 
@@ -223,7 +235,9 @@ export class TwinRenderer {
     this.tetherShimmer += ((sync ? 1 : 0) - this.tetherShimmer) * k;
     this.tetherFlow += ((lead ? 1 : 0) - this.tetherFlow) * k;
     this.tetherElastic += ((echo ? 1 : 0) - this.tetherElastic) * k;
-    this.tetherTargetColor.setHex(twinModeColor(modeDelay));
+    this.tetherTargetColor.setHex(
+      qTwinRetro ? 0x44ff77 : qTwinCosmic ? 0x5ef2ff : twinModeColor(modeDelay)
+    );
     this.tetherColor.lerp(this.tetherTargetColor, k);
 
     const u = this.tetherMat.uniforms;

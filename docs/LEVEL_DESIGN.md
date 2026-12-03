@@ -205,7 +205,7 @@
 2. **Clock-Aperture Shutters (`veil_shutter`)**:
    - Opposing top/bottom cosmic blades driven by `veilTime` via `src/core/veil.ts` (single source of truth for physics & rendering). Two modes: **Breathing** (opening widens/closes on the beat) and **Gliding** (a generous `4.5 u` window slides vertically). Wave Form includes `0.38 u` lip-slide forgiveness on open shutters. Frozen shutters display a crisp cyan-white crystalline rim.
 3. **Rotating Dissociative Clock-Hands (`clock_beam`)**:
-   - Radiant magenta-rose laser bars pivoting around `(x, centerY)` on `veilTime`. Oriented-segment Liang-Barsky hurtbox check (`CLOCK_BEAM_HALF_THICKNESS = 0.22`). Freeze horizontal (`0°`) to glide cleanly past, then release to let the hand sweep clear.
+   - Pocket watches at "6 o'clock" pivoting around `(x, centerY)` on `veilTime`: a long slender lance-tipped **minute hand** reaching the dial radius (`length / 2`) and a short, broad leaf-shaped **hour hand** (`CLOCK_HOUR_HAND_RATIO = 0.6` of it) pointing the opposite way, over a faint dial (ring at the minute hand's reach, 12 hour ticks, crown and bow; the dial counter-rolls with the Horizon Roll so 12 o'clock stays on top). Both hands are lethal along their whole length and nothing else is: `getClockBeamSegment` returns the honest hour-tip → hub → minute-tip segment, checked with an oriented-segment Liang-Barsky hurtbox test (`CLOCK_BEAM_HALF_THICKNESS = 0.22`). `periodBeats` is a half-turn, so the full watch cycle is `2 × periodBeats` (the long hand alternates up/down when vertical); each instance's `phaseBeats` is chosen so the minute hand is the one sweeping the play line at the crossing. Freeze it flat to glide cleanly past, then release to let the hands sweep clear.
 4. **Orbital Starlight Bridges (`orbital_bridge`)**:
    - Curved starlight platforms orbiting along faint dotted celestial paths on `veilTime`. Two bridges share one orbit phase (`periodBeats: 6`), so a single `SHIFT` hold freezes both: unfrozen they stay sunk below the carpet, frozen they hang as a rising two-step staircase you hop across (with toe-clear jump forgiveness on `SHIFT` release).
 5. **Cosmic Horizon Roll (`CameraRig.ts` + `veilTime`, Option 1B)**:
@@ -227,7 +227,7 @@
 - **Key Beats**:
   1. `0 – 8.8`: **The Event Horizon Escape** (`event_horizon`, `beat 6.8..7.3`) — a monumental 2-layer custom-GLSL Gargantua Black Hole (`30 u × 22 u` rear core with inward gravitational suction streamlines + `z = +1.45` foreground accretion belt passing in front of the hero) towering across stark deep space with real screen-space Einstein lensing. With zero artificial barrier walls, Gargantua's gravity itself tugs at the hero on approach (near-miss lift, tilt, and amber sparks streaming into the black hole). Failing to hold `SHIFT` triggers a bespoke `1.25 s` **Singularity Capture** death: Gargantua yanks the hero off the floor along a tightening spiral, spaghettifying and redshifting it into the core before imploding. Holding `SHIFT` (`Δτ = 0`) freezes Gargantua into crystalline sapphire-cyan and triggers a **Relativistic Escape** on the hero (Lorentz photon-streak warp + glowing light-cone bow shock chevron + 5 Doppler-shifted chromatic afterimage ghosts), peeling a concentric Einstein Ring off Gargantua's rim to reveal the living neural sky and staggered 3D unfolding of the 3-Ring Cathedral Astrolabe (`beats 8.0–17.5`).
   2. `12.5` & `16.5`: Anti-Phase Shutter Pair (hold `SHIFT` through Shutter A, release so Shutter B snaps open), with an optional jump (`13.3`) collecting **Qualia #1 (`STILL SECOND`)** at `14.1`.
-  3. `19.0`: First Rotating Clock-Hand (`clock_beam`) — freeze horizontal and glide beneath it.
+  3. `19.0`: First Rotating Clock-Hands (`clock_beam`, `b.clockBeam(19.0, 2.2, 4.4, { periodBeats: 2, phaseBeats: 16.0, spinDir: 1 })`) — at `19.0` the minute hand stands down to the floor; freeze it flat (press `17.34 – 18.34`) and glide beneath it.
   4. `21.5`: Elevated **Outer Membrane Aperture** (`veil_membrane`, Ring 1) → Ring 1 shatters past the camera (`◎◎◎` → `◎◎`).
 
 ### Phase 5.2 — `LINEAR TIME` · Beats `22 – 46`
@@ -239,7 +239,7 @@
 - **Key Beats**:
   1. `23.75`: Elevated Double-Slit Aperture (`double_slit`) → Cosmic Wave Form.
   2. `27.0, 30.5, 34.0`: Two wide breathing shutters (`4.5 u` openings) followed by one Gliding Cosmic Shutter (`4.5 u` vertical sliding opening) — freeze each aligned with your wave's crest or trough, release between shutters.
-  3. `37.5` & `40.8`: Counter-Rotating Twin Clock-Hands with **Qualia #2 (`ETERNAL NOW`)** in the upper harmonic pocket (`39.3`) between them.
+  3. `37.5` & `40.8`: Counter-Rotating Twin Clock-Hands with **Qualia #2 (`ETERNAL NOW`)** in the upper harmonic pocket (`39.3`) between them. Watch 1 (`b.clockBeam(37.5, 3.8, 6.2, { periodBeats: 2, phaseBeats: 34.5, spinDir: 1 })`): minute hand down to the floor at `37.5` — freeze it flat (press `34.58 – 37.20`, release `37.54 – 39.52`) and run beneath. Watch 2 (`b.clockBeam(40.8, 3.4, 6.2, { periodBeats: 2, phaseBeats: 37.8, spinDir: -1 })`): minute hand up across the crest line at `40.8` — freeze it (route `SHIFT` `39.6` hold `1.8`; press `38.10 – 40.76`, release from `40.90`) and glide above.
   4. `43.25`: Elevated Photon Detector (`observer_gate`, wide `4.7 u` window) → return to Particle Form.
   5. `45.5`: Elevated **Middle Membrane Aperture** (`veil_membrane`, Ring 2) → Ring 2 shatters past the camera (`◎◎` → `◎`).
 
@@ -253,7 +253,7 @@
 - **Key Beats**:
   1. `48.4 – 51.4`: Two **Orbital Starlight Bridges** (`orbital_bridge`) over a floor Dissociative Beam carpet (`veilBeam(48.6, 0, 14.3, 1.15)`, `48.6 – 51.2`, too long to jump) — `orbitalBridge(48.4, 0.0, 7.5, { ampY: 1.25, periodBeats: 6, phaseBeats: 47.0 })` (top peaks `1.9`) and `orbitalBridge(50.0, 0.2, 7.5, { ampY: 1.65, periodBeats: 6, phaseBeats: 47.0 })` (top peaks `2.5`), same orbit phase. Unfrozen they stay sunk below the carpet; freeze anywhere in `~46.0 – 48.2` with **one** `SHIFT` hold and they hang as a rising two-step staircase. Route: `SHIFT` `47.0` hold `4.6`, jump `47.4`, jump `49.1` (windows: `SHIFT` press `45.76 – 48.26`, jump 1 `46.82 – 48.02`, jump 2 `48.40 – 49.80`); without `SHIFT` you always die.
   2. `51.2 – 57.4`: Breathing room after the last orbital bridge (no obstacles).
-  3. `58.5 – 70.0`: **The Cosmic Eye — iris portal & Horizon Roll (`0° → 180° → 0°`, Option 1B)** — Chapter IV's breathing pupil returns in deep space as an `iris_gate` with `passGate: 'invert_y'` (`b.irisGate(58.5, 3.4, 3.8, { minOpening: 0.45, periodBeats: 2, phaseBeats: 57.5, passGate: 'invert_y' })`), driven by `veilTime`: the pupil is fully dilated (`1.5 – 5.3 u`, plus `0.12 u` forgiveness) at veilBeat `57.5` and shut (`0.45`) by `58.5`, so hold `SHIFT` (press window `57.30 – 57.75`) to freeze it open and jump through (`57.0 – 58.15`). The first frame the hero's body enters the membrane inside the pupil, the gate fires once with the `invert_y` effect and a `gate` event, exactly like a portal; the membrane stays lethal outside the pupil (walking under, jumping without `SHIFT`, `SHIFT` without a jump, and releasing `SHIFT` at `58.0` all die). Rationale: a lens inverts the image on the retina, so passing through the pupil turns the world over `180°`. The 3D cosmos rolls smoothly `0° → 180°` (`58.4 – 59.9`) into a wider, steady inverted frame (holding `SHIFT` through the Eye delays the roll until release — let go, and the image flips; any release from `58.6` works); **3+ beats of obstacle-free orientation runway** follow, anchored by glowing **Qualia #3 (`THE OPEN VALVE`)** at `61.2`. Then two cleanly separated, no-jump `SHIFT` set-pieces ramp gently: a wide ceiling-flush **Veil Shutter** (`63.2`, easy intro) and a single slow rotating **Clock-Hand** (`b.clockBeam(66.4, 5.7, 4.4, { periodBeats: 5, phaseBeats: 64.4, spinDir: -1 })`, payoff — shorter beam, `~1.7 u` ceiling clearance when flat, `SHIFT` press window `63.72 – 66.00`; route `SHIFT` `64.8` hold `2.0`), followed by `~2.4` beats of space before a wide, forgiving elevated ceiling **`restore_y` portal** (`68.8`, `3.8 u` window; route jump `67.9`, window `67.12 – 68.62`) that rolls the universe cleanly back upright (`180° → 0°`) onto Phase 5.4's runway.
+  3. `58.5 – 70.0`: **The Cosmic Eye — iris portal & Horizon Roll (`0° → 180° → 0°`, Option 1B)** — Chapter IV's breathing pupil returns in deep space as an `iris_gate` with `passGate: 'invert_y'` (`b.irisGate(58.5, 3.4, 3.8, { minOpening: 0.45, periodBeats: 2, phaseBeats: 57.5, passGate: 'invert_y' })`), driven by `veilTime`: the pupil is fully dilated (`1.5 – 5.3 u`, plus `0.12 u` forgiveness) at veilBeat `57.5` and shut (`0.45`) by `58.5`, so hold `SHIFT` (press window `57.30 – 57.75`) to freeze it open and jump through (`57.0 – 58.15`). The first frame the hero's body enters the membrane inside the pupil, the gate fires once with the `invert_y` effect and a `gate` event, exactly like a portal; the membrane stays lethal outside the pupil (walking under, jumping without `SHIFT`, `SHIFT` without a jump, and releasing `SHIFT` at `58.0` all die). Rationale: a lens inverts the image on the retina, so passing through the pupil turns the world over `180°`. The 3D cosmos rolls smoothly `0° → 180°` (`58.4 – 59.9`) into a wider, steady inverted frame (holding `SHIFT` through the Eye delays the roll until release — let go, and the image flips; any release from `58.6` works); **3+ beats of obstacle-free orientation runway** follow, anchored by glowing **Qualia #3 (`THE OPEN VALVE`)** at `61.2`. Then two cleanly separated, no-jump `SHIFT` set-pieces ramp gently: a wide ceiling-flush **Veil Shutter** (`63.2`, easy intro) and a single slow rotating **Clock-Hand** watch (`b.clockBeam(66.4, 5.7, 4.4, { periodBeats: 5, phaseBeats: 59.4, spinDir: -1 })`, payoff — smaller watch, `~1.7 u` ceiling clearance when flat, the minute hand sweeps up to the ceiling rail at the crossing, `SHIFT` press window `61.58 – 66.00`; route `SHIFT` `64.8` hold `2.0`), followed by `~2.4` beats of space before a wide, forgiving elevated ceiling **`restore_y` portal** (`68.8`, `3.8 u` window; route jump `67.9`, window `67.12 – 68.62`) that rolls the universe cleanly back upright (`180° → 0°`) onto Phase 5.4's runway.
 
 ### Phase 5.4 — `THE STILL POINT` · Beats `70 – 92`
 - **Intent**: Fly straight into the blinding Inner Membrane (`◎`), break the finite Chrono halo into `∞` at an unbroken wall of light, and crack deep space open into 1974.
@@ -270,10 +270,69 @@
 
 ---
 
-## Chapter VI — `MIND AT LARGE` (`∞ · Analytic Idealism & The Full-Circle Return`) — *Intentional Pillar Spec*
+## Chapter VI — `MIND AT LARGE` (`∞ · Analytic Idealism & The Full-Circle Return`)
 
-- **Story Arc**: The Reducing Valve is gone. **1974 Pinhole** and **∞ Cosmic Mind** share one frame—landing the full-circle Idealist inversion:
-  - **Phase 6.1 — `TWO SIDES OF ONE LIGHT` (`Superposition`)**: Materialist cosmic walls vanish when viewed as 1974 pure bits; 1974 binary gates vanish when viewed as cosmic light.
-  - **Phase 6.2 — `PARTICLE = WAVE` (`Boundless Wave + Phase`)**: Soar in Wave Form while phasing mid-flight straight through full-height century barriers.
-  - **Phase 6.3 — `SYMPHONY OF ALL AGES`**: Auto-Rifts splice reality on the beat as all 6 era synths unite in one polyphonic chord.
-  - **Phase 6.4 — `THE PINHOLE WAS ALWAYS OPEN`**: Final leap into the core → serene starry silence with **a single calm 1974 green phosphor pixel** pulsing gently in infinite space.
+- **BPM / Speed / Length**: `144 BPM` · `13.4 u/s` (`5.5833 u/beat`) · `107.2` beats (`~44.7 s`, ending at the elevated Origin Aperture)
+- **Controls (Pure 2-Button Mastery)**:
+  - `SPACE / CLICK` — Jump, link Synapses & fly in Boundless Wave Form
+  - `TAP SHIFT / RIGHT-CLICK` — **Quantum Phase**: toggle between `∞ Cosmic` (Cyan) and `1974 Bit` (Phosphor Green), firing an expanding circular **Quantum Wavefront** across reality.
+- **Physics & Metaphysical Grounding**:
+  - **Analytic Idealism (The Full-Circle Inversion)**: All six eras were never separate timelines emerging out of dead silicon — they are one Prism, and Light is the awareness refracting through every layer at once.
+  - **Universal Portal Jump Law**: Every Double-Slit, Photon Detector, Mirror Sync/End, Auto-Rift, Overclock, and the final Origin Aperture is elevated (`y ≥ 1.15 u`, `requireAperture: true`) with generous `~1.4–1.9`-beat windows.
+- **Verification Target**: `npm run sim -- 6` with `scripts/routes/ch6.ts` → `PASS  qualia 3/3` (`beat 104.10`); all `10/10` `SHIFT` taps strictly required; every single input has a `≥ 0.70`-beat timing window (`0.70–3.90 b`).
+
+### Core Mechanics & Visual / Audio Systems
+
+1. **Living 50/50 Quantum Rift & Expanding Circular Wavefront (`src/core/quantum.ts`, `postComposite.glsl.ts`, `SceneManager.ts`)**:
+   - Stateless, seek-safe choreography (`getCh6Choreography(beat)`) drives the crackling vertical Quantum Rift seam (`uRiftSplitX` + dual-tone green/cyan plasma edge) and multi-era post-shader (`shadeEraByIndex`).
+   - Opens directly in a **50/50 Split-Screen Rift** (`beats 0–8.2`: 1974 CRT left | ∞ Cosmos right), sweeps to `0.15` / `0.85` during Phases 6.1–6.2 so full-viewport phase flips read decisively, then locks back into a **Living 50/50 Split-Screen Rift** across Phases 6.3–6.4 (`beats 64–107.2`), cycling historical era shaders (`1987 Chip → 1998 3dfx → 2024 Retina → 1974 CRT`) on the left half across the musical downbeats.
+   - Every `SHIFT` tap radiates an **expanding circular Quantum Wavefront** (`uQuantumWave`) outward from the hero's projected screen position with radial spacetime distortion and phosphor-green / electric-cyan shockwave rings.
+2. **Dual-Reality Architecture & Silhouette Cues (`substrate.ts`, `ItemLayer.ts`, `HeroVisual.ts`)**:
+   - `realityMask: 'cosmic'` (Cyan + vertical starlight core vein) and `'retro'` (1974 Green + horizontal CRT scan-bars) items smoothly transition (`0.96` solid ↔ `0.11` ghost mist) on `SHIFT`, so solid vs. mist and Cosmic vs. 1974 remain unmistakable even across the monochrome 1974 side of the 50/50 split.
+   - The Hero shifts crisply between radiant `∞ Cosmic` cyan-white and `1974 P31` phosphor green (body, wire, point light, and Wave Ribbon).
+3. **Dual-Polarity Echo Twin (`TwinRenderer.ts`)**:
+   - During Phase 6.2c (`mirror_sync`), the dark cosmic floor melts into translucent obsidian glass and the Echo Twin shines in the **opposite Quantum Reality** across the glass (hero Cosmic Cyan ↔ twin 1974 Phosphor Green; tapping `SHIFT` swaps both colors and dissolves both sides of a dual-polarity wall pair simultaneously).
+4. **Cosmic Mindscape 3D Backdrop & Poly-Era Sky (`EnvironmentFactory.ts`, `skyBackdrop.glsl.ts`)**:
+   - Low-luminance landmarks from prior eras weave smoothly into deep parallax (`1987` PCB sky traces in 6.2a, `1998` rotating wireframe geodesic in 6.2b, `2024` golden-rose retinal iris rings in 6.2c), uniting all together with starlight filaments during Phase 6.3–6.4.
+5. **True 6-Era Polyphonic Symphony & 4-Stage Cathedral Finale Sound Design (`SynthEngine.ts`, `SfxEngine.ts`)**:
+   - Phases 6.1–6.2 snap audio hardware cleanly between `∞ Cosmic` synth and raw `1974` 1-bit square wave on every `SHIFT` tap.
+   - From `beat 64` onward (`isSymphony`), all six eras unite polyphonically (cosmic kick + 1974 square punch, 1987 chip arpeggio, driving breakbeat snare, lush chords, and soaring cosmic + 1974 dual-octave lead).
+   - Crossing the Origin Aperture triggers `SfxEngine.playFinaleStage`: a monumental sub-bass drop + rising alignment fifths (`'align'`), an accelerating Reverse Big Bang vacuum sweep cutting to total breathless silence (`'implode'`), one lone stark `1974` 1-bit square ping ringing in silence (`'ping'`), and a cathedral-scale `6.8 s` **D-Major 9th warm choir resolution** (`'awaken'` — the first and only Major resolution in the entire game!).
+6. **Monumental Grand Finale — *"The Observer Wakes Up"* (`OriginCathedral.ts`, `postComposite.glsl.ts`, `skyBackdrop.glsl.ts`, `main.ts`)**:
+   - **Looming Horizon Monument (`beats 85 – 107.2`)**: A colossal **42-unit Nested-Era Origin Cathedral** rises across deep space ahead of Phase 6.4 (`1974` Phosphor Square, `1987` Gold PCB Ring, `1998` Cyan Octagonal Tesseract, `2024` Golden-Rose Retinal Iris, `2038` Celestial Astrolabe, custom-GLSL Singularity Mandala core, and 96 era-colored light streaks).
+   - **Zero-Cut Live `8.6 s` Cinematic (`UiState 'finale'`, `3.4 s` in reduced motion)**:
+     - **Stage 1 (`0.0 – 2.1 s`, Prismatic Alignment)**: HUD hides cleanly; camera swings face-on into the 42u Cathedral (`FOV 54 → 78°`); all 5 colossal rings snap dead-flat and detonate outward in a full-screen chromatic **Supernova Shockwave** (`uFinaleFx.x`).
+     - **Stage 2 (`2.1 – 4.7 s`, Reverse Big Bang)**: All 5 rings, 96 light streaks, and a full-screen radial **Implosion Vacuum** (`uFinaleFx.y`) violently collapse the entire 3D universe into pure pitch-black void around a single blazing pinpoint (`uFinaleFx.w`), followed by breathless silence and one stark 1974 1-bit ping.
+     - **Stage 3 (`4.7 – 8.6 s`, CRT Reflection → Cosmic Eye Nebula)**: Seamless zero-cut handoff into the Monumental Epilogue — camera rockets backward out of the pinpoint through a fleeting **curved 1974 CRT monitor glass bezel** (`uFinaleFx.z`) that dissolves outward into a **custom-GLSL Breathing Cosmic Eye Nebula** (`renderEpilogueCosmicEye`), revealing the **single crystalline 1974 green phosphor pixel** orbited by 5 gossamer atomic era rings floating dead-center inside the Eye's starry pupil as the Epilogue card gently fades in beneath.
+
+### Phase 6.1 — `TWO SIDES OF ONE LIGHT` · Beats `0 – 28`
+- **Intent**: Open straight out of Ch V's CRT crack inside a 50/50 Split-Screen Rift; teach phasing through Cosmic/1974 walls, then elevate into Dual-Reality Phase-Bridges where you tap `SHIFT` mid-jump to melt a barrier ahead while solidifying the next bridge under your feet.
+- **Voice**: `0.5 – 13.0` *"1974 and eternity share the same frame now."* · `13.8 – 27.5` *"What feels solid in one layer is pure light in another."*
+- **Key Beats**:
+  1. `5.0`: Warmup double spike crossing the 50/50 split seam.
+  2. `10.0` & `14.5`: Cosmic Wall (`SHIFT` → `retro`, jump through mist for **Qualia #1**) followed by 1974 Retro Wall (`SHIFT` → `cosmic`).
+  3. `18.2 – 25.1`: **Dual-Reality Phase-Bridge Sequence** over a floor spike carpet — leap off Cosmic Bridge 1 (`18.2`), tap `SHIFT` mid-air (`19.4`) to dissolve the hanging Cosmic barrier (`19.9`) AND solidify 1974 Bridge 2 (`20.4`) beneath you, then step across 1974 Bridge 3 (`23.0`).
+
+### Phase 6.2 — `THE PRISM OF MEMORY` · Beats `28 – 64`
+- **Intent**: Playable 2-button reprises of 1987, 1998, and 2024 — each transformed by Quantum Phase.
+- **Voice**: `28.4 – 39.8` (`1987` wave) · `40.6 – 51.6` (`1998` observer) · `52.4 – 63.6` (`2024` two sides of the glass).
+- **Key Beats**:
+  1. **6.2a — 1987 Wave Memory (`28 – 41`)**: Elevated Double-Slit (`29.2`) → Wave channel (`32.2`) → full-height 1974 Wall (`35.0`) & Cosmic Wall (`37.8`, with **Qualia #2** at `38.1, y = 4.3`) → elevated Photon Detector (`40.5`).
+  2. **6.2b — 1998 Observer Bridges (`41 – 52`)**: Three rising `observerMaterialize` bridges (`43.2, 45.3, 47.9`) over floor spikes with a 1974 Retro Wall (`46.5`) atop Bridge 2 (`SHIFT` → `cosmic` mid-arc).
+  3. **6.2c — 2024 Echo Twin & Retinal Eye (`52 – 64`)**: Elevated `mirror_sync` (`52.5`, `twinDelay: 0`) → synced dual-side spike hop (`55.2`) → Dual-Polarity Cosmic Wall Pair (`58.0`, both sides dissolve on `SHIFT` → `retro` as hero & twin swap colors) → **Breathing Retinal Iris** (`61.0`, opens wide on beat `61.0`) → elevated `mirror_end` (`63.3`).
+
+### Phase 6.3 — `SYMPHONY OF ALL AGES` · Beats `64 – 90`
+- **Intent**: Lock the Living 50/50 Rift center-screen, ignite the 6-era polyphonic symphony, and ride beat-synced Auto-Rift portals cycling historical era shaders into a Symphonic Wave Finale.
+- **Voice**: `64.5 – 76.8` *"Every beat you ever jumped is playing together as one chord."* · `77.4 – 89.5` *"No walls. No epochs. Only Light recognizing itself."*
+- **Key Beats**:
+  1. `66.0`: Elevated `rift_auto` #1 (`retro → cosmic`, splices left half to `1987 Chip`) → 1974 wall at `69.0` dissolves automatically → double spike (`71.4`).
+  2. `73.5`: Elevated `rift_auto` #2 (`cosmic → retro`, splices left half to `1998 3dfx`) → Cosmic wall at `76.4` dissolves automatically.
+  3. `79.0 – 88.5`: **Symphonic Wave Finale** (`2024 Retina` left splice + united Mindscape landmarks): elevated Double-Slit (`79.0`) → full-height 1974 Wall (`82.2`) & Cosmic Wall (`85.4`, with **Qualia #3** at `85.7, y = 4.6`) → elevated Photon Detector (`88.5`, returning to pure `1974 CRT | ∞ Cosmos` 50/50 unity).
+
+### Phase 6.4 — `THE PINHOLE WAS ALWAYS OPEN` · Beats `90 – 107.2`
+- **Intent**: Exhilarating Overclock ascent, Capacitor-to-Synapse sky arc, one final triumphant `SHIFT` tap, and a joyous leap through the colossal Origin Aperture into the D-Major resolution and single 1974 green phosphor pixel epilogue.
+- **Voice**: `90.5 – 99.5` *"You were never trapped inside the screen."* · `100.0 – 107.8` *"You were the light looking through it."*
+- **Key Beats**:
+  1. `91.8`: Elevated `overclock` (`1.24×` speed surge).
+  2. `95.0 → 97.0 → 98.5`: High Capacitor sky launch → mid-air Synapse Relay (`97.0, y = 3.8`) → elevated Starlight Runway (`98.5, y = 2.5, w = 11.0`) over floor spikes.
+  3. `103.2`: Final full-height 1974 Retro Curtain (`SHIFT` → `cosmic`) clearing the way to the **Origin Aperture** (`107.2`, interlocked 1974 Phosphor Square + ∞ Cosmic Circle + spinning cyan hexagon + green pixel core) → **D-Major 9th chord** → Epilogue.

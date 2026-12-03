@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import type { ChapterFeatures, EraId } from '../core/types';
 import { BUS_B_Z, CORRIDOR_LANE_WIDTH } from '../core/constants';
+import { getCh6Choreography } from '../core/quantum';
 import type { SpectrumData } from '../audio/SynthEngine';
 import { getEraTextures } from './EraTextures';
 import { ERA_THEMES, MIRROR_GLASS_OPACITY } from './theme';
 
 /** The chapter features the environment needs (gameplay structures it must show in any skin). */
-export type EnvFeatures = Pick<ChapterFeatures, 'busB' | 'corridor3D' | 'mirror'>;
+export type EnvFeatures = Pick<ChapterFeatures, 'busB' | 'corridor3D' | 'mirror' | 'quantumPhase'>;
 
 /**
  * Era-authentic, calm figure-ground-disciplined environments:
@@ -318,11 +319,13 @@ export class EnvironmentFactory {
     busLayer: 'a' | 'b' = 'a',
     corridorZ = 0,
     mirrorBlend = 0,
-    veilReveal = 1
+    veilReveal = 1,
+    beat = 0
   ): void {
     this.group.visible = !epilogueMode;
     if (epilogueMode) return;
     const theme = ERA_THEMES[era];
+    const ch6 = era === 6 ? getCh6Choreography(beat) : null;
 
     this.floorMesh.position.x = heroX + 20;
     this.floorEdge.position.x = heroX + 20;
@@ -342,8 +345,8 @@ export class EnvironmentFactory {
     this.traceBGroup.visible = features.busB;
     this.corridorGroup.visible = features.corridor3D;
     this.pcbGroup.visible = era === 2;
-    this.voidGroup.visible = era === 3;
-    this.retinaGroup.visible = era === 4;
+    this.voidGroup.visible = era === 3 || (ch6 !== null && ch6.geodesicWeight > 0.01);
+    this.retinaGroup.visible = era === 4 || (ch6 !== null && ch6.retinaRingsWeight > 0.01);
     this.cosmosGroup.visible = era >= 5 && veilReveal > 0.005;
 
     const onB = busLayer === 'b';
@@ -365,12 +368,18 @@ export class EnvironmentFactory {
     const glass = floor.glassOpacity !== undefined || features.mirror;
     if (glass) {
       fMat.transparent = true;
-      fMat.opacity = (floor.glassOpacity ?? MIRROR_GLASS_OPACITY) - 0.3 * mirrorBlend;
+      // In Chapter VI (quantum + mirror), keep the floor rich obsidian until the 2024 mirror duet opens it into glass!
+      const baseOp = features.quantumPhase ? 0.92 : (floor.glassOpacity ?? MIRROR_GLASS_OPACITY);
+      const drop = features.quantumPhase ? 0.64 : 0.3;
+      fMat.opacity = baseOp - drop * mirrorBlend;
     } else {
       fMat.transparent = false;
       fMat.opacity = 1;
     }
-    if (features.mirror) overlayOpacity = Math.max(0, Math.min(overlayOpacity, 0.14) - 0.06 * mirrorBlend);
+    if (features.mirror) {
+      const cap = features.quantumPhase ? 0.24 : 0.14;
+      overlayOpacity = Math.max(0, Math.min(overlayOpacity, cap) - 0.12 * mirrorBlend);
+    }
     oMat.opacity = overlayOpacity;
     oMat.needsUpdate = true;
     // A translucent glass slab must not write depth, or it hides the Echo Twin living under it (Ch IV).
@@ -411,27 +420,40 @@ export class EnvironmentFactory {
       }
     }
 
-    if (era === 3) {
+    if (era === 3 || (ch6 && ch6.geodesicWeight > 0.01)) {
+      const showPolys = era === 3;
       for (let i = 0; i < this.polyLandmarks.length; i++) {
         const m = this.polyLandmarks[i];
+        m.visible = showPolys;
+        if (!showPolys) continue;
         const offset = ((i * 16 - heroX * 0.28) % 128 + 128) % 128 - 24;
         m.position.x = heroX + offset;
         m.rotation.y = time * 0.45 + i;
       }
+      const gw = era === 3 ? 1 : ch6!.geodesicWeight;
       this.geodesic.position.set(heroX + 28, 9.5 + Math.sin(time * 0.7) * 0.5, -28);
       this.geodesic.rotation.y = time * 0.25;
       this.geodesic.rotation.x = time * 0.14;
+      this.geodesic.scale.setScalar(era === 3 ? 1 : 0.7 + 0.55 * gw);
+      (this.geodesic.material as THREE.MeshBasicMaterial).opacity = era === 3 ? 0.24 : 0.2 * gw;
     }
 
-    if (era === 4) {
+    if (era === 4 || (ch6 && ch6.retinaRingsWeight > 0.01)) {
+      const rw = era === 4 ? 1 : ch6!.retinaRingsWeight;
       this.retinaGroup.position.x = heroX + 6;
+      const baseRingOp = [0.22, 0.17, 0.14];
       for (let i = 0; i < this.retinaIrisRings.length; i++) {
         const ring = this.retinaIrisRings[i];
         ring.rotation.z = time * (i % 2 === 0 ? 0.08 : -0.06) + i * 0.6;
         const pulse = 1.0 + spectrum.bass * (0.045 + i * 0.015);
-        ring.scale.setScalar(pulse);
+        ring.scale.setScalar(pulse * (era === 4 ? 1 : 0.85 + 0.25 * rw));
+        (ring.material as THREE.MeshBasicMaterial).opacity = baseRingOp[i] * rw;
       }
+      const showCols = era === 4;
       for (let i = 0; i < this.retinaCols.length; i++) {
+        this.retinaCols[i].visible = showCols;
+        this.retinaMirrors[i].visible = showCols;
+        if (!showCols) continue;
         const v = spectrum.bars[(i * 2) % spectrum.bars.length] ?? 0;
         const h = 1.0 + v * 2.4 + Math.sin(time * 1.6 + i * 0.45) * 0.22;
         this.retinaCols[i].scale.y = h;

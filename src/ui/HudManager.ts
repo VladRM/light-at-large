@@ -331,6 +331,7 @@ export class HudManager {
 
   public setHudVisible(visible: boolean): void {
     this.hudBar.classList.toggle('hidden', !visible);
+    this.statusStrip.style.display = visible ? '' : 'none';
     if (!visible) {
       this.storyBox.classList.remove('visible');
       this.worldHint.classList.remove('visible');

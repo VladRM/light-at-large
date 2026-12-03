@@ -30,6 +30,7 @@ const float TAU = 6.2831853;
 const vec3 CHAMPAGNE = vec3(1.0, 0.84, 0.58);
 const vec3 ROSE_GOLD = vec3(0.95, 0.62, 0.55);
 const vec3 WARM_WHITE = vec3(1.0, 0.93, 0.8);
+const vec3 GOLD = vec3(1.0, 0.76, 0.23);
 float hairline(float x, float w) {
   float ww = max(w, fwidth(x) * 0.9);
   return exp(-x * x / (ww * ww));
@@ -50,6 +51,7 @@ uniform float uTopY;
 uniform float uFade;
 uniform float uCharge;
 uniform float uFlare;
+uniform float uGold;
 ${COMMON}
 const float BLADES = 8.0;
 float smax(float a, float b, float k) {
@@ -123,10 +125,14 @@ void main() {
   float inside = 1.0 - outside;
   float rim = exp(-max(uPupilR - pd, 0.0) / 0.12);
   float gather = exp(-r * r / max(uPupilR * uPupilR * 0.45, 0.01)) * uCharge * (0.45 + 0.55 * uOpen);
-  col = mix(col, CHAMPAGNE * (0.35 + 0.4 * gather) + WARM_WHITE * uFlare * 0.6, inside);
-  a = mix(a, 0.03 + 0.14 * rim * (0.6 + 0.4 * uOpen) + 0.22 * gather + 0.35 * uFlare, inside);
+  // Frozen (SHIFT, Ch V): the pupil fills with golden light, fading in/out through uGold (0 = unchanged).
+  vec3 pupilTint = mix(CHAMPAGNE, GOLD, uGold);
+  float goldFill = uGold * (0.3 + 0.35 * exp(-r * r / max(uPupilR * uPupilR * 0.6, 0.01)));
+  col = mix(col, pupilTint * (0.35 + 0.4 * gather + goldFill) + WARM_WHITE * uFlare * 0.6, inside);
+  a = mix(a, 0.03 + 0.14 * rim * (0.6 + 0.4 * uOpen) + 0.22 * gather + 0.35 * uFlare + 0.3 * goldFill, inside);
   float edge = exp(-pow((pd - uPupilR) / 0.028, 2.0));
-  col += CHAMPAGNE * edge * (0.85 + 0.5 * uOpen + 0.4 * uCharge) + WARM_WHITE * edge * uFlare;
+  col += mix(CHAMPAGNE, GOLD, uGold) * edge * (0.85 + 0.5 * uOpen + 0.4 * uCharge + 0.35 * uGold) + WARM_WHITE * edge * uFlare;
+  col += GOLD * uGold * rim * 0.22;
   a = max(a, edge);
 
   // Crossing bloom: the whole glass warms for a moment
@@ -248,6 +254,8 @@ const LENS_STACK = [
 const LENS_FIELD_HALF = 10.5;
 /** Crossing flare duration (s): soft attack, long gentle decay. */
 const FLARE_LEN = 2.0;
+/** Seconds for the frozen-gold tint to fade fully in/out. */
+const GOLD_FADE = 0.2;
 
 function smoothstep(e0: number, e1: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
@@ -268,6 +276,7 @@ export class RetinaAperture {
   private readonly field: THREE.ShaderMaterial;
   private readonly rings: THREE.ShaderMaterial[] = [];
   private spin = 0;
+  private gold = 0;
   private flareStart = -1;
 
   constructor(item: LevelItem, x: number, z: number) {
@@ -298,7 +307,8 @@ export class RetinaAperture {
         uTopY: { value: topY },
         uFade: { value: 1 },
         uCharge: { value: 0 },
-        uFlare: { value: 0 }
+        uFlare: { value: 0 },
+        uGold: { value: 0 }
       },
       transparent: true,
       depthWrite: false,
@@ -374,6 +384,8 @@ export class RetinaAperture {
   public reset(): void {
     this.flareStart = -1;
     this.flare = 0;
+    this.gold = 0;
+    this.membrane.uniforms.uGold.value = 0;
   }
 
   /** Opening inradius = getIrisOpening / 2 EXACTLY (same function as physics collision). */
@@ -384,7 +396,8 @@ export class RetinaAperture {
     bpm: number,
     beatU: number,
     heroX: number,
-    fade: number
+    fade: number,
+    frozen = false
   ): void {
     const it = this.item;
     const open = getIrisOpening(it, musicTime, bpm);
@@ -410,6 +423,9 @@ export class RetinaAperture {
       }
     }
 
+    // Gold amount eases toward 1 while frozen, 0 otherwise (~0.2 s linear ramp, smoothstepped).
+    this.gold = Math.min(1, Math.max(0, this.gold + (frozen ? dt : -dt) / GOLD_FADE));
+
     this.spin += dt * (0.035 + 0.1 * charge + 0.7 * this.flare);
 
     const m = this.membrane.uniforms;
@@ -420,6 +436,7 @@ export class RetinaAperture {
     m.uFade.value = fade;
     m.uCharge.value = charge;
     m.uFlare.value = this.flare;
+    m.uGold.value = smoothstep(0, 1, this.gold);
 
     const f = this.field.uniforms;
     f.uTime.value = time;

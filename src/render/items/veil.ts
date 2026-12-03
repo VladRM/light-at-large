@@ -1,7 +1,14 @@
 import * as THREE from 'three';
 import { FLOOR_Y, WORLD_TOP_Y } from '../../core/constants';
 import type { LevelItem } from '../../core/types';
-import { getClockBeamSegment, getOrbitalPos, getShutterState } from '../../core/veil';
+import {
+  clockHandLengths,
+  getClockBeamSegment,
+  getHorizonRollAngle,
+  getOrbitalPos,
+  getShutterState
+} from '../../core/veil';
+import { markShared } from '../dispose';
 import { VeilSingularity } from '../VeilSingularity';
 import { itemLayout } from './common';
 import type { BuiltItem, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from './types';
@@ -132,61 +139,180 @@ export const veilShutterVisual: ItemVisualModule<'veil_shutter'> = {
   update: updateVeilShutter
 };
 
-// ---- Rotating Dissociative Clock-Hand (clock_beam) -------------------------------------------------
+// ---- Rotating Dissociative Clock-Hands (clock_beam) ------------------------------------------------
+// A pocket watch at "6 o'clock": a faint dial with 12 hour ticks (longer at 12 / 3 / 6 / 9, doubled at 12), crown and
+// bow, a long slender minute hand with a lance tip and a short broad leaf-shaped hour hand pointing the other way.
+// Only the two hands are lethal, along their whole length (getClockBeamSegment: hour tip -> hub -> minute tip).
+
+const CLOCK_GOLD = 0xffd268;
+const CLOCK_ICE = 0x7ef8ff;
 
 interface ClockBeamParts {
-  arm: THREE.Group;
-  hubRingMat: THREE.MeshBasicMaterial;
-  beamCoreMat: THREE.MeshBasicMaterial;
-  beamAuraMat: THREE.MeshBasicMaterial;
+  hands: THREE.Group;
+  /** Face, ring, ticks, crown and bow: counter-rolled so the watch stays upright on screen through the Horizon Roll. */
+  dial: THREE.Group;
+  goldMat: THREE.MeshBasicMaterial;
+  minuteMat: THREE.MeshBasicMaterial;
+  auraMat: THREE.MeshBasicMaterial;
+  ringMat: THREE.MeshBasicMaterial;
+  tickMat: THREE.MeshBasicMaterial;
+  faceMat: THREE.MeshBasicMaterial;
+}
+
+/** Size-independent watch parts, shared by every clock (never freed per chapter). */
+interface ClockSharedGeoms {
+  stem: THREE.BufferGeometry;
+  crown: THREE.BufferGeometry;
+  bow: THREE.BufferGeometry;
+  hubCap: THREE.BufferGeometry;
+  pin: THREE.BufferGeometry;
+}
+let clockShared: ClockSharedGeoms | null = null;
+function clockSharedGeoms(): ClockSharedGeoms {
+  if (!clockShared) {
+    const hubCap = new THREE.CylinderGeometry(0.26, 0.26, 0.3, 20);
+    hubCap.rotateX(Math.PI * 0.5);
+    clockShared = {
+      stem: markShared(new THREE.BoxGeometry(0.16, 0.26, 0.16)),
+      crown: markShared(new THREE.CylinderGeometry(0.22, 0.22, 0.2, 12)),
+      bow: markShared(new THREE.TorusGeometry(0.3, 0.055, 8, 24)),
+      hubCap: markShared(hubCap),
+      pin: markShared(new THREE.SphereGeometry(0.09, 8, 6))
+    };
+  }
+  return clockShared;
+}
+
+/**
+ * Flat hand outline from the hub along `dir` (+1 = +x minute side, -1 = -x hour side): `stations` are
+ * [distance from hub, half-width] pairs, the last one being the tip.
+ */
+function clockHandShape(stations: readonly (readonly [number, number])[], dir: 1 | -1): THREE.Shape {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.12 * dir, stations[0][1]);
+  for (const [x, hw] of stations) shape.lineTo(x * dir, hw);
+  for (let i = stations.length - 2; i >= 0; i--) shape.lineTo(stations[i][0] * dir, -stations[i][1]);
+  shape.lineTo(-0.12 * dir, -stations[0][1]);
+  return shape;
+}
+
+/** Minute hand: slender shaft and a lance tip reaching exactly `len` (pad > 0 inflates it for the glow). */
+function minuteHandStations(len: number, pad: number): [number, number][] {
+  return [
+    [0, 0.075 + pad],
+    [len - 0.62, 0.05 + pad],
+    [len - 0.4, 0.16 + pad],
+    [len - 0.3, 0.13 + pad],
+    [len + pad * 1.2, 0]
+  ];
+}
+
+/** Hour hand: broad shaft swelling into a leaf that tapers to a point at `len`. */
+function hourHandStations(len: number, pad: number): [number, number][] {
+  return [
+    [0, 0.12 + pad],
+    [len * 0.38, 0.12 + pad],
+    [len * 0.6, 0.2 + pad],
+    [len * 0.78, 0.19 + pad],
+    [len * 0.92, 0.1 + pad],
+    [len + pad * 1.2, 0]
+  ];
+}
+
+/** One flat mesh of `n` radial dial ticks, each [angle from 12 o'clock, inner radius, outer radius, half-width]. */
+function clockTicksGeometry(ticks: readonly (readonly [number, number, number, number])[]): THREE.BufferGeometry {
+  const pos: number[] = [];
+  for (const [a, r0, r1, hw] of ticks) {
+    const ux = Math.sin(a);
+    const uy = Math.cos(a);
+    const tx = uy * hw;
+    const ty = -ux * hw;
+    const p = [
+      [ux * r0 - tx, uy * r0 - ty],
+      [ux * r1 - tx, uy * r1 - ty],
+      [ux * r1 + tx, uy * r1 + ty],
+      [ux * r0 + tx, uy * r0 + ty]
+    ];
+    for (const i of [0, 2, 1, 0, 3, 2]) pos.push(p[i][0], p[i][1], 0); // counter-clockwise seen from +z
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return g;
 }
 
 function buildClockBeam(item: LevelItem & { kind: 'clock_beam' }, ctx: ItemBuildContext): BuiltItem {
   const { cx, zPos } = itemLayout(item, ctx.era);
   const grp = new THREE.Group();
   grp.position.set(cx, item.y, zPos);
+  const { minuteLen, hourLen } = clockHandLengths(item);
+  const shared = clockSharedGeoms();
+  const goldMat = new THREE.MeshBasicMaterial({ color: CLOCK_GOLD });
 
-  const halfLen = item.h * 0.5;
-
-  // Faint dotted sweep circle so the player immediately reads the clock-hand's reach
-  const sweepMat = new THREE.MeshBasicMaterial({
-    color: 0xff5ca8,
+  // Watch face behind the hands: dial ring at the minute hand's reach, faint face, 12 hour ticks, crown + bow on top.
+  const dial = new THREE.Group();
+  dial.position.z = -0.32;
+  const faceMat = new THREE.MeshBasicMaterial({ color: 0x2a1240, transparent: true, opacity: 0.2, depthWrite: false });
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xff5ca8, transparent: true, opacity: 0.3, depthWrite: false });
+  const tickMat = new THREE.MeshBasicMaterial({
+    color: CLOCK_GOLD,
     transparent: true,
-    opacity: 0.14,
+    opacity: 0.55,
     depthWrite: false
   });
-  const sweepCircle = new THREE.Mesh(new THREE.RingGeometry(halfLen - 0.04, halfLen + 0.04, 40), sweepMat);
-  grp.add(sweepCircle);
-
-  // Central astrolabe hub
-  const hubRingMat = new THREE.MeshBasicMaterial({ color: 0xffd268 });
-  const hub = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.075, 8, 20), hubRingMat);
-  const hubCore = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.24, 0),
-    new THREE.MeshBasicMaterial({ color: 0xffffff })
-  );
-  grp.add(hub, hubCore);
-
-  // Rotating laser arm (horizontal along X at angle = 0)
-  const arm = new THREE.Group();
-  const beamCoreMat = new THREE.MeshBasicMaterial({ color: 0xffe4f4 });
-  const beamAuraMat = new THREE.MeshBasicMaterial({
-    color: 0xff3b8d,
-    transparent: true,
-    opacity: 0.52,
-    depthWrite: false
-  });
-  const core = new THREE.Mesh(new THREE.BoxGeometry(item.h, 0.16, 0.24), beamCoreMat);
-  const aura = new THREE.Mesh(new THREE.BoxGeometry(item.h + 0.18, 0.48, 0.52), beamAuraMat);
-  arm.add(core, aura);
-  for (const sx of [-halfLen, halfLen]) {
-    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), hubRingMat);
-    tip.position.x = sx;
-    arm.add(tip);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(minuteLen, 48), faceMat);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(minuteLen - 0.05, minuteLen + 0.05, 72), ringMat);
+  const tickOut = minuteLen - 0.16;
+  const ticks: [number, number, number, number][] = [];
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    if (i === 0) {
+      // Doubled 12 o'clock marker: the watch's "up".
+      ticks.push([a - 0.045, tickOut - 0.5, tickOut, 0.05], [a + 0.045, tickOut - 0.5, tickOut, 0.05]);
+    } else if (i % 3 === 0) {
+      ticks.push([a, tickOut - 0.44, tickOut, 0.065]);
+    } else {
+      ticks.push([a, tickOut - 0.22, tickOut, 0.035]);
+    }
   }
-  grp.add(arm);
+  const tickMesh = new THREE.Mesh(clockTicksGeometry(ticks), tickMat);
+  const stem = new THREE.Mesh(shared.stem, goldMat);
+  stem.position.y = minuteLen + 0.13;
+  const crown = new THREE.Mesh(shared.crown, goldMat);
+  crown.position.y = minuteLen + 0.36;
+  const bow = new THREE.Mesh(shared.bow, goldMat);
+  bow.position.y = minuteLen + 0.73;
+  dial.add(face, ring, tickMesh, stem, crown, bow);
+  grp.add(dial);
 
-  const parts: ClockBeamParts = { arm, hubRingMat, beamCoreMat, beamAuraMat };
+  // The two lethal hands (minute along +x, hour along -x at angle = 0) with one shared glow.
+  const hands = new THREE.Group();
+  const minuteMat = new THREE.MeshBasicMaterial({ color: 0xffe4f4 });
+  const auraMat = new THREE.MeshBasicMaterial({ color: 0xff3b8d, transparent: true, opacity: 0.48, depthWrite: false });
+  const coreOpts = { depth: 0.2, bevelEnabled: false };
+  const minuteGeom = new THREE.ExtrudeGeometry(clockHandShape(minuteHandStations(minuteLen, 0), 1), coreOpts);
+  minuteGeom.translate(0, 0, -0.1);
+  const hourGeom = new THREE.ExtrudeGeometry(clockHandShape(hourHandStations(hourLen, 0), -1), coreOpts);
+  hourGeom.translate(0, 0, -0.1);
+  const auraGeom = new THREE.ExtrudeGeometry(
+    [clockHandShape(minuteHandStations(minuteLen, 0.11), 1), clockHandShape(hourHandStations(hourLen, 0.09), -1)],
+    { depth: 0.46, bevelEnabled: false }
+  );
+  auraGeom.translate(0, 0, -0.23);
+  hands.add(
+    new THREE.Mesh(minuteGeom, minuteMat),
+    new THREE.Mesh(hourGeom, goldMat),
+    new THREE.Mesh(auraGeom, auraMat)
+  );
+  grp.add(hands);
+
+  // Small hub cap (no counterweight tail) with a white pin.
+  const hubCap = new THREE.Mesh(shared.hubCap, goldMat);
+  hubCap.position.z = 0.12;
+  const pin = new THREE.Mesh(shared.pin, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  pin.position.z = 0.3;
+  grp.add(hubCap, pin);
+
+  const parts: ClockBeamParts = { hands, dial, goldMat, minuteMat, auraMat, ringMat, tickMat, faceMat };
   grp.userData.clockBeam = parts;
   return { mesh: grp };
 }
@@ -195,13 +321,22 @@ function updateClockBeam(v: ItemVisual, f: ItemFrameContext): void {
   const parts = v.mesh.userData.clockBeam as ClockBeamParts | undefined;
   if (!parts) return;
   const seg = getClockBeamSegment(v.item, f.hero.veilTime, f.bpm);
-  parts.arm.rotation.z = seg.angle;
+  parts.hands.rotation.z = seg.angle;
+  // The camera's up vector rolls by the Horizon Roll angle (CameraRig): roll the dial with it so 12 o'clock and the
+  // crown stay at the top of the screen in the inverted frame too. The hands stay in world space (they are physics).
+  parts.dial.rotation.z = f.features.chrono
+    ? getHorizonRollAngle(f.hero.veilTime, f.musicTime / f.secPerBeat, f.bpm)
+    : 0;
 
   const frozen = f.hero.chronoActive;
-  parts.hubRingMat.color.setHex(frozen ? 0x7ef8ff : 0xffd268);
-  parts.beamCoreMat.color.setHex(frozen ? 0xd8ffff : 0xffe4f4);
-  parts.beamAuraMat.color.setHex(frozen ? 0x38d8ff : 0xff3b8d);
-  parts.beamAuraMat.opacity = frozen ? 0.62 : 0.48 + f.bass * 0.2;
+  parts.goldMat.color.setHex(frozen ? CLOCK_ICE : CLOCK_GOLD);
+  parts.minuteMat.color.setHex(frozen ? 0xd8ffff : 0xffe4f4);
+  parts.auraMat.color.setHex(frozen ? 0x38d8ff : 0xff3b8d);
+  parts.auraMat.opacity = frozen ? 0.58 : 0.44 + f.bass * 0.2;
+  parts.ringMat.color.setHex(frozen ? CLOCK_ICE : 0xff5ca8);
+  parts.ringMat.opacity = frozen ? 0.45 : 0.3;
+  parts.tickMat.color.setHex(frozen ? 0xbff8ff : CLOCK_GOLD);
+  parts.faceMat.color.setHex(frozen ? 0x0b3346 : 0x2a1240);
 }
 
 export const clockBeamVisual: ItemVisualModule<'clock_beam'> = {
@@ -253,7 +388,25 @@ interface OrbitalParts {
   bodyMat: THREE.MeshStandardMaterial;
   topMat: THREE.MeshBasicMaterial;
   wireMat: THREE.LineBasicMaterial;
+  haloMat: THREE.MeshBasicMaterial;
+  latticeMat: THREE.LineBasicMaterial;
+  underMat: THREE.MeshBasicMaterial;
+  glint: THREE.Mesh;
+  glintMat: THREE.MeshBasicMaterial;
+  /** 0 = orbiting (cyan), 1 = frozen (sapphire crystal); eased so the switch never snaps. */
+  freeze: number;
 }
+
+// Orbiting (live) vs frozen (crystallised sapphire) palette for the starlight bridges.
+const ORB_TOP_LIVE = new THREE.Color(0x7ef8ff);
+const ORB_TOP_FROZEN = new THREE.Color(0x9fcbff);
+const ORB_BODY_LIVE = new THREE.Color(0x1a284e);
+const ORB_BODY_FROZEN = new THREE.Color(0x0a1440);
+const ORB_EMISSIVE_LIVE = new THREE.Color(0x2a6696);
+const ORB_EMISSIVE_FROZEN = new THREE.Color(0x2252e6);
+const ORB_WIRE_LIVE = new THREE.Color(0xb8f8ff);
+const ORB_WIRE_FROZEN = new THREE.Color(0xc4e0ff);
+const ORB_FREEZE_FADE_SEC = 0.15;
 
 function buildOrbitalBridge(item: LevelItem & { kind: 'orbital_bridge' }, ctx: ItemBuildContext): BuiltItem {
   const { zPos } = itemLayout(item, ctx.era);
@@ -293,10 +446,71 @@ function buildOrbitalBridge(item: LevelItem & { kind: 'orbital_bridge' }, ctx: I
   topCap.position.y = item.h * 0.5;
   const wireMat = new THREE.LineBasicMaterial({ color: 0xb8f8ff, transparent: true, opacity: 0.65 });
   const wire = new THREE.LineSegments(new THREE.EdgesGeometry(bodyGeom), wireMat);
-  platform.add(body, topCap, wire);
+  // Frozen-only layers: a soft additive sapphire halo around the body and an ice glint that slides along the top.
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: 0x3d7dff,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const halo = new THREE.Mesh(new THREE.BoxGeometry(item.w + 0.5, item.h + 0.5, 1.8), haloMat);
+  const glintMat = new THREE.MeshBasicMaterial({
+    color: 0xf2f8ff,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const glint = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.2, 1.42), glintMat);
+  glint.position.y = item.h * 0.5;
+  // Crystal lattice: a zigzag of facet lines across the front face (only visible once frozen).
+  const latticePts: number[] = [];
+  const hw = item.w * 0.5;
+  const hh = item.h * 0.5 - 0.04;
+  const zf = 0.66;
+  const steps = Math.max(4, Math.round(item.w / 0.55));
+  for (let i = 0; i < steps; i++) {
+    const xa = -hw + (item.w * i) / steps;
+    const xb = -hw + (item.w * (i + 1)) / steps;
+    const ya = i % 2 === 0 ? -hh : hh;
+    latticePts.push(xa, ya, zf, xb, -ya, zf);
+  }
+  const latticeGeom = new THREE.BufferGeometry();
+  latticeGeom.setAttribute('position', new THREE.Float32BufferAttribute(latticePts, 3));
+  const latticeMat = new THREE.LineBasicMaterial({
+    color: 0x9cc6ff,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const lattice = new THREE.LineSegments(latticeGeom, latticeMat);
+  // Underglow: a bright sapphire strip along the bottom edge, like light pooling under suspended glass.
+  const underMat = new THREE.MeshBasicMaterial({
+    color: 0x4a86ff,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const under = new THREE.Mesh(new THREE.BoxGeometry(item.w + 0.06, 0.09, 1.36), underMat);
+  under.position.y = -item.h * 0.5;
+  platform.add(halo, body, topCap, wire, lattice, under, glint);
   grp.add(platform);
 
-  const parts: OrbitalParts = { platform, bodyMat, topMat, wireMat };
+  const parts: OrbitalParts = {
+    platform,
+    bodyMat,
+    topMat,
+    wireMat,
+    haloMat,
+    latticeMat,
+    underMat,
+    glint,
+    glintMat,
+    freeze: 0
+  };
   grp.userData.orbital = parts;
   return { mesh: grp };
 }
@@ -307,13 +521,27 @@ function updateOrbitalBridge(v: ItemVisual, f: ItemFrameContext): void {
   const p = getOrbitalPos(v.item, f.hero.veilTime, f.bpm);
   parts.platform.position.set(p.x - v.item.x + v.item.w * 0.5, p.y - v.item.y + v.item.h * 0.5, 0);
 
-  const frozen = f.hero.chronoActive;
-  // In Phase 5.3+ X-Ray Reality, freezing an orbiting star briefly shimmers into 1974 green phosphor wireframe!
-  const xrayGreen = frozen && v.item.phaseId === '5.3';
-  parts.topMat.color.setHex(xrayGreen ? 0x66ff99 : frozen ? 0xffffff : 0x7ef8ff);
-  parts.bodyMat.emissive.setHex(xrayGreen ? 0x186636 : frozen ? 0x38b6d8 : 0x2a6696);
-  parts.bodyMat.emissiveIntensity = frozen ? 0.95 : 0.5 + f.bass * 0.2;
-  parts.wireMat.color.setHex(xrayGreen ? 0x44ff77 : 0xb8f8ff);
+  // Frozen orbiting stars crystallise into glowing sapphire: ice-white standing edge, deep blue core with a slow
+  // shimmer, additive halo and a glint sliding along the top — reads "solid, safe to stand on" at a glance.
+  const step = f.dt / ORB_FREEZE_FADE_SEC;
+  parts.freeze = f.hero.chronoActive ? Math.min(1, parts.freeze + step) : Math.max(0, parts.freeze - step);
+  const k = parts.freeze * parts.freeze * (3 - 2 * parts.freeze);
+  const shimmer = 0.5 + 0.5 * Math.sin(f.time * 5.2 + v.item.x * 0.7);
+
+  parts.topMat.color.lerpColors(ORB_TOP_LIVE, ORB_TOP_FROZEN, k);
+  parts.bodyMat.color.lerpColors(ORB_BODY_LIVE, ORB_BODY_FROZEN, k);
+  parts.bodyMat.emissive.lerpColors(ORB_EMISSIVE_LIVE, ORB_EMISSIVE_FROZEN, k);
+  parts.bodyMat.emissiveIntensity = (0.5 + f.bass * 0.2) * (1 - k) + (0.7 + 0.25 * shimmer) * k;
+  parts.wireMat.color.lerpColors(ORB_WIRE_LIVE, ORB_WIRE_FROZEN, k);
+  parts.wireMat.opacity = 0.65 + 0.35 * k;
+  parts.haloMat.opacity = k * (0.12 + 0.08 * shimmer);
+  parts.latticeMat.opacity = k * (0.55 + 0.3 * shimmer);
+  parts.underMat.opacity = k * (0.65 + 0.25 * shimmer);
+
+  const w = v.item.w;
+  const sweep = (f.time * 0.55 + v.item.x * 0.13) % 1;
+  parts.glint.position.x = -w * 0.5 + sweep * w;
+  parts.glintMat.opacity = k * 0.85 * Math.sin(Math.PI * sweep);
 }
 
 export const orbitalBridgeVisual: ItemVisualModule<'orbital_bridge'> = {

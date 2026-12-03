@@ -58,6 +58,7 @@ light-at-large/
 │   │   ├── util.ts        assertNever (compile-time exhaustiveness guard)
 │   │   ├── iris.ts        getIrisOpening(): breathing pupil shared by physics & renderer
 │   │   ├── veil.ts        Ch V Photon Frame: getShutterState, getClockBeamSegment, getOrbitalPos, getHorizonRollAngle
+│   │   ├── quantum.ts     Ch VI Mind at Large: stateless getCh6Choreography(beat) for 50/50 rift, era splices & symphony
 │   │   ├── BeatClock.ts   musicTime → beat / 16th-step clock
 │   │   ├── InputManager.ts  buffered keyboard / pointer input (edge presses queued)
 │   │   └── GhostRecorder.ts best-run ghost trail
@@ -78,8 +79,8 @@ light-at-large/
 │   │   ├── types.ts         FrameContext (+ ExitPose, ScreenImpulses, ExitCameraView)
 │   │   ├── theme.ts         ERA_THEMES (skin palettes/mood), GATE_COLORS, shared colours
 │   │   ├── dispose.ts       disposeObject3D + markShared (cached resources are never freed)
-│   │   ├── WaveRibbon, VeilIris, VeilSingularity, RetinaAperture, EraTextures, EnvironmentFactory,
-│   │   │   ParticleSystem, PostPipeline
+│   │   ├── WaveRibbon, VeilIris, VeilSingularity, OriginCathedral, RetinaAperture, EraTextures,
+│   │   │   EnvironmentFactory, ParticleSystem, PostPipeline
 │   │   └── shaders/         skyBackdrop, postComposite, interference, tether (.glsl.ts)
 │   ├── audio/             SynthEngine (bus, filters, FFT), LeitmotifTracks, SfxEngine (SimEvent -> SFX)
 │   ├── ui/HudManager.ts   Title, interludes, HUD, closure card, epilogue, Advanced Studio
@@ -111,7 +112,8 @@ Each state carries its own timers; `transition(next)` runs `exitState(old)`, `en
 | `seeking` | URL preview: route module loading / fast-forwarding |
 | `interlude` | Chapter prose; waits for explicit input (0.5 s guard) |
 | `playing` | Live simulation (carries `autoCpTimer` for practice checkpoints) |
-| `finishing` | Fly-in into the final portal (physics already finished; input ignored) |
+| `finishing` | Fly-in into the final portal (Chapters I–V; physics already finished; input ignored) |
+| `finale` | Chapter VI zero-cut `8.6 s` live Grand Finale (`OriginCathedral` alignment → Reverse Big Bang implosion → CRT reflection → Cosmic Eye Nebula) |
 | `closure` | Closure card; internal phase `exit` → `card` → `handoff` |
 | `complete` | Single-chapter run finished; Advanced Studio over the scene |
 | `epilogue` | Full-circle ending (single phosphor pixel) |
@@ -179,7 +181,8 @@ CI (`.github/workflows/ci.yml`, push/PR to main, Node 22): `npm ci` → typechec
 | `&phase=retro` | Ch VI: start in the retro quantum phase |
 | `?closure=N` | Show chapter N's closure card |
 | `?interlude=N` | Show chapter N's interlude |
-| `?epilogue=1` | Show the epilogue |
+| `?epilogue=1` | Show the monumental Cosmic Eye Nebula epilogue |
+| `?finale=1` / `?finale=u` | Jump straight into Chapter VI's live Grand Finale (at normalized progress `u` in `0..1`) |
 | `?advanced=1` | Open the Advanced Studio |
 
 ### Debug tools (DEV only, `src/debug`, dynamically imported so production never bundles it)
@@ -199,4 +202,4 @@ A snapshot diff means gameplay changed. Update only when that is intended: `npx 
 - **Wave Form** (`WaveRibbon.ts`): a glowing ribbon (ring-buffer of recent points, photon crest head) with hold-to-rise / release-to-fall physics (`WAVE_THRUST`, `WAVE_GRAVITY`, clamped vy) so surfing waveguides feels fluid.
 - **Veil & Photon Frame** (`core/veil.ts`, `VeilSingularity.ts`, `VeilIris.ts`, Ch V): `hero.x` and `musicTime` stay strictly beat-locked while `SHIFT` freezes `veilTime` (and elastically catches back up on release) to govern shutters, rotating clock-hands, orbital bridges, the Cosmic Eye (an `irisGate` with `passGate: 'invert_y'`, an iris portal that applies the gate effect once when its pupil is passed), and the 180° Cosmic Horizon Roll (`getHorizonRollAngle`). The chapter opens in stark deep space approaching a 2-layer custom-GLSL Gargantua Black Hole (`VeilSingularity.ts`, screen-space Einstein lensing `uGravityWell` + concentric Einstein Ring dive `uHorizonDive`, near-miss pull, `1.25 s` spaghettification capture if `SHIFT` is missed, or Lorentz warp / bow shock / Doppler ghosts on escape). Beyond Gargantua, the living neural sky (`uVeilReveal`) and 3-ring Cathedral Astrolabe (`VeilIris.ts`) unfold in 4 staggered stages (`beats 8.0–17.5`), and each membrane shatters on `membrane_shatter` events (`veilMembranesLeft` 3 → 0), culminating in the Surrender Wall (`∞` Chrono halo) and 1974 CRT sky rift (`uVeilRiftCrack`).
 - **Ch IV Retina:** `getIrisOpening(item, musicTime, bpm)` is the single source of truth for the pupil, used by physics and `RetinaAperture` (`IRIS_FORGIVENESS = 0.12 u`); crossing emits `iris_pass` (gold flare, chord). **Echo Twin** state (`mirrorActive`, `twinDelayBeats`, `twinY/twinVy/twinGrounded`, `twinPendingJumps`): `>0` echoes ground jumps, `0` in sync, `<0` leads on `twin_cue` markers, `twin_shift` gates change the delay; `mirror: 'bottom'` items live in twin space; in Wave Form the twin mirrors the hero.
-- **Epilogue:** after Ch VI, a single calm 1974 green phosphor pixel pulses in the cosmos (`FrameContext.epilogue`).
+- **Ch VI Mind at Large & Grand Finale (*"The Observer Wakes Up"*):** `core/quantum.ts` (`getCh6Choreography(beat)`) provides stateless, seek-safe choreography for the Living 50/50 Quantum Rift (`uRiftSplitX`, cycling left-half era shaders `1987 → 1998 → 2024 → 1974` in Phase 6.3), expanding circular **Quantum Wavefront** (`uQuantumWave` launched from the hero's screen UV on `phase_shift`), poly-era sky (`uSymEra` / `uSymBlend`), Cosmic Mindscape 3D landmarks (`EnvironmentFactory.ts`), dual-polarity Hero/Echo Twin swaps (`HeroVisual.ts`, `TwinRenderer.ts`), and the 6-era polyphonic symphony (`SynthEngine.triggerStep(..., symphony)`). Looming across Phase 6.4 is the 42-unit Nested-Era `OriginCathedral`; crossing the Origin Aperture launches the zero-cut `8.6 s` `'finale'` state (`uFinaleFx`: chromatic Supernova Shockwave → Reverse Big Bang radial vacuum implosion into pinpoint + breathless silence + lone 1974 square ping → fleeting curved 1974 CRT bezel reveal dissolving into the custom-GLSL `renderEpilogueCosmicEye` Nebula + `6.8 s` D-Major 9th cathedral choir), handing off seamlessly to the live Epilogue where a crystalline 1974 green phosphor pixel orbited by 5 gossamer era rings pulses dead-center inside the Eye's starry pupil.

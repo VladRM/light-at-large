@@ -18,6 +18,21 @@ export interface PostState {
   horizonDivePhase?: number;
   flash: number;
   riftSplitX: number;
+  /** Ch VI expanding circular Quantum Wavefront (origin UV xy, radius, strength). */
+  quantumWaveX?: number;
+  quantumWaveY?: number;
+  quantumWaveRadius?: number;
+  quantumWaveStrength?: number;
+  /** Ch VI rift metadata: left-half era shader (1..4), retro phase (0..1), seam glow (0..1), wave target retro (0..1). */
+  quantumLeftEra?: number;
+  quantumRetro?: number;
+  quantumRiftGlow?: number;
+  quantumWaveToRetro?: number;
+  /** Ch VI Grand Finale post-FX: (supernova 0..1, implode 0..1, crtGlassReveal 0..1, pinpoint 0..1). */
+  finaleSupernova?: number;
+  finaleImplode?: number;
+  finaleCrtReveal?: number;
+  finalePinpoint?: number;
   viewportTilt: number;
   /** Ch IV aperture crossing flare (0..1) and its screen position (uv). */
   lensFlare: number;
@@ -65,6 +80,9 @@ export class PostPipeline {
         uHorizonDive: { value: new THREE.Vector2(0, 0) },
         uFlash: { value: 0 },
         uRiftSplitX: { value: 0.15 },
+        uQuantumWave: { value: new THREE.Vector4(0.35, 0.35, 0, 0) },
+        uQuantumMeta: { value: new THREE.Vector4(1, 0, 1, 0) },
+        uFinaleFx: { value: new THREE.Vector4(0, 0, 0, 0) },
         uViewportTilt: { value: 0 },
         uLensFlare: { value: 0 },
         uLensFlarePos: { value: new THREE.Vector2(0.5, 0.5) },
@@ -105,6 +123,24 @@ export class PostPipeline {
     (u.uHorizonDive.value as THREE.Vector2).set(state.horizonDive ?? 0, state.horizonDivePhase ?? 0);
     u.uFlash.value = state.flash;
     u.uRiftSplitX.value = state.riftSplitX;
+    (u.uQuantumWave.value as THREE.Vector4).set(
+      state.quantumWaveX ?? 0.35,
+      state.quantumWaveY ?? 0.35,
+      state.quantumWaveRadius ?? 0,
+      state.quantumWaveStrength ?? 0
+    );
+    (u.uQuantumMeta.value as THREE.Vector4).set(
+      state.quantumLeftEra ?? 1,
+      state.quantumRetro ?? 0,
+      state.quantumRiftGlow ?? 1,
+      state.quantumWaveToRetro ?? 0
+    );
+    (u.uFinaleFx.value as THREE.Vector4).set(
+      state.finaleSupernova ?? 0,
+      state.finaleImplode ?? 0,
+      state.finaleCrtReveal ?? 0,
+      state.finalePinpoint ?? 0
+    );
     u.uViewportTilt.value = state.viewportTilt;
     u.uLensFlare.value = state.lensFlare;
     (u.uLensFlarePos.value as THREE.Vector2).set(state.lensFlareX, state.lensFlareY);
