@@ -68,8 +68,10 @@ export interface ItemVisual extends BuiltItem {
   passAge: number;
   /** transistor_lock: its other translucent materials (dimmed with the solid while the hero rides bus B). */
   lockMats?: FadeMat[];
-  /** Reality-masked items: every material, made solid / ghostly with the quantum phase. */
+  /** Reality-masked items: every material and its authored opacity, scaled solid / ghostly with the quantum phase. */
   phaseMats?: FadeMat[];
+  phaseBase?: number[];
+  phaseBaseEmissive?: number[];
 }
 
 /** Everything a kind's `build` may read, fixed for the whole chapter build. */

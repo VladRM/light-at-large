@@ -150,27 +150,50 @@ function buildCapacitor(item: LevelItem & { kind: 'capacitor' }, ctx: ItemBuildC
     core.position.y = 0.24;
     grp.add(cradle, arc, core);
   } else {
-    // Ch VI (∞ Mind at Large): Crystalline Harmonic Resonance Pad
+    // Ch VI (∞ Mind at Large): Sculpted Harmonic Superposition Launch Cradle
+    const baseGeom = new THREE.CylinderGeometry(0.62, 0.74, 0.16, 8);
     const plate = new THREE.Mesh(
-      new THREE.BoxGeometry(1.1, 0.12, 0.82),
+      baseGeom,
       new THREE.MeshStandardMaterial({
-        color: 0x14182a,
+        color: 0x10142a,
         emissive: col,
-        emissiveIntensity: 0.55,
-        metalness: 0.75,
-        roughness: 0.2
+        emissiveIntensity: 0.48,
+        metalness: 0.85,
+        roughness: 0.18,
+        flatShading: true
       })
     );
-    plate.position.y = 0.06;
-    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 8, 24), glowMat);
+    plate.position.y = 0.08;
+    const wire = new THREE.LineSegments(
+      new THREE.EdgesGeometry(baseGeom),
+      new THREE.LineBasicMaterial({ color: col })
+    );
+    wire.position.y = 0.08;
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), pulseMat);
+    core.position.y = 0.24;
+    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.055, 8, 24), glowMat);
     ring1.rotation.x = Math.PI / 2;
     ring1.position.y = 0.24;
-    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 6, 4), pulseMat);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.045, 6, 4), pulseMat);
     ring2.rotation.x = Math.PI / 2;
-    ring2.position.y = 0.42;
+    ring2.position.y = 0.44;
     ring2.userData.isPulse = true;
-    ring2.userData.baseY = 0.42;
-    grp.add(plate, ring1, ring2);
+    ring2.userData.baseY = 0.44;
+    // Floating upward plasma lift chevrons
+    const lift = new THREE.Group();
+    lift.position.y = 0.68;
+    lift.userData.isPulse = true;
+    lift.userData.baseY = 0.68;
+    for (const dy of [0, 0.18]) {
+      const cL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.06), glowMat);
+      cL.position.set(-0.11, dy, 0);
+      cL.rotation.z = 0.52;
+      const cR = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.06), glowMat);
+      cR.position.set(0.11, dy, 0);
+      cR.rotation.z = -0.52;
+      lift.add(cL, cR);
+    }
+    grp.add(plate, wire, core, ring1, ring2, lift);
   }
 
   grp.position.set(cx, item.y, zPos);

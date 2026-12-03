@@ -275,8 +275,8 @@ export class OriginCathedral {
       return;
     }
 
-    // Smooth majestic rise out of deep space across beats 85..96 so there's zero pop-in!
-    const reveal = finaleAlign > 0 || finaleImplode > 0 ? 1 : smooth01((beat - 85.0) / 11.0);
+    // Smooth majestic rise out of deep space across beats 91..102 so there's zero pop-in!
+    const reveal = finaleAlign > 0 || finaleImplode > 0 ? 1 : smooth01((beat - 91.0) / 11.0);
     if (reveal <= 0.005) {
       this.group.visible = false;
       return;

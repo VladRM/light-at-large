@@ -328,6 +328,23 @@ function updateClockBeam(v: ItemVisual, f: ItemFrameContext): void {
     ? getHorizonRollAngle(f.hero.veilTime, f.musicTime / f.secPerBeat, f.bpm)
     : 0;
 
+  const mask = v.item.realityMask;
+  if (mask === 'retro' || mask === 'cosmic') {
+    const isRetro = mask === 'retro';
+    const solid = mask === f.hero.quantumPhase;
+    const baseCol = isRetro ? 0x44ff77 : 0x5ef2ff;
+    const hiCol = isRetro ? 0xd0ffde : 0xe0ffff;
+    parts.goldMat.color.setHex(baseCol);
+    parts.minuteMat.color.setHex(hiCol);
+    parts.auraMat.color.setHex(baseCol);
+    parts.auraMat.opacity = solid ? 0.56 + f.bass * 0.2 : 0.08;
+    parts.ringMat.color.setHex(baseCol);
+    parts.ringMat.opacity = solid ? 0.42 : 0.09;
+    parts.tickMat.color.setHex(hiCol);
+    parts.faceMat.color.setHex(isRetro ? 0x062210 : 0x092438);
+    return;
+  }
+
   const frozen = f.hero.chronoActive;
   parts.goldMat.color.setHex(frozen ? CLOCK_ICE : CLOCK_GOLD);
   parts.minuteMat.color.setHex(frozen ? 0xd8ffff : 0xffe4f4);

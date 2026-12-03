@@ -74,11 +74,20 @@ function buildQualia(item: LevelItem & { kind: 'qualia' }, ctx: ItemBuildContext
     const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), whiteMat);
     grp.add(vShard, hShard, core);
   } else {
-    // Ch VI (∞ Mind at Large): Solid Golden-White Dodecahedron Gem with pure incandescent core
-    const gem = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), goldMat);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.045, 8, 24), gleamMat);
-    const core = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), whiteMat);
-    grp.add(gem, rim, core);
+    // Ch VI (∞ Mind at Large): Radiant Golden-White Dodecahedron Crown Gem with intersecting prism halos & specular wire!
+    const gemGeom = new THREE.DodecahedronGeometry(0.4, 0);
+    const gem = new THREE.Mesh(gemGeom, goldMat);
+    const wire = new THREE.LineSegments(
+      new THREE.EdgesGeometry(gemGeom),
+      new THREE.LineBasicMaterial({ color: 0xfff8cc })
+    );
+    const rimA = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.044, 8, 28), gleamMat);
+    rimA.rotation.x = 0.55;
+    const rimB = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.036, 8, 4), whiteMat);
+    rimB.rotation.x = -0.65;
+    rimB.rotation.y = Math.PI / 4;
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), whiteMat);
+    grp.add(gem, wire, rimA, rimB, core);
   }
 
   // Twin-space qualia: authored centre height above the twin floor -> world y = -cy

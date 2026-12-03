@@ -11,7 +11,7 @@ function buildHazard(item: LevelItem & { kind: 'hazard' }, ctx: ItemBuildContext
   const { era, palette: pal } = ctx;
   const isRetro = item.realityMask === 'retro';
   const isCosmic = item.realityMask === 'cosmic';
-  const col = isRetro ? 0x44ff77 : isCosmic ? 0xff4488 : pal.haz;
+  const col = isRetro ? 0x44ff77 : isCosmic ? 0x38f2ff : pal.haz;
   // TWIN SPACE (mirror 'bottom'): y = height above the twin floor; world span [-(y+h), -y], flipped.
   // A default 'up' spike points away from the twin floor, i.e. DOWN in world space.
   const twinSpace = item.mirror === 'bottom';
@@ -168,16 +168,143 @@ function buildHazard(item: LevelItem & { kind: 'hazard' }, ctx: ItemBuildContext
     const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), faultMat);
     tip.position.y = 0.44;
     grp.add(base, collar, coreBeam, hotLine, tip);
+  } else if (era === 6 || isRetro || isCosmic) {
+    // Ch VI (∞ Mind at Large): 3 Distinct Sculpted Hazard Silhouettes by Reality!
+    if (isRetro) {
+      // 1974 CRT Phosphor Voltage Spire: dark emerald socket + stepped pixel-pyramid + glowing scan-rings
+      const baseMat = new THREE.MeshStandardMaterial({
+        color: 0x062010,
+        emissive: 0x105528,
+        emissiveIntensity: 0.65,
+        roughness: 0.35,
+        metalness: 0.3,
+        transparent: true,
+        opacity: 0.96
+      });
+      const greenMat = new THREE.MeshBasicMaterial({ color: 0x44ff77, transparent: true, opacity: 0.94 });
+      const tipMat = new THREE.MeshBasicMaterial({ color: 0xd0ffde, transparent: true, opacity: 0.95 });
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.18, 0.72), baseMat);
+      base.position.y = -0.41;
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.06, 0.76), greenMat);
+      collar.position.y = -0.31;
+      const tier1 = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.24, 0.5), baseMat);
+      tier1.position.y = -0.17;
+      const tier2 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.36), greenMat);
+      tier2.position.y = 0.07;
+      const tier3 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.22), greenMat);
+      tier3.position.y = 0.29;
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.14), tipMat);
+      tip.position.y = 0.44;
+      const scanRing = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.036, 6, 4), tipMat);
+      scanRing.rotation.x = Math.PI / 2;
+      scanRing.rotation.z = Math.PI / 4;
+      scanRing.position.y = -0.04;
+      scanRing.userData.isHazardOrbit = true;
+      grp.add(base, collar, tier1, tier2, tier3, tip, scanRing);
+    } else if (isCosmic) {
+      // ∞ Cosmic Starlight Prism Shard: sapphire emitter pedestal + faceted cyan lance + twin orbiting halos
+      const pedMat = new THREE.MeshStandardMaterial({
+        color: 0x071830,
+        emissive: 0x0c4478,
+        emissiveIntensity: 0.65,
+        roughness: 0.18,
+        metalness: 0.85,
+        transparent: true,
+        opacity: 0.96
+      });
+      const lanceGeom = new THREE.OctahedronGeometry(0.42, 0);
+      const lance = new THREE.Mesh(
+        lanceGeom,
+        new THREE.MeshStandardMaterial({
+          color: 0x1ee2ff,
+          emissive: 0x00b8ff,
+          emissiveIntensity: 0.95,
+          roughness: 0.14,
+          metalness: 0.45,
+          transparent: true,
+          opacity: 0.92,
+          flatShading: true
+        })
+      );
+      lance.scale.set(0.58, 1.15, 0.58);
+      lance.position.y = 0.04;
+      const wire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(lanceGeom),
+        new THREE.LineBasicMaterial({ color: 0xccf8ff, transparent: true, opacity: 0.9 })
+      );
+      wire.scale.copy(lance.scale);
+      wire.position.copy(lance.position);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.18, 6), pedMat);
+      base.position.y = -0.41;
+      const ringA = new THREE.Mesh(
+        new THREE.TorusGeometry(0.34, 0.038, 6, 18),
+        new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, opacity: 0.88 })
+      );
+      ringA.rotation.x = Math.PI * 0.44;
+      ringA.position.y = -0.1;
+      ringA.userData.isHazardOrbit = true;
+      const ringB = new THREE.Mesh(
+        new THREE.TorusGeometry(0.24, 0.028, 6, 16),
+        new THREE.MeshBasicMaterial({ color: 0xdcffff, transparent: true, opacity: 0.85 })
+      );
+      ringB.rotation.x = -Math.PI * 0.4;
+      ringB.position.y = 0.14;
+      ringB.userData.isHazardOrbit = true;
+      ringB.userData.orbitDir = -1;
+      grp.add(base, lance, wire, ringA, ringB);
+    } else {
+      // Dual-Reality Singularity Thorn (lethal in BOTH realities): obsidian emitter + twin fangs + blazing crimson spine!
+      const obsMat = new THREE.MeshStandardMaterial({
+        color: 0x160a1c,
+        emissive: 0x420b28,
+        emissiveIntensity: 0.65,
+        metalness: 0.86,
+        roughness: 0.18
+      });
+      const bladeMat = new THREE.MeshStandardMaterial({
+        color: 0xff2862,
+        emissive: 0xff1e56,
+        emissiveIntensity: 1.0,
+        metalness: 0.35,
+        roughness: 0.2,
+        flatShading: true
+      });
+      const hotMat = new THREE.MeshBasicMaterial({ color: 0xffe4ec });
+      const goldMat = new THREE.MeshBasicMaterial({ color: 0xff9a52 });
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.18, 0.72), obsMat);
+      base.position.y = -0.41;
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.06, 0.76), goldMat);
+      collar.position.y = -0.3;
+
+      for (const sx of [-0.23, 0.23]) {
+        const fang = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.56, 0.36), obsMat);
+        fang.position.set(sx, -0.02, 0);
+        fang.rotation.z = sx < 0 ? -0.24 : 0.24;
+        grp.add(fang);
+      }
+
+      const bladeGeom = new THREE.OctahedronGeometry(0.42, 0);
+      const blade = new THREE.Mesh(bladeGeom, bladeMat);
+      blade.scale.set(0.54, 1.18, 0.54);
+      blade.position.y = 0.06;
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.78, 0.16), hotMat);
+      spine.position.y = 0.08;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.036, 6, 18), goldMat);
+      ring.rotation.x = Math.PI * 0.45;
+      ring.position.y = -0.08;
+      ring.userData.isHazardOrbit = true;
+      grp.add(base, collar, blade, spine, ring);
+    }
   } else {
-    // Ch V & VI (2038 / ∞ Cosmos): Dissociative Energy Lance
+    // Ch V (2038 Veil): Dissociative Energy Lance
     const lance = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.44, 0),
       new THREE.MeshStandardMaterial({
         color: col,
         emissive: col,
         emissiveIntensity: 1.0,
-        transparent: isRetro || isCosmic,
-        opacity: 0.92,
         flatShading: true
       })
     );
@@ -185,8 +312,7 @@ function buildHazard(item: LevelItem & { kind: 'hazard' }, ctx: ItemBuildContext
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(0.32, 0.045, 6, 16),
       new THREE.MeshBasicMaterial({
-        color: isRetro ? 0x66ff99 : 0xffffff,
-        transparent: isRetro || isCosmic,
+        color: 0xffffff,
         opacity: 0.85
       })
     );
@@ -230,6 +356,14 @@ function updateHazard(v: ItemVisual, f: ItemFrameContext): void {
         const tick = Math.floor(time * 6 + it.id * 3);
         child.scale.x = tick % 2 === 0 ? 1 : -1;
         child.scale.y = 0.94 + (tick % 3) * 0.04;
+      }
+    }
+  } else if (visualEra === 6) {
+    // Ch VI: crisp orbital spin on hazard containment halos
+    for (const child of v.mesh.children) {
+      if (child.userData.isHazardOrbit) {
+        const dir = (child.userData.orbitDir as number) ?? 1;
+        child.rotation.z = time * 2.4 * dir + it.id * 0.7;
       }
     }
   }

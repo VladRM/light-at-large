@@ -86,6 +86,11 @@ export function buildItemVisual(item: LevelItem, ctx: ItemBuildContext, group: T
       if (m && typeof m.opacity === 'number') phaseMats.add(m);
     });
     v.phaseMats = [...phaseMats];
+    v.phaseBase = v.phaseMats.map((m) => m.opacity);
+    v.phaseBaseEmissive = v.phaseMats.map((m) => {
+      const std = m as unknown as THREE.MeshStandardMaterial;
+      return std.isMeshStandardMaterial ? std.emissiveIntensity : 0;
+    });
   }
 
   return v;
@@ -133,16 +138,20 @@ export function updateItemVisuals(visuals: readonly ItemVisual[], frame: ItemFra
     frame.bobDy = bobDy;
     itemVisualModule(it.kind).update?.(v, frame);
 
-    if (v.phaseMats) {
+    if (v.phaseMats && v.phaseBase && v.phaseBaseEmissive) {
       const solid = it.realityMask === hero.quantumPhase;
-      const targetOp = solid ? 0.96 : 0.11;
+      // Reality-masked relays have dedicated activeGrp vs. hollow dashed dormantGrp (managed in updateRelay),
+      // so let dormant relay dashes hold a clean 0.62 silhouette while active/masked walls/hazards ghost to 0.14.
+      const mult = solid ? 1.0 : it.kind === 'relay' ? 0.62 : 0.14;
       const k = Math.min(1, frame.dt * 24);
-      for (const m of v.phaseMats) {
+      for (let i = 0; i < v.phaseMats.length; i++) {
+        const m = v.phaseMats[i];
         m.transparent = true;
+        const targetOp = v.phaseBase[i] * mult;
         m.opacity += (targetOp - m.opacity) * k;
         const std = m as unknown as THREE.MeshStandardMaterial;
         if (std.isMeshStandardMaterial) {
-          const targetEm = solid ? 0.88 : 0.05;
+          const targetEm = solid ? v.phaseBaseEmissive[i] : v.phaseBaseEmissive[i] * 0.08;
           std.emissiveIntensity += (targetEm - std.emissiveIntensity) * k;
         }
       }

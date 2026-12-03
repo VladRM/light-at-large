@@ -32,6 +32,16 @@ function updateGate(v: ItemVisual, f: ItemFrameContext): void {
       child.rotation.z = time * 1.4;
     }
   }
+  if (v.doorways) {
+    for (const d of v.doorways) {
+      for (const child of d.children) {
+        if (child.userData.isSpinRing) {
+          const speed = (child.userData.spinSpeed as number) ?? 1.4;
+          child.rotation.z = time * speed;
+        }
+      }
+    }
+  }
   const mp = v.mesh.userData.mirrorPortal as
     | {
         fields: THREE.MeshBasicMaterial[];

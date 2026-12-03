@@ -33,6 +33,8 @@ export const GATE_COLORS: Record<GateKind, number> = {
   overclock: 0xff8833,
   normal_clock: 0x88ffaa,
   rift_auto: WHITE,
+  quantum_gravity_on: 0x5ef2ff,
+  quantum_gravity_off: GOLD,
   veil_membrane: 0xff70b8,
   chapter_aperture: WHITE
 };

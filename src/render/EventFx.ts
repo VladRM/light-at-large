@@ -200,6 +200,17 @@ export class EventFx {
         screen.triggerFlash(0.26);
         break;
       }
+      case 'quantum_gravity_on':
+      case 'quantum_gravity_off': {
+        const qCol = gk === 'quantum_gravity_on' ? CYAN : GOLD;
+        pulses.spawnWave(ev.x + 0.5, ev.y + 0.5, z, qCol, 'ripple', 0.72, 0.4, 7.2, 0.92);
+        pulses.spawnWave(ev.x + 0.5, ev.y + 0.5, z, 0x44ff77, 'ripple', 0.55, 0.25, 5.2, 0.78);
+        particles.burst(ev.x + 0.5, ev.y + 0.5, z, 32, qCol, 10.5, 0.2, 0.65);
+        screen.addShake(0.28);
+        screen.triggerFlash(0.36);
+        screen.kickFov(4.0);
+        break;
+      }
       case 'invert_y':
       case 'restore_y':
       case 'z_fold':

@@ -613,13 +613,14 @@ export class SceneManager {
       this.features.veil ? hero.veilTime : time,
       spectrum,
       hero.inCorridor3D || this.camRig.corridorBlend > 0.04,
-      hero.waveForm || hero.gravityDir === -1,
+      hero.waveForm || hero.gravityDir === -1 || hero.quantumGravity,
       false,
       hero.busLayer,
       hero.corridorZOffset,
       this.features.mirror ? this.camRig.mirrorBlend : 0,
       astrolabeReveal,
-      beats
+      beats,
+      hero.quantumGravity
     );
     this.veil.update(
       dt,
@@ -653,7 +654,7 @@ export class SceneManager {
 
     // Colossal 42u Nested-Era OriginCathedral looming at the end of Chapter VI!
     this.cathedral.update(
-      this.features.quantumPhase && (beats >= 85 || fu !== undefined),
+      this.features.quantumPhase && (beats >= 91 || fu !== undefined),
       time,
       beats,
       spectrum.bass,

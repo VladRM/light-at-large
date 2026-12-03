@@ -487,7 +487,7 @@ export class ChapterBuilder {
     beat: number,
     centerY: number,
     length = 4.4,
-    opts: { periodBeats?: number; phaseBeats?: number; spinDir?: 1 | -1 } = {}
+    opts: { periodBeats?: number; phaseBeats?: number; spinDir?: 1 | -1; realityMask?: RealityPhase } = {}
   ): this {
     this.items.push({
       id: this.nextId++,
@@ -501,7 +501,7 @@ export class ChapterBuilder {
       veilPhaseBeats: opts.phaseBeats ?? 0,
       veilSpinDir: opts.spinDir ?? 1,
       busLayer: 'both',
-      realityMask: 'any'
+      realityMask: opts.realityMask ?? 'any'
     });
     return this;
   }
@@ -637,6 +637,7 @@ export function deriveChapterFeatures(
     corridor3D: hasGate('z_fold'),
     gravityFlip:
       hasGate('invert_y') ||
+      hasGate('quantum_gravity_on') ||
       items.some(
         (i) =>
           (i.kind === 'relay' && i.relayKind === 'polarity') ||

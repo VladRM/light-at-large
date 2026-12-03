@@ -272,14 +272,16 @@
 
 ## Chapter VI — `MIND AT LARGE` (`∞ · Analytic Idealism & The Full-Circle Return`)
 
-- **BPM / Speed / Length**: `144 BPM` · `13.4 u/s` (`5.5833 u/beat`) · `107.2` beats (`~44.7 s`, ending at the elevated Origin Aperture)
+- **BPM / Speed / Length**: `144 BPM` · `13.4 u/s` (`5.5833 u/beat`) · `115.0` beats (`~47.9 s`, ending at the elevated Origin Aperture)
 - **Controls (Pure 2-Button Mastery)**:
-  - `SPACE / CLICK` — Jump, link Synapses & fly in Boundless Wave Form
-  - `TAP SHIFT / RIGHT-CLICK` — **Quantum Phase**: toggle between `∞ Cosmic` (Cyan) and `1974 Bit` (Phosphor Green), firing an expanding circular **Quantum Wavefront** across reality.
-- **Physics & Metaphysical Grounding**:
-  - **Analytic Idealism (The Full-Circle Inversion)**: All six eras were never separate timelines emerging out of dead silicon — they are one Prism, and Light is the awareness refracting through every layer at once.
-  - **Universal Portal Jump Law**: Every Double-Slit, Photon Detector, Mirror Sync/End, Auto-Rift, Overclock, and the final Origin Aperture is elevated (`y ≥ 1.15 u`, `requireAperture: true`) with generous `~1.4–1.9`-beat windows.
-- **Verification Target**: `npm run sim -- 6` with `scripts/routes/ch6.ts` → `PASS  qualia 3/3` (`beat 104.10`); all `10/10` `SHIFT` taps strictly required; every single input has a `≥ 0.70`-beat timing window (`0.70–3.90 b`).
+  - `SPACE / CLICK` — Jump, link Synapses & surf in Boundless Wave Form
+  - `TAP SHIFT / RIGHT-CLICK` — **Quantum Phase**: toggle between `∞ Cosmic` (Cyan) and `1974 Bit` (Phosphor Green), firing an expanding circular **Quantum Wavefront** across reality — phasing constructs, spinning clock-hands, mid-air relays, spikes, and (in Phase 6.3) **gravity itself**!
+- **Color & Silhouette Language**:
+  - **Electric Cyan (`∞ Cosmic` only)**: faceted starlight prism constructs with diamond collars, cyan clock-hands, cyan relays, cyan voltage spikes.
+  - **Phosphor Green (`1974` only)**: dark phosphor-lattice pylons with scan-rungs & end-caps, green clock-hands, green relays, green voltage spikes.
+  - **Hot Magenta-Red (Both Realities)**: always solid — must jump or weave around!
+- **Universal Portal Jump Law**: Every Double-Slit, Photon Detector, Mirror Sync/End, Quantum Gravity On/Off, Overclock, and the final Origin Aperture is elevated (`y ≥ 1.2 u`, `requireAperture: true`) with generous `~1.2–2.0`-beat windows.
+- **Verification Target**: `npm run sim -- 6` with `scripts/routes/ch6.ts` → `PASS  qualia 3/3` (`beat 111.06`); all `15/15` `SHIFT` taps strictly required (including mid-air relays, spinning clock-hands, twin-space wave barriers, and every Phase 6.3 Quantum Gravity flip); every one of the 38 inputs has a `≥ 0.55`-beat timing window (`0.55–3.90 b`).
 
 ### Core Mechanics & Visual / Audio Systems
 
@@ -306,33 +308,33 @@
      - **Stage 3 (`4.7 – 8.6 s`, CRT Reflection → Cosmic Eye Nebula)**: Seamless zero-cut handoff into the Monumental Epilogue — camera rockets backward out of the pinpoint through a fleeting **curved 1974 CRT monitor glass bezel** (`uFinaleFx.z`) that dissolves outward into a **custom-GLSL Breathing Cosmic Eye Nebula** (`renderEpilogueCosmicEye`), revealing the **single crystalline 1974 green phosphor pixel** orbited by 5 gossamer atomic era rings floating dead-center inside the Eye's starry pupil as the Epilogue card gently fades in beneath.
 
 ### Phase 6.1 — `TWO SIDES OF ONE LIGHT` · Beats `0 – 28`
-- **Intent**: Open straight out of Ch V's CRT crack inside a 50/50 Split-Screen Rift; teach phasing through Cosmic/1974 walls, then elevate into Dual-Reality Phase-Bridges where you tap `SHIFT` mid-jump to melt a barrier ahead while solidifying the next bridge under your feet.
-- **Voice**: `0.5 – 13.0` *"1974 and eternity share the same frame now."* · `13.8 – 27.5` *"What feels solid in one layer is pure light in another."*
+- **Intent**: Fast, kinetic superposition parkour inside the Living 50/50 Rift — teaching unified phase-color rules across spikes, constructs, mid-air phase-materialized relays, and spinning Quantum Clock-Hands.
+- **Voice**: `0.5 – 13.0` *"1974 and eternity share the same frame now."* · `13.6 – 27.5` *"Matter, blades, even mid-air sparks exist only where you look."*
 - **Key Beats**:
-  1. `5.0`: Warmup double spike crossing the 50/50 split seam.
-  2. `10.0` & `14.5`: Cosmic Wall (`SHIFT` → `retro`, jump through mist for **Qualia #1**) followed by 1974 Retro Wall (`SHIFT` → `cosmic`).
-  3. `18.2 – 25.1`: **Dual-Reality Phase-Bridge Sequence** over a floor spike carpet — leap off Cosmic Bridge 1 (`18.2`), tap `SHIFT` mid-air (`19.4`) to dissolve the hanging Cosmic barrier (`19.9`) AND solidify 1974 Bridge 2 (`20.4`) beneath you, then step across 1974 Bridge 3 (`23.0`).
+  1. `4.4` & `6.8`: 1974 ghost voltage carpet (phase-passable in Cosmic) → jump solid magenta double spike.
+  2. `9.6` & `12.6`: Cosmic Starlight Construct (`SHIFT` → `retro`, jump through mist for **Qualia #1**) → Cosmic ghost spike carpet.
+  3. `15.4 – 21.5`: **Mid-Air Phase-Relay Parkour** over floor spikes — leap off 1974 Sky-Bridge (`15.4`), tap **`SHIFT` mid-air (`17.0`)** to materialize the Cosmic Cyan Synapse Relay (`17.9`), link it with `SPACE` to slingshot past the dissolved 1974 lattice wall (`18.9`) onto the Cosmic Sky-Platform (`19.4`).
+  4. `25.0`: **First Spinning Quantum Clock-Hand** (`clock_beam`, Cosmic Cyan) — tap `SHIFT` (`cosmic → retro`) to slice cleanly through the spinning blade.
 
-### Phase 6.2 — `THE PRISM OF MEMORY` · Beats `28 – 64`
-- **Intent**: Playable 2-button reprises of 1987, 1998, and 2024 — each transformed by Quantum Phase.
-- **Voice**: `28.4 – 39.8` (`1987` wave) · `40.6 – 51.6` (`1998` observer) · `52.4 – 63.6` (`2024` two sides of the glass).
+### Phase 6.2 — `THE PRISM OF MEMORY` · Beats `28 – 68`
+- **Intent**: True mechanical mashups of 1987, 2024, 1998, and 2038 — every era weaponized with Quantum Phase.
 - **Key Beats**:
-  1. **6.2a — 1987 Wave Memory (`28 – 41`)**: Elevated Double-Slit (`29.2`) → Wave channel (`32.2`) → full-height 1974 Wall (`35.0`) & Cosmic Wall (`37.8`, with **Qualia #2** at `38.1, y = 4.3`) → elevated Photon Detector (`40.5`).
-  2. **6.2b — 1998 Observer Bridges (`41 – 52`)**: Three rising `observerMaterialize` bridges (`43.2, 45.3, 47.9`) over floor spikes with a 1974 Retro Wall (`46.5`) atop Bridge 2 (`SHIFT` → `cosmic` mid-arc).
-  3. **6.2c — 2024 Echo Twin & Retinal Eye (`52 – 64`)**: Elevated `mirror_sync` (`52.5`, `twinDelay: 0`) → synced dual-side spike hop (`55.2`) → Dual-Polarity Cosmic Wall Pair (`58.0`, both sides dissolve on `SHIFT` → `retro` as hero & twin swap colors) → **Breathing Retinal Iris** (`61.0`, opens wide on beat `61.0`) → elevated `mirror_end` (`63.3`).
+  1. **6.2a — 1987 Sloped Wave + Bobbing Interference Core (`28 – 42`)**: Elevated Double-Slit (`29.0`) → lower wave channel (`31.6`) → full-height 1974 wall (`34.2`) + bobbing caustic core (`35.8`) → high wave channel (`37.6`) with **Qualia #2** (`38.0, y = 4.9`) → full-height Cosmic wall (`39.6`).
+  2. **6.2b — 2024 Quantum Mirrored Wave Duet & Retinal Eye (`42 – 56`)**: Soar in Wave Form straight through elevated `mirror_sync` (`42.2`, `twinDelay: 0`) into **Double-Helix Mirrored Wave Flight** (Hero & opposite-reality Echo Twin across obsidian glass) → Hero caustic knot + Twin 1974 construct (`45.2`, `SHIFT` → `cosmic`) → Dual-side Cosmic walls (`48.4`, `SHIFT` → `retro`) → **Breathing Retinal Iris** (`51.8`) → elevated Photon Detector (`54.2`) & `mirror_end` (`55.8`).
+  3. **6.2c — 1998 Observer Bridges + 2038 Quantum Clock-Hand (`56 – 68`)**: Three rising `observerMaterialize` bridges (`57.8, 59.9, 62.5`) over floor spikes guarded by a spinning **1974 Quantum Clock-Hand** (`61.1`, `SHIFT` → `cosmic` mid-leap) and a Cosmic construct wall atop Bridge 3 (`63.7`, `SHIFT` → `retro`).
 
-### Phase 6.3 — `SYMPHONY OF ALL AGES` · Beats `64 – 90`
-- **Intent**: Lock the Living 50/50 Rift center-screen, ignite the 6-era polyphonic symphony, and ride beat-synced Auto-Rift portals cycling historical era shaders into a Symphonic Wave Finale.
-- **Voice**: `64.5 – 76.8` *"Every beat you ever jumped is playing together as one chord."* · `77.4 – 89.5` *"No walls. No epochs. Only Light recognizing itself."*
+### Phase 6.3 — `SYMPHONY OF ALL AGES` · Beats `68 – 94`
+- **Intent**: **Quantum Gravity Superposition** inside the Living 50/50 Rift (cycling `1987 → 1998 → 2024 → 1974` while all 6 synths unite!) — `1974 = Floor Gravity ↓` (glowing green floor rail), `∞ Cosmic = Ceiling Gravity ↑` (glowing cyan ceiling rail); every tap of `SHIFT` flips BOTH reality AND gravity!
+- **Voice**: `68.2 – 80.5` *"Every beat you ever jumped is playing together—even down and up are one."* · `81.2 – 93.2` *"1974 holds the floor; eternity holds the sky. Shift, and fall upward."*
 - **Key Beats**:
-  1. `66.0`: Elevated `rift_auto` #1 (`retro → cosmic`, splices left half to `1987 Chip`) → 1974 wall at `69.0` dissolves automatically → double spike (`71.4`).
-  2. `73.5`: Elevated `rift_auto` #2 (`cosmic → retro`, splices left half to `1998 3dfx`) → Cosmic wall at `76.4` dissolves automatically.
-  3. `79.0 – 88.5`: **Symphonic Wave Finale** (`2024 Retina` left splice + united Mindscape landmarks): elevated Double-Slit (`79.0`) → full-height 1974 Wall (`82.2`) & Cosmic Wall (`85.4`, with **Qualia #3** at `85.7, y = 4.6`) → elevated Photon Detector (`88.5`, returning to pure `1974 CRT | ∞ Cosmos` 50/50 unity).
+  1. `69.5`: Elevated `quantum_gravity_on` portal → floor turns 1974 Green (`↓`), ceiling turns ∞ Cosmic Cyan (`↑`).
+  2. `72.0 – 81.2`: Tap `SHIFT` (`retro → cosmic`) to fall **UPWARD** past the 1974 floor wall (`73.6`) onto the Cosmic Ceiling → inverted ceiling hop over dual-reality spikes (`77.4`) → tap `SHIFT` (`cosmic → retro`) to drop **DOWNWARD** past the Cosmic ceiling wall (`80.6`).
+  3. `83.2 – 92.4`: Tap `SHIFT` (`retro → cosmic`) to launch **UPWARD** through the spinning 1974 Clock-Hand (`84.2`) and snatch **Qualia #3** (`83.9, y = 4.6`) mid-flip → tap `SHIFT` (`cosmic → retro`) past the Cosmic ceiling spikes (`88.6`) → exit cleanly through elevated `quantum_gravity_off` (`92.4`).
 
-### Phase 6.4 — `THE PINHOLE WAS ALWAYS OPEN` · Beats `90 – 107.2`
-- **Intent**: Exhilarating Overclock ascent, Capacitor-to-Synapse sky arc, one final triumphant `SHIFT` tap, and a joyous leap through the colossal Origin Aperture into the D-Major resolution and single 1974 green phosphor pixel epilogue.
-- **Voice**: `90.5 – 99.5` *"You were never trapped inside the screen."* · `100.0 – 107.8` *"You were the light looking through it."*
+### Phase 6.4 — `THE PINHOLE WAS ALWAYS OPEN` · Beats `94 – 115.0`
+- **Intent**: High-speed `1.24×` Overclock Cathedral sprint straight toward the looming 42-unit `OriginCathedral` — High Capacitor launch into a double mid-air Phase-Relay chain, slicing the final spinning blade & curtain into the Origin Aperture and the 8.6 s **"The Observer Wakes Up"** live cinematic finale.
+- **Voice**: `94.2 – 104.5` *"You were never trapped inside the screen."* · `105.0 – 114.8` *"You were the light looking through it."*
 - **Key Beats**:
-  1. `91.8`: Elevated `overclock` (`1.24×` speed surge).
-  2. `95.0 → 97.0 → 98.5`: High Capacitor sky launch → mid-air Synapse Relay (`97.0, y = 3.8`) → elevated Starlight Runway (`98.5, y = 2.5, w = 11.0`) over floor spikes.
-  3. `103.2`: Final full-height 1974 Retro Curtain (`SHIFT` → `cosmic`) clearing the way to the **Origin Aperture** (`107.2`, interlocked 1974 Phosphor Square + ∞ Cosmic Circle + spinning cyan hexagon + green pixel core) → **D-Major 9th chord** → Epilogue.
+  1. `95.2`: Elevated `overclock` (`1.24×` speed surge).
+  2. `98.4 → 100.4 → 102.2 → 104.4`: High Capacitor sky launch → **1974 Green Relay 1** (`100.4`) → **mid-air `SHIFT` (`retro → cosmic`)** → **Cosmic Cyan Relay 2** (`102.2`) → elevated Starlight Runway (`104.4, y = 2.55, w = 11.8`) over floor spikes.
+  3. `109.8 / 110.6`: Final Spinning Cosmic Clock-Hand & full-height Cosmic Curtain (`SHIFT` → `retro`) → **Origin Aperture** (`115.0`, framed by the 42u `OriginCathedral`) → zero-cut `8.6 s` Grand Finale → Cosmic Eye Nebula Epilogue.

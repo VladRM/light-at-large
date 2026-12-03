@@ -110,123 +110,208 @@ export class SfxEngine {
     const now = ctx.currentTime;
 
     if (stage === 'align') {
-      // Deep cinematic sub-bass drop (62 Hz -> 28 Hz)
-      const sub = ctx.createOscillator();
-      const sg = ctx.createGain();
-      sub.type = 'sine';
-      sub.frequency.setValueAtTime(62, now);
-      sub.frequency.exponentialRampToValueAtTime(28, now + 1.85);
-      sg.gain.setValueAtTime(0.001, now);
-      sg.gain.exponentialRampToValueAtTime(0.34, now + 0.12);
-      sg.gain.exponentialRampToValueAtTime(0.001, now + 2.0);
-      sub.connect(sg);
-      sg.connect(this.out);
-      sub.start(now);
-      sub.stop(now + 2.05);
-
-      // Rising harmonic alignment fifths swelling into the supernova lock
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(380, now);
-      lp.frequency.exponentialRampToValueAtTime(5200, now + 1.6);
-      const cg = ctx.createGain();
-      cg.gain.setValueAtTime(0.001, now);
-      cg.gain.exponentialRampToValueAtTime(0.14, now + 1.45);
-      cg.gain.exponentialRampToValueAtTime(0.001, now + 2.15);
-      lp.connect(cg);
-      cg.connect(this.out);
-      for (const f of [146.83, 220.0, 293.66, 440.0, 587.33]) {
+      // 1. Visceral Hans-Zimmer brass/sub braaam (D1 + D2 + A2 harmonics so it hits hard on every speaker!)
+      const braamFilter = ctx.createBiquadFilter();
+      braamFilter.type = 'lowpass';
+      braamFilter.Q.value = 2.2;
+      braamFilter.frequency.setValueAtTime(220, now);
+      braamFilter.frequency.exponentialRampToValueAtTime(1750, now + 1.48);
+      braamFilter.frequency.exponentialRampToValueAtTime(320, now + 2.2);
+      const braamGain = ctx.createGain();
+      braamGain.gain.setValueAtTime(0.001, now);
+      braamGain.gain.exponentialRampToValueAtTime(0.42, now + 0.14);
+      braamGain.gain.setValueAtTime(0.38, now + 1.45);
+      braamGain.gain.exponentialRampToValueAtTime(0.001, now + 2.25);
+      braamFilter.connect(braamGain);
+      braamGain.connect(this.out);
+      for (const [f, type, det] of [
+        [36.71, 'sine', 0],
+        [73.42, 'sawtooth', -8],
+        [73.42, 'sawtooth', 8],
+        [110.0, 'sawtooth', -6],
+        [110.0, 'triangle', 6]
+      ] as const) {
         const o = ctx.createOscillator();
-        o.type = 'sawtooth';
-        o.frequency.setValueAtTime(f * 0.96, now);
-        o.frequency.exponentialRampToValueAtTime(f, now + 1.55);
-        o.connect(lp);
+        o.type = type;
+        o.frequency.setValueAtTime(f * 0.985, now);
+        o.frequency.exponentialRampToValueAtTime(f, now + 1.5);
+        o.detune.value = det;
+        o.connect(braamFilter);
         o.start(now);
-        o.stop(now + 2.2);
+        o.stop(now + 2.3);
       }
 
-      // Airy prismatic supernova burst right at alignment lock (+1.55 s)
+      // 2. Massive detuned 12-voice Super-Saw Cathedral Alignment Swell locking into harmonic unison
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 1.6;
+      lp.frequency.setValueAtTime(480, now);
+      lp.frequency.exponentialRampToValueAtTime(7600, now + 1.52);
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(0.001, now);
+      cg.gain.exponentialRampToValueAtTime(0.34, now + 1.48);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + 2.3);
+      lp.connect(cg);
+      cg.connect(this.out);
+      for (const f of [146.83, 220.0, 293.66, 440.0, 587.33, 880.0]) {
+        for (const det of [-11, 11]) {
+          const o = ctx.createOscillator();
+          o.type = 'sawtooth';
+          o.frequency.setValueAtTime(f * 0.94, now);
+          o.frequency.exponentialRampToValueAtTime(f, now + 1.5);
+          o.detune.value = det;
+          o.connect(lp);
+          o.start(now);
+          o.stop(now + 2.35);
+        }
+      }
+
+      // 3. THE SUPERNOVA DETONATION (+1.50 s, right at ring alignment lock & chromatic shockwave!)
+      const boomAt = now + 1.48;
+      // Punchy bass cannon impact (190 Hz -> 30 Hz)
+      const boom = ctx.createOscillator();
+      const bg = ctx.createGain();
+      boom.type = 'sine';
+      boom.frequency.setValueAtTime(195, boomAt);
+      boom.frequency.exponentialRampToValueAtTime(30, boomAt + 0.68);
+      bg.gain.setValueAtTime(0.001, boomAt);
+      bg.gain.exponentialRampToValueAtTime(0.68, boomAt + 0.018);
+      bg.gain.exponentialRampToValueAtTime(0.001, boomAt + 0.95);
+      boom.connect(bg);
+      bg.connect(this.out);
+      boom.start(boomAt);
+      boom.stop(boomAt + 1.0);
+
+      // Wide roaring supernova shockwave noise blast
       const noise = ctx.createBufferSource();
       noise.buffer = this.noiseBuffer;
       noise.loop = true;
       const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.Q.value = 1.2;
-      bp.frequency.setValueAtTime(420, now + 1.4);
-      bp.frequency.exponentialRampToValueAtTime(4600, now + 1.75);
-      bp.frequency.exponentialRampToValueAtTime(750, now + 2.45);
+      bp.type = 'lowpass';
+      bp.Q.value = 0.85;
+      bp.frequency.setValueAtTime(6200, boomAt);
+      bp.frequency.exponentialRampToValueAtTime(280, boomAt + 1.15);
       const ng = ctx.createGain();
-      ng.gain.setValueAtTime(0.0001, now + 1.4);
-      ng.gain.exponentialRampToValueAtTime(0.22, now + 1.62);
-      ng.gain.exponentialRampToValueAtTime(0.0008, now + 2.5);
+      ng.gain.setValueAtTime(0.001, boomAt);
+      ng.gain.exponentialRampToValueAtTime(0.44, boomAt + 0.03);
+      ng.gain.exponentialRampToValueAtTime(0.0008, boomAt + 1.25);
       noise.connect(bp);
       bp.connect(ng);
       ng.connect(this.out);
-      noise.start(now + 1.4);
-      noise.stop(now + 2.55);
+      noise.start(boomAt);
+      noise.stop(boomAt + 1.3);
+
+      // Blazing high crystalline fifths ringing through the supernova blast
+      this.tone(boomAt + 0.02, 'triangle', 587.33, 587.33, 0.9, 0.14);
+      this.tone(boomAt + 0.03, 'triangle', 880.0, 880.0, 0.9, 0.12);
+      this.tone(boomAt + 0.04, 'sine', 1174.66, 1174.66, 1.0, 0.1);
       return;
     }
 
     if (stage === 'implode') {
-      // Reverse Big Bang vacuum sweep pulling upward into an abrupt breathless silence cut!
-      const dur = 1.95;
-      const noise = ctx.createBufferSource();
-      noise.buffer = this.noiseBuffer;
-      noise.loop = true;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.Q.value = 3.2;
-      bp.frequency.setValueAtTime(160, now);
-      bp.frequency.exponentialRampToValueAtTime(3400, now + dur);
-      const ng = ctx.createGain();
-      ng.gain.setValueAtTime(0.0005, now);
-      ng.gain.exponentialRampToValueAtTime(0.2, now + dur - 0.04);
-      ng.gain.linearRampToValueAtTime(0.0001, now + dur);
-      noise.connect(bp);
-      bp.connect(ng);
-      ng.connect(this.out);
-      noise.start(now);
-      noise.stop(now + dur + 0.02);
+      // Reverse Big Bang Gravitational Vacuum: colossal upward roar + downward sub-tear -> RAZOR SILENCE CUT!
+      const dur = 2.08;
 
-      // Spiraling harmonic pitch collapse toward D5
+      // Wide roaring noise vacuum swelling exponentially to a massive peak then snapping dead silent
+      const noiseA = ctx.createBufferSource();
+      noiseA.buffer = this.noiseBuffer;
+      noiseA.loop = true;
+      const lpA = ctx.createBiquadFilter();
+      lpA.type = 'lowpass';
+      lpA.Q.value = 1.4;
+      lpA.frequency.setValueAtTime(220, now);
+      lpA.frequency.exponentialRampToValueAtTime(6800, now + dur);
+      const ngA = ctx.createGain();
+      ngA.gain.setValueAtTime(0.002, now);
+      ngA.gain.exponentialRampToValueAtTime(0.44, now + dur - 0.035);
+      ngA.gain.linearRampToValueAtTime(0.0001, now + dur);
+      noiseA.connect(lpA);
+      lpA.connect(ngA);
+      ngA.connect(this.out);
+      noiseA.start(now);
+      noiseA.stop(now + dur + 0.02);
+
+      // Resonant metallic vortex sweep
+      const noiseB = ctx.createBufferSource();
+      noiseB.buffer = this.noiseBuffer;
+      noiseB.loop = true;
+      const bpB = ctx.createBiquadFilter();
+      bpB.type = 'bandpass';
+      bpB.Q.value = 3.6;
+      bpB.frequency.setValueAtTime(240, now);
+      bpB.frequency.exponentialRampToValueAtTime(4400, now + dur);
+      const ngB = ctx.createGain();
+      ngB.gain.setValueAtTime(0.001, now);
+      ngB.gain.exponentialRampToValueAtTime(0.28, now + dur - 0.035);
+      ngB.gain.linearRampToValueAtTime(0.0001, now + dur);
+      noiseB.connect(bpB);
+      bpB.connect(ngB);
+      ngB.connect(this.out);
+      noiseB.start(now);
+      noiseB.stop(now + dur + 0.02);
+
+      // Opposite-direction deep sub-bass gravitational undertow (95 Hz -> 28 Hz)
+      const sub = ctx.createOscillator();
+      const sg = ctx.createGain();
+      sub.type = 'triangle';
+      sub.frequency.setValueAtTime(96, now);
+      sub.frequency.exponentialRampToValueAtTime(28, now + dur);
+      sg.gain.setValueAtTime(0.005, now);
+      sg.gain.exponentialRampToValueAtTime(0.46, now + dur - 0.04);
+      sg.gain.linearRampToValueAtTime(0.0001, now + dur);
+      sub.connect(sg);
+      sg.connect(this.out);
+      sub.start(now);
+      sub.stop(now + dur + 0.02);
+
+      // 8-voice detuned sawtooth/triangle vortex converging exponentially into blinding D5/D6 unison!
+      const vLp = ctx.createBiquadFilter();
+      vLp.type = 'lowpass';
+      vLp.frequency.setValueAtTime(600, now);
+      vLp.frequency.exponentialRampToValueAtTime(8200, now + dur);
+      const vg = ctx.createGain();
+      vg.gain.setValueAtTime(0.002, now);
+      vg.gain.exponentialRampToValueAtTime(0.32, now + dur - 0.035);
+      vg.gain.linearRampToValueAtTime(0.0001, now + dur);
+      vLp.connect(vg);
+      vg.connect(this.out);
       for (const [f0, f1] of [
+        [73.42, 293.66],
         [146.83, 587.33],
         [220.0, 587.33],
         [329.63, 1174.66]
       ] as const) {
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        o.type = 'triangle';
-        o.frequency.setValueAtTime(f0, now);
-        o.frequency.exponentialRampToValueAtTime(f1, now + dur);
-        g.gain.setValueAtTime(0.0005, now);
-        g.gain.exponentialRampToValueAtTime(0.075, now + dur - 0.04);
-        g.gain.linearRampToValueAtTime(0.0001, now + dur);
-        o.connect(g);
-        g.connect(this.out);
-        o.start(now);
-        o.stop(now + dur + 0.02);
+        for (const det of [-9, 9]) {
+          const o = ctx.createOscillator();
+          o.type = 'sawtooth';
+          o.frequency.setValueAtTime(f0, now);
+          o.frequency.exponentialRampToValueAtTime(f1, now + dur);
+          o.detune.value = det;
+          o.connect(vLp);
+          o.start(now);
+          o.stop(now + dur + 0.02);
+        }
       }
       return;
     }
 
     if (stage === 'ping') {
       // One stark, crystalline 1974 1-bit phosphor square ping ringing out alone in total silence!
-      this.tone(now, 'square', 587.33, 587.33, 0.62, 0.12);
-      this.tone(now + 0.01, 'sine', 1174.66, 1174.66, 0.85, 0.045);
+      this.tone(now, 'square', 587.33, 587.33, 0.68, 0.14);
+      this.tone(now + 0.01, 'sine', 1174.66, 1174.66, 0.95, 0.05);
       return;
     }
 
-    // 'awaken': Cathedral-scale 6.8 s D-Major 9th warm choir resolution — the Observer wakes up!
+    // 'awaken': Serene, warm 6.8 s D-Major 9th cathedral choir — gentle & vast after the massive climax!
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(340, now);
-    lp.frequency.exponentialRampToValueAtTime(3600, now + 1.8);
-    lp.frequency.exponentialRampToValueAtTime(1250, now + 6.6);
+    lp.frequency.setValueAtTime(300, now);
+    lp.frequency.exponentialRampToValueAtTime(2600, now + 1.9);
+    lp.frequency.exponentialRampToValueAtTime(1050, now + 6.6);
     const cg = ctx.createGain();
     cg.gain.setValueAtTime(0.0001, now);
-    cg.gain.exponentialRampToValueAtTime(0.145, now + 1.15);
-    cg.gain.setValueAtTime(0.135, now + 3.2);
+    cg.gain.exponentialRampToValueAtTime(0.11, now + 1.25);
+    cg.gain.setValueAtTime(0.1, now + 3.4);
     cg.gain.exponentialRampToValueAtTime(0.0008, now + 6.8);
     lp.connect(cg);
     cg.connect(this.out);
@@ -244,7 +329,7 @@ export class SfxEngine {
       }
     });
     // Whisper-soft high D6 starlight shimmer
-    this.tone(now + 0.55, 'sine', 1174.66, 1174.66, 4.4, 0.028);
+    this.tone(now + 0.55, 'sine', 1174.66, 1174.66, 4.4, 0.022);
   }
 
   private tone(

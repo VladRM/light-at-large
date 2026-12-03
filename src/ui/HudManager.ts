@@ -587,10 +587,15 @@ export class HudManager {
       }
     }
     if (snap.eraId === 6) {
+      if (snap.quantumGravity) {
+        badges.push(
+          `<div class="status-badge" style="border-color:#5ef2ff;color:#e0ffff;box-shadow:0 0 10px rgba(94,242,255,0.35)">QUANTUM GRAVITY · SHIFT FLIPS WORLD</div>`
+        );
+      }
       const isRetro = snap.quantumPhase === 'retro';
       badges.push(`
         <div class="status-badge" style="border-color:${isRetro ? '#44ff77' : '#5ef2ff'};color:${isRetro ? '#44ff77' : '#5ef2ff'}">
-          PHASE: ${isRetro ? '1974 BIT' : '∞ COSMIC'} [SHIFT]
+          PHASE: ${isRetro ? '1974 BIT ↓' : '∞ COSMIC ↑'} [SHIFT]
         </div>
       `);
     }

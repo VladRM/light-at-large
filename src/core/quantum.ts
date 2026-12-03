@@ -7,9 +7,9 @@ export interface Ch6Choreography {
   symBlend: number;
   /** Which era post-shader runs on the left half of the Living Quantum Rift (1..4). */
   leftSplitEra: EraId;
-  /** True during opening (0..8) and Symphony/Return (64..108): rift locks near center 50/50. */
+  /** True during opening (0..8) and Symphony/Return (68..115): rift locks near center 50/50. */
   centerSplit: boolean;
-  /** True from beat 64 onward: all 6 era synths unite in polyphonic Symphony of All Ages. */
+  /** True from beat 68 onward: all 6 era synths unite in polyphonic Symphony of All Ages. */
   isSymphony: boolean;
   /** Distant 1998 wireframe geodesic visibility in the Cosmic Mindscape (0..1). */
   geodesicWeight: number;
@@ -23,16 +23,16 @@ function smooth01(t: number): number {
 }
 
 /**
- * Stateless, seek-safe visual & audio choreography for Chapter VI (MIND AT LARGE, 108 beats).
+ * Stateless, seek-safe visual & audio choreography for Chapter VI (MIND AT LARGE, 115 beats).
  * Derived purely from the current musical beat so seeking, checkpoints, and normal play match exactly.
  */
 export function getCh6Choreography(beat: number): Ch6Choreography {
-  // Phase 6.1 (0..28): Two Sides of One Light (1974 CRT <-> ∞ Cosmos)
-  // Phase 6.2a (28..40.5): 1987 Wave Memory
-  // Phase 6.2b (40.5..52): 1998 Observer Bridges
-  // Phase 6.2c (52..64): 2024 Echo Twin & Retinal Eye
-  // Phase 6.3 (64..90): Symphony of All Ages (50/50 split cycles 1987 -> 1998 -> 2024 -> 1974)
-  // Phase 6.4 (90..108): The Pinhole Was Always Open (1974 <-> ∞ full-circle unity)
+  // Phase 6.1 (0..28): Two Sides of One Light (1974 CRT <-> ∞ Cosmos parkour + mid-air relay + clock-hand)
+  // Phase 6.2a (28..42): 1987 Sloped Wave + Bobbing Interference Cores
+  // Phase 6.2b (42..56): 2024 Quantum Mirrored Wave Duet + Breathing Retinal Eye
+  // Phase 6.2c (56..68): 1998+2038 Observer Bridges + Spinning Quantum Clock-Hands
+  // Phase 6.3 (68..94): Symphony of All Ages (Quantum Gravity Superposition + 50/50 split cycling eras!)
+  // Phase 6.4 (94..115): The Pinhole Was Always Open (Overclock Double-Relay Cathedral Sprint -> Origin Aperture)
 
   let symEra: EraId = 5;
   let symBlend = 0;
@@ -42,49 +42,49 @@ export function getCh6Choreography(beat: number): Ch6Choreography {
     symEra = 5;
     symBlend = 0;
     leftSplitEra = 1;
-  } else if (beat < 40.5) {
+  } else if (beat < 42) {
     symEra = 2;
-    symBlend = smooth01((beat - 28) / 2.0) * (1 - smooth01((beat - 39.2) / 1.3));
+    symBlend = smooth01((beat - 28) / 2.0) * (1 - smooth01((beat - 40.6) / 1.4));
     leftSplitEra = 1;
-  } else if (beat < 52) {
-    symEra = 3;
-    symBlend = smooth01((beat - 40.5) / 1.8) * (1 - smooth01((beat - 50.8) / 1.2));
-    leftSplitEra = 1;
-  } else if (beat < 64) {
+  } else if (beat < 56) {
     symEra = 4;
-    symBlend = smooth01((beat - 52) / 1.8) * (1 - smooth01((beat - 62.8) / 1.2));
+    symBlend = smooth01((beat - 42) / 1.8) * (1 - smooth01((beat - 54.6) / 1.4));
     leftSplitEra = 1;
-  } else if (beat < 73.5) {
+  } else if (beat < 68) {
+    symEra = 3;
+    symBlend = smooth01((beat - 56) / 1.8) * (1 - smooth01((beat - 66.8) / 1.2));
+    leftSplitEra = 1;
+  } else if (beat < 77) {
     // 6.3 Bar 1: 1987 Chip splices onto the left half of the 50/50 rift
     symEra = 2;
     symBlend = 0.65;
-    leftSplitEra = beat >= 66 ? 2 : 1;
-  } else if (beat < 79) {
+    leftSplitEra = beat >= 69.5 ? 2 : 1;
+  } else if (beat < 84) {
     // 6.3 Bar 2: 1998 3dfx splices onto the left half
     symEra = 3;
     symBlend = 0.68;
     leftSplitEra = 3;
-  } else if (beat < 88.5) {
-    // 6.3 Bar 3: 2024 Retina splices onto the left half during Symphonic Wave Finale
+  } else if (beat < 92.5) {
+    // 6.3 Bar 3: 2024 Retina splices onto the left half
     symEra = 4;
     symBlend = 0.65;
     leftSplitEra = 4;
   } else {
-    // 6.4 The Pinhole Was Always Open: full-circle 1974 CRT | ∞ Cosmos unity
+    // 6.4 The Pinhole Was Always Open: full-circle 1974 CRT | ∞ Cosmos unity toward the 42u OriginCathedral!
     symEra = 5;
     symBlend = 0;
     leftSplitEra = 1;
   }
 
-  const centerSplit = beat < 8.2 || beat >= 64;
-  const isSymphony = beat >= 64;
+  const centerSplit = beat < 8.2 || beat >= 68;
+  const isSymphony = beat >= 68;
 
-  const geo62 = smooth01((beat - 40.2) / 1.8) * (1 - smooth01((beat - 51.5) / 1.8));
-  const geo63 = smooth01((beat - 64) / 3.5);
+  const geo62 = smooth01((beat - 55.8) / 1.8) * (1 - smooth01((beat - 67.2) / 1.2));
+  const geo63 = smooth01((beat - 68) / 3.5);
   const geodesicWeight = Math.max(geo62, geo63);
 
-  const ret62 = smooth01((beat - 51.8) / 1.8) * (1 - smooth01((beat - 63.2) / 1.4));
-  const ret63 = smooth01((beat - 65.5) / 3.5);
+  const ret62 = smooth01((beat - 41.8) / 1.8) * (1 - smooth01((beat - 55.2) / 1.4));
+  const ret63 = smooth01((beat - 69.5) / 3.5);
   const retinaRingsWeight = Math.max(ret62, ret63);
 
   return {

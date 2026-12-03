@@ -64,6 +64,8 @@ export type GateKind =
   | 'overclock'
   | 'normal_clock'
   | 'rift_auto'
+  | 'quantum_gravity_on'
+  | 'quantum_gravity_off'
   | 'veil_membrane'
   | 'chapter_aperture';
 
@@ -215,6 +217,7 @@ export interface CheckpointState {
   mirrorActive: boolean;
   twinDelayBeats: number;
   quantumPhase: 'cosmic' | 'retro';
+  quantumGravity: boolean;
   musicTime: number;
   veilTime: number;
   veilMembranesLeft: number;
@@ -263,6 +266,8 @@ export interface HeroState {
   /** Ch V Phase 5.4: true once the hero has glided through the Surrender Wall (triggers 1974 CRT crack). */
   surrenderPassed: boolean;
   quantumPhase: 'cosmic' | 'retro';
+  /** Ch VI Phase 6.3: true inside the Quantum Gravity zone where 1974 = Floor (g=+1) & ∞ Cosmic = Ceiling (g=-1). */
+  quantumGravity: boolean;
   phaseCooldown: number;
   shieldCharges: number;
   invulnTimer: number;
@@ -322,6 +327,7 @@ export interface RuntimeSnapshot {
   chronoActive: boolean;
   chronoInfinite: boolean;
   quantumPhase: 'cosmic' | 'retro';
+  quantumGravity: boolean;
   waveForm: boolean;
   gravityDir: 1 | -1;
   clockBoost: number;

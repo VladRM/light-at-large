@@ -117,18 +117,39 @@ export class SynthEngine {
     g.linearRampToValueAtTime(0, t + Math.max(0.05, seconds));
   }
 
-  /** Bring the master output back to its normal level (respects mute). */
-  public restoreMaster(seconds = 0.3): void {
-    if (!this.masterGain || !this.ctx) return;
-    const g = this.masterGain.gain;
+  /** Smoothly fade only the music bus to silence, keeping SFX (e.g. Ch VI Grand Finale sound design) at full volume. */
+  public fadeOutMusic(seconds: number): void {
+    this.setChronoState(false, false);
+    if (!this.musicBus || !this.ctx) return;
+    const g = this.musicBus.gain;
     const t = this.ctx.currentTime;
     g.cancelScheduledValues(t);
     g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(0, t + Math.max(0.05, seconds));
+  }
+
+  /** Bring both the master output and music bus back to their normal levels (respects mute). */
+  public restoreMaster(seconds = 0.3): void {
+    if (!this.masterGain || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const g = this.masterGain.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
     g.linearRampToValueAtTime(this.muted ? 0 : 0.72, t + Math.max(0.02, seconds));
+    if (this.musicBus) {
+      const mg = this.musicBus.gain;
+      mg.cancelScheduledValues(t);
+      mg.setValueAtTime(mg.value, t);
+      mg.linearRampToValueAtTime(0.85, t + Math.max(0.02, seconds));
+    }
   }
 
   public isMuted(): boolean {
     return this.muted;
+  }
+
+  public isRunning(): boolean {
+    return this.ctx?.state === 'running';
   }
 
   public setTimeScale(scale: number): void {

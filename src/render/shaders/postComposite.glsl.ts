@@ -98,10 +98,26 @@ vec3 shade1974CRT(vec2 uv, float bleed) {
   vec3 raw = texture2D(tScene, puv).rgb;
   float lum = dot(raw, vec3(0.299, 0.587, 0.114));
 
-  float q = smoothstep(0.17, 0.29, lum);
+  float q = uEra > 5.5 ? smoothstep(0.13, 0.52, lum) : smoothstep(0.17, 0.29, lum);
   vec3 col = mix(vec3(0.015, 0.045, 0.022), vec3(0.25, 1.0, 0.45), q);
   vec3 halo = sampleGlow(puv, 3.0, 0.25);
   col += vec3(0.12, 0.65, 0.28) * dot(halo, vec3(0.33)) * 0.5;
+
+  // Ch VI Quantum Superposition: preserve spectral Cyan bleed for out-of-phase Cosmic objects (and crimson-amber
+  // glint for dual-reality lethal spikes) on the 1974 CRT half so Cosmic ghosts NEVER read as solid green!
+  if (uEra > 5.5) {
+    float cyanDom =
+      smoothstep(0.03, 0.14, raw.b - raw.r) *
+      smoothstep(-0.04, 0.08, raw.b - raw.g * 0.82);
+    vec3 spectralCyan = vec3(0.14, 0.78, 1.0) * clamp(raw.b * 1.55, 0.0, 0.82);
+    col = mix(col, spectralCyan, cyanDom * 0.9);
+
+    float redDom =
+      smoothstep(0.08, 0.24, raw.r - raw.g) *
+      smoothstep(0.05, 0.22, raw.r - raw.b * 0.85);
+    vec3 dangerGlint = vec3(1.0, 0.24, 0.42) * clamp(raw.r * 1.18, 0.0, 1.0);
+    col = mix(col, dangerGlint, redDom * 0.68);
+  }
 
   float scan = 0.84 + 0.16 * sin(cuv.y * 135.0 * 6.28318);
   col *= scan;

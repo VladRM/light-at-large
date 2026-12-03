@@ -40,9 +40,16 @@ export class EnvironmentFactory {
   private retinaCols: THREE.Mesh[] = [];
   private retinaMirrors: THREE.Mesh[] = [];
 
-  // Ch V / VI: Cosmic Starlight Filaments
+  // Ch V / VI: Sculpted Cosmic Crystal Obelisks with orbital starlight rings
   private cosmosGroup: THREE.Group;
-  private filaments: THREE.Mesh[] = [];
+  private filaments: {
+    root: THREE.Group;
+    bodyMat: THREE.MeshStandardMaterial;
+    wireMat: THREE.LineBasicMaterial;
+    ring: THREE.Mesh;
+    ringMat: THREE.MeshBasicMaterial;
+    coreMat: THREE.MeshBasicMaterial;
+  }[] = [];
 
   // Ground, Ceiling Rail & Trace B Rail
   private floorMesh: THREE.Mesh;
@@ -267,25 +274,56 @@ export class EnvironmentFactory {
     }
     this.group.add(this.retinaGroup);
 
-    // 5. Ch V & VI: Cosmic Starlight Filaments (transparent so they materialize smoothly after Gargantua!)
+    // 5. Ch V & VI: Sculpted Cosmic Crystal Obelisks (double-tapered faceted spires + wireframe + inclined halo!)
     this.cosmosGroup = new THREE.Group();
-    const filGeom = new THREE.BoxGeometry(0.6, 4.4, 0.6);
+    const obeliskGeom = new THREE.OctahedronGeometry(1.0, 0);
+    const obeliskEdges = new THREE.EdgesGeometry(obeliskGeom);
+    const obeliskRingGeom = new THREE.TorusGeometry(0.76, 0.028, 6, 24);
+    const obeliskCoreGeom = new THREE.BoxGeometry(0.06, 3.6, 0.06);
     for (let i = 0; i < 14; i++) {
-      const m = new THREE.Mesh(
-        filGeom,
-        new THREE.MeshStandardMaterial({
-          color: 0x0c1428,
-          emissive: i % 2 === 0 ? 0x45d8ff : 0x9c66ff,
-          emissiveIntensity: 0.7,
-          metalness: 0.85,
-          roughness: 0.2,
-          transparent: true,
-          opacity: 1
-        })
-      );
-      m.position.set((i - 4) * 9, 4.5 + (i % 3) * 2.0, -12 - (i % 3) * 4);
-      this.filaments.push(m);
-      this.cosmosGroup.add(m);
+      const accent = i % 3 === 0 ? 0x45d8ff : i % 3 === 1 ? 0x9c66ff : 0x58f2b8;
+      const root = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x090f24,
+        emissive: accent,
+        emissiveIntensity: 0.42,
+        metalness: 0.85,
+        roughness: 0.18,
+        flatShading: true,
+        transparent: true,
+        opacity: 0.56
+      });
+      const spire = new THREE.Mesh(obeliskGeom, bodyMat);
+      spire.scale.set(0.36, 2.35, 0.36);
+
+      const wireMat = new THREE.LineBasicMaterial({
+        color: accent,
+        transparent: true,
+        opacity: 0.52
+      });
+      const wire = new THREE.LineSegments(obeliskEdges, wireMat);
+      wire.scale.copy(spire.scale);
+
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: accent,
+        transparent: true,
+        opacity: 0.44
+      });
+      const ring = new THREE.Mesh(obeliskRingGeom, ringMat);
+      ring.rotation.x = Math.PI * 0.38;
+      ring.rotation.y = (i % 2 === 0 ? 1 : -1) * 0.45;
+
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0xd8f8ff,
+        transparent: true,
+        opacity: 0.42
+      });
+      const core = new THREE.Mesh(obeliskCoreGeom, coreMat);
+
+      root.add(spire, wire, ring, core);
+      root.position.set((i - 4) * 9, 4.8 + (i % 3) * 2.1, -15 - (i % 3) * 4.5);
+      this.filaments.push({ root, bodyMat, wireMat, ring, ringMat, coreMat });
+      this.cosmosGroup.add(root);
     }
     this.group.add(this.cosmosGroup);
   }
@@ -320,7 +358,8 @@ export class EnvironmentFactory {
     corridorZ = 0,
     mirrorBlend = 0,
     veilReveal = 1,
-    beat = 0
+    beat = 0,
+    quantumGravity = false
   ): void {
     this.group.visible = !epilogueMode;
     if (epilogueMode) return;
@@ -334,8 +373,8 @@ export class EnvironmentFactory {
     this.traceBGroup.position.x = heroX + 20;
 
     const cMat = this.ceilingEdge.material as THREE.MeshBasicMaterial;
-    cMat.opacity += ((showCeiling ? 0.82 : 0.0) - cMat.opacity) * 0.15;
-    cMat.color.setHex(theme.ceiling);
+    cMat.opacity += ((showCeiling ? 0.86 : 0.0) - cMat.opacity) * 0.15;
+    cMat.color.setHex(quantumGravity ? 0x5ef2ff : theme.ceiling);
 
     const fMat = this.floorMesh.material as THREE.MeshStandardMaterial;
     const eMat = this.floorEdge.material as THREE.MeshBasicMaterial;
@@ -359,7 +398,9 @@ export class EnvironmentFactory {
 
     const floor = theme.floor;
     fMat.color.setHex(floor.color);
-    eMat.color.setHex(onB && floor.edgeOnB !== undefined ? floor.edgeOnB : floor.edge);
+    eMat.color.setHex(
+      quantumGravity ? 0x44ff77 : onB && floor.edgeOnB !== undefined ? floor.edgeOnB : floor.edge
+    );
     oMat.map = floor.overlay === 'pcb' ? this.pcbFloorTex : floor.overlay === 'deck' ? this.corridorDeckTex : this.gridTex;
     oMat.color.setHex(floor.overlayColor);
     let overlayOpacity = floor.overlayOpacity + spectrum.bass * (floor.overlayBassGain ?? 0);
@@ -467,20 +508,23 @@ export class EnvironmentFactory {
       const rev = Math.max(0, Math.min(1, veilReveal));
       for (let i = 0; i < this.filaments.length; i++) {
         const f = this.filaments[i];
-        // Stagger each filament's emergence gently across beats ~8..17.5 (zero sudden pop-in!)
+        // Stagger each crystal obelisk's emergence gently across beats ~8..17.5 (zero sudden pop-in!)
         const delay = ((i * 5) % 14) / 22; // 0.00 .. 0.59
         const t = Math.max(0, Math.min(1, (rev - delay) / 0.38));
         const e = t * t * (3 - 2 * t);
-        f.visible = e > 0.01;
-        if (!f.visible) continue;
+        f.root.visible = e > 0.01;
+        if (!f.root.visible) continue;
         const offset = ((i * 9 - heroX * 0.32) % 126 + 126) % 126 - 20;
-        f.position.x = heroX + offset;
-        f.position.y = 4.4 + (i % 3) * 2.0 + Math.sin(time * 1.2 + i) * 0.6 - (1 - e) * 4.2;
-        f.rotation.y = time * 0.3 + i;
-        f.scale.set(0.35 + 0.65 * e, 0.15 + 0.85 * e, 0.35 + 0.65 * e);
-        const mat = f.material as THREE.MeshStandardMaterial;
-        mat.opacity = e;
-        mat.emissiveIntensity = 0.7 * e;
+        f.root.position.x = heroX + offset;
+        f.root.position.y = 4.8 + (i % 3) * 2.1 + Math.sin(time * 1.1 + i) * 0.55 - (1 - e) * 4.2;
+        f.root.rotation.y = time * 0.26 + i;
+        f.ring.rotation.z = time * (i % 2 === 0 ? 0.65 : -0.58) + i;
+        f.root.scale.set(0.35 + 0.65 * e, 0.15 + 0.85 * e, 0.35 + 0.65 * e);
+        f.bodyMat.opacity = 0.54 * e;
+        f.bodyMat.emissiveIntensity = 0.44 * e;
+        f.wireMat.opacity = 0.5 * e;
+        f.ringMat.opacity = 0.42 * e;
+        f.coreMat.opacity = 0.4 * e;
       }
     }
   }

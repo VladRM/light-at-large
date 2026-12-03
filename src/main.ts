@@ -238,6 +238,9 @@ class LightAtLargeApp {
     this.hud.setAdvancedVisible(false, false);
 
     window.addEventListener('resize', () => this.scene.resize());
+    const unlockAudio = () => this.synth.unlock();
+    window.addEventListener('pointerdown', unlockAudio);
+    window.addEventListener('keydown', unlockAudio);
     this.applyUrlPreview();
     requestAnimationFrame(this.loop);
   }
@@ -620,16 +623,21 @@ class LightAtLargeApp {
     const c = this.scene.beginPortalExit(aperture, h, this.effectiveVisualEra());
     const dur = this.timings.grandFinale;
     const t0 = Math.max(0, Math.min(0.99, initialProgress)) * dur;
+    let initialCue = initialProgress > 0.59 ? 3 : initialProgress > 0.53 ? 2 : initialProgress > 0.19 ? 1 : -1;
     if (initialProgress <= 0.001) {
-      this.synth.fadeOutMaster(1.65);
-      this.synth.playFinaleStage('align');
+      // Fade only the beat-locked music bus so our 4-stage cathedral finale sound design plays at 100% power!
+      this.synth.fadeOutMusic(1.55);
       this.scene.addShake(0.28);
+      if (this.synth.isRunning()) {
+        this.synth.playFinaleStage('align');
+        initialCue = 0;
+      }
     }
     this.transition({
       name: 'finale',
       t: t0,
       dur,
-      cue: initialProgress > 0.59 ? 3 : initialProgress > 0.53 ? 2 : initialProgress > 0.24 ? 1 : 0,
+      cue: initialCue,
       x0: h.x,
       y0: h.y,
       x1: Math.max(h.x + 0.5, c.x - 0.5 + 0.4),
@@ -649,7 +657,10 @@ class LightAtLargeApp {
     h.y = f.y0 + (f.y1 - f.y0) * eFly;
     this.scene.setPortalExitProgress(flyU);
 
-    if (f.cue < 1 && u >= 0.19) {
+    if (f.cue < 0 && u < 0.18 && this.synth.isRunning()) {
+      f.cue = 0;
+      this.synth.playFinaleStage('align');
+    } else if (f.cue < 1 && u >= 0.19) {
       f.cue = 1;
       this.scene.releasePortalExit();
       this.scene.triggerFlash(0.65);
@@ -657,8 +668,6 @@ class LightAtLargeApp {
       this.synth.playFinaleStage('implode');
     } else if (f.cue < 2 && u >= 0.53) {
       f.cue = 2;
-      // Restore master cleanly in total silence so the lone 1974 ping & D-Major cathedral choir ring pure!
-      this.synth.restoreMaster();
       this.synth.playFinaleStage('ping');
     } else if (f.cue < 3 && u >= 0.59) {
       f.cue = 3;
@@ -944,6 +953,7 @@ class LightAtLargeApp {
       chronoActive: h.chronoActive,
       chronoInfinite: h.chronoInfinite,
       quantumPhase: h.quantumPhase,
+      quantumGravity: h.quantumGravity,
       waveForm: h.waveForm,
       gravityDir: h.gravityDir,
       clockBoost: h.clockBoost,

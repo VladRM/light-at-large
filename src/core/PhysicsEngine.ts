@@ -98,6 +98,7 @@ export function createInitialHero(zenMode: boolean): HeroState {
     veilTime: 0,
     surrenderPassed: false,
     quantumPhase: 'cosmic',
+    quantumGravity: false,
     phaseCooldown: 0,
     shieldCharges: zenMode ? 3 : 0,
     invulnTimer: 0,
@@ -152,6 +153,7 @@ export class PhysicsEngine {
       h.twinPendingJumps = [];
       h.mirrorY = twinMirrorY(0);
       h.quantumPhase = checkpoint.quantumPhase;
+      h.quantumGravity = checkpoint.quantumGravity;
       h.chronoEnergy = checkpoint.chronoEnergy;
       this.musicTime = checkpoint.musicTime;
       h.veilTime = checkpoint.veilTime;
@@ -175,6 +177,7 @@ export class PhysicsEngine {
       mirrorActive: h.mirrorActive,
       twinDelayBeats: h.twinDelayBeats,
       quantumPhase: h.quantumPhase,
+      quantumGravity: h.quantumGravity,
       musicTime: this.musicTime,
       veilTime: h.veilTime,
       veilMembranesLeft: this.veilMembranesLeft,
@@ -381,10 +384,20 @@ export class PhysicsEngine {
       h.chronoEnergy = 1.0;
     }
 
-    // Chapter VI: Quantum Phase Superposition (tap Shift / Right-Click)
+    // Chapter VI: Quantum Phase Superposition (tap Shift / Right-Click).
+    // Inside Phase 6.3's Quantum Gravity zone, SHIFT flips BOTH reality AND gravity (1974 = ↓ Floor, ∞ = ↑ Ceiling)!
     if (era === 6 && input.secondaryPressed && h.phaseCooldown <= 0) {
       h.quantumPhase = h.quantumPhase === 'cosmic' ? 'retro' : 'cosmic';
       h.phaseCooldown = 0.13;
+      if (h.quantumGravity && !h.waveForm) {
+        const nextDir: 1 | -1 = h.quantumPhase === 'retro' ? 1 : -1;
+        if (h.gravityDir !== nextDir) {
+          h.gravityDir = nextDir;
+          h.grounded = false;
+          // Crisp immediate launch toward the newly polarized surface (1974 Floor ↓ or ∞ Cosmic Ceiling ↑)
+          h.vy = nextDir === -1 ? Math.max(h.vy * 0.35, 9.0) : Math.min(h.vy * 0.35, -9.0);
+        }
+      }
       events.push({
         type: 'phase_shift',
         x: h.x,
@@ -1077,7 +1090,23 @@ export class PhysicsEngine {
         break;
       case 'rift_auto':
         h.quantumPhase = h.quantumPhase === 'cosmic' ? 'retro' : 'cosmic';
+        if (h.quantumGravity && !h.waveForm) {
+          h.gravityDir = h.quantumPhase === 'retro' ? 1 : -1;
+          h.grounded = false;
+          h.vy = h.gravityDir === -1 ? Math.max(h.vy, 7.5) : Math.min(h.vy, -7.5);
+        }
         events.push({ type: 'phase_shift', x: h.x, y: h.y, z: h.z, detail: h.quantumPhase });
+        break;
+      case 'quantum_gravity_on':
+        h.quantumGravity = true;
+        h.waveForm = false;
+        h.gravityDir = h.quantumPhase === 'retro' ? 1 : -1;
+        if (h.gravityDir === -1) h.vy = Math.max(h.vy, 6.5);
+        break;
+      case 'quantum_gravity_off':
+        h.quantumGravity = false;
+        h.gravityDir = 1;
+        h.vy = Math.min(h.vy, -5.0);
         break;
       case 'veil_membrane': {
         const idx = item.membraneIndex ?? 1;

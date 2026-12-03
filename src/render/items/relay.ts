@@ -8,14 +8,20 @@ function buildRelay(item: LevelItem & { kind: 'relay' }, ctx: ItemBuildContext):
   const { era } = ctx;
   // Visual Clarity Rule: Always HOLLOW pulsing Electric-Cyan / Magenta / Emerald target — unmistakable from solid Gold Qualia!
   const grp = new THREE.Group();
+  const isRetro = item.realityMask === 'retro';
+  const isCosmic = item.realityMask === 'cosmic';
   const col =
     era === 1
       ? 0xffffff
-      : item.relayKind === 'dash'
-        ? 0xff44cc
-        : item.relayKind === 'polarity'
-          ? 0x44ffaa
-          : 0x38f2ff;
+      : isRetro
+        ? 0x44ff77
+        : isCosmic
+          ? 0x5ef2ff
+          : item.relayKind === 'dash'
+            ? 0xff44cc
+            : item.relayKind === 'polarity'
+              ? 0x44ffaa
+              : 0x38f2ff;
   const ringMat = new THREE.MeshBasicMaterial({ color: col });
   const innerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 });
 
@@ -69,12 +75,113 @@ function buildRelay(item: LevelItem & { kind: 'relay' }, ctx: ItemBuildContext):
     orbit.userData.isGimbal = true;
     grp.add(outer, orbit);
   } else {
-    // Ch VI (∞ Mind at Large): Superposition Square (1974) + Circle (∞) Hollow Harmonic Ring
-    const circle = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.055, 10, 28), ringMat);
-    const sq = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.045, 6, 4), innerMat);
-    sq.rotation.z = Math.PI / 4;
-    sq.userData.isGimbal = true;
-    grp.add(circle, sq);
+    // Ch VI (∞ Mind at Large): Reality-Coded Quantum Relays with unmistakable Active vs. Dormant Ghost states!
+    // 1974 Retro = angular Phosphor Square target; ∞ Cosmic = circular Starlight Halo.
+    // Active = blazing white-hot core + spinning gimbal + outer brackets/nodes + additive aura.
+    // Dormant (phased out) = shrunk, slow-drifting HOLLOW DASHED OUTLINE with zero core (never reads as actionable!).
+    const activeGrp = new THREE.Group();
+    const dormantGrp = new THREE.Group();
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: col,
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    if (isRetro) {
+      // 1974 PHOSPHOR SQUARE RELAY (Active)
+      const sqOuter = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.062, 6, 4), ringMat);
+      sqOuter.rotation.z = Math.PI / 4;
+      const sqGimbal = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.042, 6, 4), innerMat);
+      sqGimbal.userData.isGimbal = true;
+      const core = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), coreMat);
+      core.rotation.z = Math.PI / 4;
+      core.userData.isCore = true;
+      const aura = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.72, 4), auraMat);
+      aura.rotation.z = Math.PI / 4;
+      activeGrp.add(sqOuter, sqGimbal, core, aura);
+      // 4 crisp corner pixel brackets
+      for (let a = 0; a < 4; a++) {
+        const ang = (a * Math.PI) / 2 + Math.PI / 4;
+        const br = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.075, 0.09), ringMat);
+        br.position.set(Math.cos(ang) * 0.66, Math.sin(ang) * 0.66, 0);
+        br.rotation.z = ang + Math.PI / 2;
+        activeGrp.add(br);
+      }
+
+      // 1974 PHOSPHOR SQUARE RELAY (Dormant: hollow broken dashed square perimeter, no core!)
+      const dashMat = new THREE.MeshBasicMaterial({
+        color: 0x30e86a,
+        transparent: true,
+        opacity: 0.78
+      });
+      const half = 0.44;
+      for (let s = 0; s < 4; s++) {
+        for (const offset of [-0.21, 0.21]) {
+          const dash = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, 0.05), dashMat);
+          if (s === 0) dash.position.set(offset, half, 0);
+          else if (s === 1) dash.position.set(offset, -half, 0);
+          else if (s === 2) {
+            dash.position.set(half, offset, 0);
+            dash.rotation.z = Math.PI / 2;
+          } else {
+            dash.position.set(-half, offset, 0);
+            dash.rotation.z = Math.PI / 2;
+          }
+          dormantGrp.add(dash);
+        }
+      }
+    } else if (isCosmic) {
+      // ∞ COSMIC STARLIGHT HALO RELAY (Active)
+      const circle = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 10, 32), ringMat);
+      const orbit = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.04, 8, 24), innerMat);
+      orbit.rotation.x = 0.85;
+      orbit.userData.isGimbal = true;
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.19, 0), coreMat);
+      core.userData.isCore = true;
+      const aura = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.76, 28), auraMat);
+      activeGrp.add(circle, orbit, core, aura);
+      // 4 orbiting starlight diamond nodes
+      for (let a = 0; a < 4; a++) {
+        const ang = (a * Math.PI) / 2;
+        const node = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), innerMat);
+        node.position.set(Math.cos(ang) * 0.65, Math.sin(ang) * 0.65, 0);
+        activeGrp.add(node);
+      }
+
+      // ∞ COSMIC STARLIGHT HALO RELAY (Dormant: hollow 10-dash pure-cyan ring — reads as spectral cyan even on 1974 CRT!)
+      const dashMat = new THREE.MeshBasicMaterial({
+        color: 0x16d2ff,
+        transparent: true,
+        opacity: 0.82
+      });
+      const segs = 10;
+      const arcSpan = (Math.PI * 2) / segs;
+      for (let i = 0; i < segs; i++) {
+        const dash = new THREE.Mesh(
+          new THREE.TorusGeometry(0.52, 0.028, 6, 4, arcSpan * 0.44),
+          dashMat
+        );
+        dash.rotation.z = i * arcSpan;
+        dormantGrp.add(dash);
+      }
+    } else {
+      // Dual-reality superposition relay (always active)
+      const circle = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.055, 10, 28), ringMat);
+      const sq = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.045, 6, 4), innerMat);
+      sq.rotation.z = Math.PI / 4;
+      sq.userData.isGimbal = true;
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), coreMat);
+      core.userData.isCore = true;
+      activeGrp.add(circle, sq, core);
+    }
+
+    dormantGrp.visible = false;
+    grp.add(activeGrp, dormantGrp);
+    grp.userData.activeGrp = activeGrp;
+    grp.userData.dormantGrp = dormantGrp;
   }
 
   grp.position.set(cx, cy, zPos);
@@ -84,13 +191,37 @@ function buildRelay(item: LevelItem & { kind: 'relay' }, ctx: ItemBuildContext):
 function updateRelay(v: ItemVisual, f: ItemFrameContext): void {
   const it = v.item;
   const { time } = f;
-  v.mesh.rotation.z = time * 2.6;
-  v.mesh.scale.setScalar(it.triggered ? 0.01 : 1.0 + f.bass * 0.2);
-  for (const child of v.mesh.children) {
-    if (child.userData.isGimbal) {
-      child.rotation.x = time * 3.4 + it.id;
-      child.rotation.y = time * 2.4;
+  const ud = v.mesh.userData as { activeGrp?: THREE.Group; dormantGrp?: THREE.Group };
+  const hasMask = it.realityMask === 'retro' || it.realityMask === 'cosmic';
+  const isSolid = !hasMask || it.realityMask === f.hero.quantumPhase;
+
+  if (ud.activeGrp && ud.dormantGrp) {
+    ud.activeGrp.visible = isSolid;
+    ud.dormantGrp.visible = !isSolid;
+  }
+
+  if (it.triggered) {
+    v.mesh.scale.setScalar(0.01);
+    return;
+  }
+
+  if (isSolid) {
+    v.mesh.rotation.z = time * 2.6;
+    v.mesh.scale.setScalar(1.0 + f.bass * 0.22);
+    const animRoot = ud.activeGrp ?? v.mesh;
+    for (const child of animRoot.children) {
+      if (child.userData.isGimbal) {
+        child.rotation.x = time * 3.4 + it.id;
+        child.rotation.y = time * 2.4;
+      } else if (child.userData.isCore) {
+        child.rotation.y = time * 4.2;
+        child.scale.setScalar(0.92 + Math.sin(time * 9.0 + it.id) * 0.16);
+      }
     }
+  } else {
+    // Phased-out dormant relay: shrunk hollow dashed outline drifting slowly (zero bass pulse!)
+    v.mesh.rotation.z = time * 0.42;
+    v.mesh.scale.setScalar(0.82);
   }
 }
 
