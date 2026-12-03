@@ -118,8 +118,10 @@ export class EventFx {
         }
         case 'land':
         case 'capacitor':
-        case 'lane_switch':
           // No render FX (audio / HUD only).
+          break;
+        case 'lane_switch':
+          particles.burst(ev.x + 0.5, ev.y + 0.5, z, 8, CYAN, 5.5, 0.14, 0.24);
           break;
         case 'chrono_enter':
           pulses.spawnWave(ev.x + 0.5, ev.y + 0.5, z, CYAN, 'ripple', 0.48, 0.4, 5.2, 0.72);

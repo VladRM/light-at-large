@@ -89,8 +89,8 @@
 ## Chapter III — `THE INTERFACE` (`1998 · Minimalist 3D Engine`) — *Detailed Item-by-Item Spec*
 
 - **BPM / Speed**: `136 BPM` / `11.6 u/s` (~39s, `90` beats; `1.12x` inside 3D Z-Corridor)
-- **Core Story Arc**: Silicon now renders whole 3D worlds. Every phase proves a different property of **constructed observer-dependent reality**: wireframes only solidify under observation, gravity is merely a signed variable (`g = -g`), depth pivots behind the observer along a 3-lane Z-corridor, and finally the Wave breaks straight out of the receding monitor Viewport Frames toward the human eye.
-- **Universal Portal Jump Law**: All 5 Chapter III portals (`invert_y`, ceiling-mounted `restore_y`, `z_fold`, 3-lane-wide `z_unfold`, `double_slit`, plus `chapter_aperture`) enforce `requireAperture: true` above solid emitter pedestals.
+- **Core Story Arc**: Silicon now renders whole 3D worlds. Every phase proves a different property of **constructed observer-dependent reality**: wireframes only solidify under observation, gravity is merely a signed variable (`g = -g`), depth pivots behind the observer along a 2-lane Z-corridor switched with `SHIFT / RIGHT-CLICK`, and finally the Wave breaks straight out of the receding monitor Viewport Frames toward the human eye.
+- **Universal Portal Jump Law**: All 5 Chapter III portals (`invert_y`, ceiling-mounted `restore_y`, `z_fold`, 2-lane-wide `z_unfold`, `double_slit`, plus `chapter_aperture`) enforce `requireAperture: true` above solid emitter pedestals.
 
 ### Phase 3.1 — `THE OBSERVER CONE` · Beats `0 – 20`
 - **Telemetry**: `[RENDER_98] Z-BUFFER ONLINE. GEOMETRY MATERIALIZES ONLY UNDER OBSERVATION.`
@@ -112,9 +112,9 @@
 ### Phase 3.3 — `THE THIRD AXIS (Z-CORRIDOR)` · Beats `40 – 70`
 - **Telemetry**: `[RENDER_98] CAMERA PIVOT ENGAGED. THE OBSERVER JUST STEPPED BEHIND YOU.` → `[RENDER_98] DEPTH IS NOT OUT THERE. IT IS COMPUTED IN HERE.`
 - **Items**:
-  1. `beat 41.0`: Elevated **Z-Axis Fold Portal** (`z_fold`, `y = 1.25..4.15`) triggering a smooth cinematic 90° camera orbit over a **`4.6`-beat lead-in runway** onto the 3-lane vector speedway (`1.12x` speed + active-lane cyan guide strip).
-  2. `beats 45.6 – 66.4`: **11 Escalating 3-Lane 1998 Hardware Obstacles** (machined armored data bulkheads with glowing plasma conduits & hazard kickplates, plus dual-emitter horizontal laser tripwires) culminating in the **Vanishing-Point Center Gate `[-1, 1]`** (`beat 66.4`) holding **Qualia #3 (`3D VECTOR PRISM`, `y = 0.55`)** dead-center.
-  3. `beat 69.2`: **Wide 3-Lane Z-Unfold Arch** (`z_unfold`, `y = 1.25..4.45` spanning all 3 lanes above a low jumpable pedestal)—jump cleanly from any lane to orbit smoothly back to 2D.
+  1. `beat 41.0`: Elevated **Z-Axis Fold Portal** (`z_fold`, `y = 1.25..4.15`) triggering a smooth cinematic 90° camera orbit over a **`4.6`-beat lead-in runway** onto the Left lane (`-1`) of the 2-lane vector speedway (`1.12x` speed, bright center divider, active-lane cyan guide strip, `SHIFT / RIGHT-CLICK` toggles Left ↔ Right).
+  2. `beats 45.6 – 66.4`: **11 Escalating 2-Lane 1998 Hardware Obstacles** (machined armored data bulkheads with glowing plasma conduits & hazard kickplates, plus dual-emitter horizontal laser tripwires) culminating in the **Vanishing-Point Climax Gate `[1]`** (`beat 66.4`) with **Qualia #3 (`3D VECTOR PRISM`, `y = 0.55`, Left lane `-1`)** gleaming in the open lane.
+  3. `beat 69.2`: **Wide 2-Lane Z-Unfold Arch** (`z_unfold`, `y = 1.25..4.45` spanning both lanes above a low jumpable pedestal)—jump cleanly from either lane to orbit smoothly back to 2D.
 
 ### Phase 3.4 — `BREAKING THE VIEWPORT` · Beats `70 – 90`
 - **Telemetry**: `[SIGNAL] The polygons are thinning. Something living is waiting on the other side of the glass.`

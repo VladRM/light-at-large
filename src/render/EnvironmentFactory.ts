@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ChapterFeatures, EraId } from '../core/types';
-import { BUS_B_Z, CORRIDOR_LANE_WIDTH } from '../core/constants';
+import { BUS_B_Z, CORRIDOR_LANE_WIDTH, corridorLaneZ } from '../core/constants';
 import { getCh6Choreography } from '../core/quantum';
 import type { SpectrumData } from '../audio/SynthEngine';
 import { getEraTextures } from './EraTextures';
@@ -13,7 +13,7 @@ export type EnvFeatures = Pick<ChapterFeatures, 'busB' | 'corridor3D' | 'mirror'
  * Era-authentic, calm figure-ground-disciplined environments:
  * - Ch I (1974): Stark phosphor glass line
  * - Ch II (1987): Clean Macro-Microchip PCB Die (subtle IC chips & etched silicon wafer)
- * - Ch III (1998): Clean Minimalist 3D Void (sparse matte polyhedra, clean 3-lane corridor)
+ * - Ch III (1998): Clean Minimalist 3D Void (sparse matte polyhedra, clean 2-lane corridor)
  * - Ch IV (2024): Obsidian Mirror Floor + serene Neural Horizon pillars
  * - Ch V & VI (2038 / ∞): Floating cosmic starlight filaments
  */
@@ -153,7 +153,7 @@ export class EnvironmentFactory {
     // 3. Ch III: Clean 1998 Minimalist 3D Void & Corridor
     this.voidGroup = new THREE.Group();
     this.corridorGroup = new THREE.Group();
-    const ringGeom = new THREE.TorusGeometry(5.8, 0.12, 5, 8);
+    const ringGeom = new THREE.TorusGeometry(5.4, 0.12, 5, 8);
     for (let i = 0; i < 18; i++) {
       const ring = new THREE.Mesh(
         ringGeom,
@@ -169,29 +169,37 @@ export class EnvironmentFactory {
       this.corridorGroup.add(ring);
     }
 
-    const railGeom = new THREE.BoxGeometry(220, 0.06, 0.14);
-    for (const lane of [-1, 0, 1]) {
+    // 2-lane corridor rails: outer guard rails (±CORRIDOR_LANE_WIDTH), bright center divider (z = 0),
+    // and subtle lane centerlines (±CORRIDOR_LANE_WIDTH / 2) so Left & Right lanes read instantly!
+    const railSpecs: { z: number; w: number; color: number; opacity: number }[] = [
+      { z: -CORRIDOR_LANE_WIDTH, w: 0.18, color: 0x2688a8, opacity: 0.65 },
+      { z: CORRIDOR_LANE_WIDTH, w: 0.18, color: 0x2688a8, opacity: 0.65 },
+      { z: 0, w: 0.14, color: 0x88e8ff, opacity: 0.78 },
+      { z: corridorLaneZ(-1), w: 0.08, color: 0x2ca8cc, opacity: 0.36 },
+      { z: corridorLaneZ(1), w: 0.08, color: 0x2ca8cc, opacity: 0.36 }
+    ];
+    for (const spec of railSpecs) {
       const rail = new THREE.Mesh(
-        railGeom,
+        new THREE.BoxGeometry(220, 0.06, spec.w),
         new THREE.MeshBasicMaterial({
-          color: lane === 0 ? 0x88e8ff : 0x2688a8,
+          color: spec.color,
           transparent: true,
-          opacity: 0.58
+          opacity: spec.opacity
         })
       );
-      rail.position.set(0, 0.03, lane * CORRIDOR_LANE_WIDTH);
+      rail.position.set(0, 0.03, spec.z);
       rail.visible = false;
       this.corridorRails.push(rail);
       this.corridorGroup.add(rail);
     }
 
-    // Active-lane luminous floor guide inside the 3D Z-Corridor
+    // Active-lane luminous floor guide inside the 2-lane 3D Z-Corridor
     this.corridorActiveLane = new THREE.Mesh(
-      new THREE.BoxGeometry(180, 0.04, 1.9),
+      new THREE.BoxGeometry(180, 0.04, CORRIDOR_LANE_WIDTH * 0.84),
       new THREE.MeshBasicMaterial({
         color: 0x00e5ff,
         transparent: true,
-        opacity: 0.22
+        opacity: 0.3
       })
     );
     this.corridorActiveLane.position.set(0, 0.025, 0);
@@ -381,6 +389,7 @@ export class EnvironmentFactory {
     const oMat = this.floorOverlay.material as THREE.MeshBasicMaterial;
 
     // Gameplay structures follow the chapter (bus B rail, Z-fold corridor guides); backdrops follow the skin.
+    this.floorEdge.visible = !inCorridor3D;
     this.traceBGroup.visible = features.busB;
     this.corridorGroup.visible = features.corridor3D;
     this.pcbGroup.visible = era === 2;

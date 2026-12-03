@@ -554,7 +554,7 @@ export class HudManager {
       badges.push(`<div class="status-badge" style="border-color:#c078ff;color:#e0b8ff">PARALLEL TRACE B</div>`);
     }
     if (snap.inCorridor3D) {
-      badges.push(`<div class="status-badge" style="border-color:#00e5ff">3D CORRIDOR · A/D OR ←/→</div>`);
+      badges.push(`<div class="status-badge" style="border-color:#00e5ff">3D CORRIDOR · SHIFT / RIGHT-CLICK</div>`);
     }
     if (snap.mirrorActive) {
       badges.push(`<div class="status-badge" style="border-color:#ffb84d;color:#ffe099">MIRROR RESONANCE</div>`);

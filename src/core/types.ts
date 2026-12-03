@@ -3,6 +3,7 @@ export type PlayMode = 'walk' | 'chapter';
 export type BusLayer = 'a' | 'b' | 'both';
 export type RealityPhase = 'any' | 'retro' | 'cosmic';
 export type MirrorSide = 'top' | 'bottom' | 'both';
+export type CorridorLane = -1 | 1;
 
 export interface ControlSpec {
   keys: string;
@@ -96,7 +97,9 @@ export interface LevelItem {
   busLayer?: BusLayer;
   realityMask?: RealityPhase;
   mirror?: MirrorSide;
-  lanes?: (-1 | 0 | 1)[];
+  lanes?: CorridorLane[];
+  /** Optional single corridor lane for non-obstacle corridor items (e.g. Ch III Qualia #3). */
+  corridorLane?: CorridorLane;
   corridorKind?: 'wall' | 'low_bar';
   observerMaterialize?: boolean;
   visualStyle?: SubstrateVisualStyle;
@@ -172,7 +175,7 @@ export interface ChapterFeatures {
   interferenceChamber: boolean;
   /** Parallel bus B: a `trace_b` gate or any item on bus layer 'b' (Ch II). */
   busB: boolean;
-  /** Z-fold 3-lane corridor: the chapter has a `z_fold` gate (Ch III). */
+  /** Z-fold 2-lane corridor: the chapter has a `z_fold` gate (Ch III). */
   corridor3D: boolean;
   /** Gravity can invert: an `invert_y` gate or a polarity relay / capacitor. */
   gravityFlip: boolean;
@@ -213,7 +216,7 @@ export interface CheckpointState {
   clockBoost: number;
   busLayer: 'a' | 'b';
   inCorridor3D: boolean;
-  corridorLane: -1 | 0 | 1;
+  corridorLane: CorridorLane;
   mirrorActive: boolean;
   twinDelayBeats: number;
   quantumPhase: 'cosmic' | 'retro';
@@ -243,7 +246,7 @@ export interface HeroState {
   jumpBufferTimer: number;
   busLayer: 'a' | 'b';
   inCorridor3D: boolean;
-  corridorLane: -1 | 0 | 1;
+  corridorLane: CorridorLane;
   corridorZOffset: number;
   mirrorActive: boolean;
   /** World-space bottom of the Echo Twin's box (= -twinY - 1). */

@@ -144,8 +144,6 @@ function emptyInput(): FrameInput {
     primaryPressed: false,
     secondaryHeld: false,
     secondaryPressed: false,
-    laneLeftPressed: false,
-    laneRightPressed: false,
     dropCheckpointPressed: false,
     removeCheckpointPressed: false,
     togglePracticePressed: false,
@@ -186,7 +184,7 @@ class LightAtLargeApp {
   private lastFrame = performance.now();
   private accumulator = 0;
   // Edge presses not yet delivered to a physics step (a frame can run zero sub-steps).
-  private pendingPress = { primary: false, secondary: false, left: false, right: false };
+  private pendingPress = { primary: false, secondary: false };
   private realTime = 0;
   /** Dev-only autoplay (?autoplay=1): the route keeps driving the live game. */
   private autoplay: RouteInput | null = null;
@@ -362,7 +360,7 @@ class LightAtLargeApp {
 
   private clearInput(): void {
     this.input.clearQueues();
-    this.pendingPress = { primary: false, secondary: false, left: false, right: false };
+    this.pendingPress = { primary: false, secondary: false };
   }
 
   // ---- entry points -------------------------------------------------------
@@ -506,7 +504,7 @@ class LightAtLargeApp {
     resetChapterRuntimeState(this.chapter, cp);
 
     this.physics.reset(this.zenMode, cp);
-    this.pendingPress = { primary: false, secondary: false, left: false, right: false };
+    this.pendingPress = { primary: false, secondary: false };
     this.scene.resetTrails();
     this.clock.reset();
     if (cp) {
@@ -537,18 +535,14 @@ class LightAtLargeApp {
     const pp = this.pendingPress;
     pp.primary ||= inp.primaryPressed;
     pp.secondary ||= inp.secondaryPressed;
-    pp.left ||= inp.laneLeftPressed;
-    pp.right ||= inp.laneRightPressed;
     let steps = 0;
     while (this.accumulator >= FIXED_DT) {
       const sub: FrameInput = {
         ...inp,
         primaryPressed: pp.primary,
-        secondaryPressed: pp.secondary,
-        laneLeftPressed: pp.left,
-        laneRightPressed: pp.right
+        secondaryPressed: pp.secondary
       };
-      pp.primary = pp.secondary = pp.left = pp.right = false;
+      pp.primary = pp.secondary = false;
       this.fixedStep(sub, events, this.autoplay);
       this.accumulator -= FIXED_DT;
       steps++;

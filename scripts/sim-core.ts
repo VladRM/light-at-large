@@ -43,8 +43,6 @@ function emptyInput(): FrameInput {
     primaryPressed: false,
     secondaryHeld: false,
     secondaryPressed: false,
-    laneLeftPressed: false,
-    laneRightPressed: false,
     dropCheckpointPressed: false,
     removeCheckpointPressed: false,
     togglePracticePressed: false,

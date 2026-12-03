@@ -53,7 +53,7 @@ light-at-large/
 │   │   ├── types.ts       EraId, ItemKind, GateKind, LevelItem, CompiledChapter, ChapterFeatures,
 │   │   │                  HeroState, SimEvent, CheckpointState, RuntimeSnapshot
 │   │   ├── PhysicsEngine.ts  120 Hz step: particle + wave form + observer + swept qualia + Echo Twin
-│   │   ├── constants.ts   FLOOR_Y, CEILING_Y, WORLD_TOP_Y, HERO_SIZE, BUS_B_Z, CORRIDOR_LANE_WIDTH, twinMirrorY
+│   │   ├── constants.ts   FLOOR_Y, CEILING_Y, WORLD_TOP_Y, HERO_SIZE, BUS_B_Z, CORRIDOR_LANE_WIDTH, corridorLaneZ, twinMirrorY
 │   │   ├── hitboxes.ts    Aabb + per-kind hitbox helpers shared by physics, debug overlay, tools
 │   │   ├── util.ts        assertNever (compile-time exhaustiveness guard)
 │   │   ├── iris.ts        getIrisOpening(): breathing pupil shared by physics & renderer

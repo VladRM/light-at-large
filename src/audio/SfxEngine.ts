@@ -52,7 +52,11 @@ export class SfxEngine {
         }
         break;
       case 'lane_switch':
-        this.tone(now, 'triangle', 420, 640, 0.055, 0.1);
+        if (ev.detail === 'right') {
+          this.tone(now, 'triangle', 420, 660, 0.065, 0.11);
+        } else {
+          this.tone(now, 'triangle', 580, 390, 0.065, 0.11);
+        }
         break;
       case 'chrono_enter':
         // Crystalline time-freeze chime: crisp glassy fifth blooming downward into stillness

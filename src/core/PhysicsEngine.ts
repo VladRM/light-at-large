@@ -8,7 +8,7 @@ import type {
 } from './types';
 import type { FrameInput } from './InputManager';
 import { getIrisOpening, IRIS_FORGIVENESS } from './iris';
-import { BUS_B_Z, CEILING_Y, CORRIDOR_LANE_WIDTH, FLOOR_Y, twinMirrorY } from './constants';
+import { BUS_B_Z, CEILING_Y, CORRIDOR_LANE_WIDTH, corridorLaneZ, FLOOR_Y, twinMirrorY } from './constants';
 import {
   aabbOverlap,
   capacitorTriggerBox,
@@ -82,7 +82,7 @@ export function createInitialHero(zenMode: boolean): HeroState {
     jumpBufferTimer: 0,
     busLayer: 'a',
     inCorridor3D: false,
-    corridorLane: 0,
+    corridorLane: -1,
     corridorZOffset: 0,
     mirrorActive: false,
     mirrorY: twinMirrorY(0),
@@ -140,11 +140,15 @@ export class PhysicsEngine {
       h.waveForm = checkpoint.waveForm;
       h.clockBoost = checkpoint.clockBoost;
       h.busLayer = checkpoint.busLayer;
-      h.targetZ = checkpoint.busLayer === 'b' ? BUS_B_Z : 0;
-      h.z = h.targetZ;
       h.inCorridor3D = checkpoint.inCorridor3D;
       h.corridorLane = checkpoint.corridorLane;
-      h.corridorZOffset = checkpoint.corridorLane * CORRIDOR_LANE_WIDTH;
+      h.corridorZOffset = checkpoint.inCorridor3D ? corridorLaneZ(checkpoint.corridorLane) : 0;
+      h.targetZ = checkpoint.inCorridor3D
+        ? h.corridorZOffset
+        : checkpoint.busLayer === 'b'
+          ? BUS_B_Z
+          : 0;
+      h.z = h.targetZ;
       h.mirrorActive = checkpoint.mirrorActive;
       h.twinDelayBeats = checkpoint.twinDelayBeats;
       h.twinY = 0;
@@ -227,14 +231,14 @@ export class PhysicsEngine {
     const targetSpeed = busMult * zMult * h.clockBoost;
     h.speedMultiplier += (targetSpeed - h.speedMultiplier) * Math.min(1, dt * 10);
 
+    const targetCorridorZ = h.inCorridor3D ? corridorLaneZ(h.corridorLane) : 0;
     h.targetZ = h.inCorridor3D
-      ? h.corridorLane * CORRIDOR_LANE_WIDTH
+      ? targetCorridorZ
       : h.busLayer === 'b'
         ? BUS_B_Z
         : 0;
     h.z += (h.targetZ - h.z) * Math.min(1, dt * 16);
-    h.corridorZOffset +=
-      (h.corridorLane * CORRIDOR_LANE_WIDTH - h.corridorZOffset) * Math.min(1, dt * 18);
+    h.corridorZOffset += (targetCorridorZ - h.corridorZOffset) * Math.min(1, dt * 18);
 
     if (h.invulnTimer > 0) h.invulnTimer = Math.max(0, h.invulnTimer - dt);
     if (h.phaseCooldown > 0) h.phaseCooldown = Math.max(0, h.phaseCooldown - dt);
@@ -336,15 +340,16 @@ export class PhysicsEngine {
   ): void {
     const h = this.hero;
 
-    if (h.inCorridor3D) {
-      if (input.laneLeftPressed && h.corridorLane > -1) {
-        h.corridorLane = (h.corridorLane - 1) as -1 | 0 | 1;
-        events.push({ type: 'lane_switch', x: h.x, y: h.y, z: h.z, detail: 'left' });
-      }
-      if (input.laneRightPressed && h.corridorLane < 1) {
-        h.corridorLane = (h.corridorLane + 1) as -1 | 0 | 1;
-        events.push({ type: 'lane_switch', x: h.x, y: h.y, z: h.z, detail: 'right' });
-      }
+    // Chapter III: 2-lane 3D Z-Corridor (tap Shift / Right-Click to switch Left <-> Right lane)
+    if (h.inCorridor3D && input.secondaryPressed) {
+      h.corridorLane = h.corridorLane === -1 ? 1 : -1;
+      events.push({
+        type: 'lane_switch',
+        x: h.x,
+        y: h.y,
+        z: h.z,
+        detail: h.corridorLane === -1 ? 'left' : 'right'
+      });
     }
 
     // Chapter V: Photon Frame (hold Shift / Right-Click to freeze the Veil's clock; infinite inside Surrender zone)
@@ -730,6 +735,9 @@ export class PhysicsEngine {
       switch (item.kind) {
         case 'qualia': {
           if (item.mirror === 'bottom') continue; // collected by the Echo Twin
+          if (item.corridorLane !== undefined && (!h.inCorridor3D || h.corridorLane !== item.corridorLane)) {
+            continue;
+          }
           if (qualiaSweepHit(item, iy, prevX, h.x, prevY, h.y)) {
             item.collected = true;
             h.qualiaCollected += 1;
@@ -1060,12 +1068,12 @@ export class PhysicsEngine {
       case 'z_fold':
         h.inCorridor3D = true;
         h.waveForm = false;
-        h.corridorLane = 0;
+        h.corridorLane = -1;
         h.gravityDir = 1;
         break;
       case 'z_unfold':
         h.inCorridor3D = false;
-        h.corridorLane = 0;
+        h.corridorLane = -1;
         break;
       case 'mirror_sync':
         h.mirrorActive = true;

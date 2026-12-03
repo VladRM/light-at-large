@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CORRIDOR_LANE_WIDTH } from '../../core/constants';
+import { CORRIDOR_LANE_WIDTH, corridorLaneZ } from '../../core/constants';
 import type { LevelItem } from '../../core/types';
 import { FLARE_EMISSIVE, FLARE_WIRE, lockInFlare, itemLayout } from './common';
 import type { BuiltItem, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from './types';
@@ -8,13 +8,13 @@ function buildCorridor(item: LevelItem & { kind: 'corridor_obstacle' }, ctx: Ite
   const { cx } = itemLayout(item, ctx.era);
   const { tex } = ctx;
   const grp = new THREE.Group();
-  const lanes = item.lanes ?? [0];
+  const lanes = item.lanes ?? [-1];
   const isLow = item.corridorKind === 'low_bar';
   for (const lane of lanes) {
-    const laneZ = lane * CORRIDOR_LANE_WIDTH;
+    const laneZ = corridorLaneZ(lane);
     if (isLow) {
       // 1998 Dual-Emitter Laser Tripwire Gate: angled dark-steel emitter posts firing twin razor-sharp laser beams!
-      const barW = CORRIDOR_LANE_WIDTH * 0.86;
+      const barW = CORRIDOR_LANE_WIDTH * 0.84;
       const postMat = new THREE.MeshStandardMaterial({
         color: 0x1e2240,
         emissive: 0x102844,
@@ -72,7 +72,7 @@ function buildCorridor(item: LevelItem & { kind: 'corridor_obstacle' }, ctx: Ite
       // 1998 Half-Life / Unreal Machined Armored Blast Bulkhead:
       // Beveled steel armor plating, horizontal blast louvers, twin vertical edge warning strips & hazard kickplate!
       const h = 3.2;
-      const laneW = CORRIDOR_LANE_WIDTH * 0.7;
+      const laneW = CORRIDOR_LANE_WIDTH * 0.76;
       const armorMat = new THREE.MeshStandardMaterial({
         map: tex.polyPanel,
         color: 0x525a8c,
@@ -142,7 +142,7 @@ function buildCorridor(item: LevelItem & { kind: 'corridor_obstacle' }, ctx: Ite
       kickplate.position.set(0, 0.25, laneZ);
 
       // Four crisp diagonal amber hazard warning chevrons across the front kickplate (-X)
-      for (const cz of [-0.52, -0.175, 0.175, 0.52]) {
+      for (const cz of [-0.66, -0.22, 0.22, 0.66]) {
         const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.16), amberMat);
         stripe.position.set(-0.49, 0.25, laneZ + cz);
         stripe.rotation.x = 0.52;

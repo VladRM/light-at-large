@@ -3,8 +3,6 @@ export interface FrameInput {
   primaryPressed: boolean;
   secondaryHeld: boolean;
   secondaryPressed: boolean;
-  laneLeftPressed: boolean;
-  laneRightPressed: boolean;
   dropCheckpointPressed: boolean;
   removeCheckpointPressed: boolean;
   togglePracticePressed: boolean;
@@ -12,21 +10,16 @@ export interface FrameInput {
   menuPressed: boolean;
 }
 
-/** Keys the game handles; they are preventDefault-ed (no page scroll / button activation) unless typing. */
 /** Keys whose default action (page scroll) the game suppresses. */
-const SCROLL_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+const SCROLL_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown']);
 
 const GAME_KEYS = new Set([
   'Space',
   'Enter',
   'ArrowUp',
   'ArrowDown',
-  'ArrowLeft',
-  'ArrowRight',
   'KeyW',
-  'KeyA',
   'KeyS',
-  'KeyD',
   'KeyE',
   'ShiftLeft',
   'ShiftRight',
@@ -51,8 +44,6 @@ export class InputManager {
   private primaryPressed = false;
   private secondaryHeld = false;
   private secondaryPressed = false;
-  private laneLeft = false;
-  private laneRight = false;
   private dropCp = false;
   private removeCp = false;
   private togglePractice = false;
@@ -102,10 +93,6 @@ export class InputManager {
     ) {
       this.secondaryHeld = true;
       if (!repeat) this.secondaryPressed = true;
-    } else if (code === 'KeyA' || code === 'ArrowLeft') {
-      if (!repeat) this.laneLeft = true;
-    } else if (code === 'KeyD' || code === 'ArrowRight') {
-      if (!repeat) this.laneRight = true;
     } else if (code === 'KeyC') {
       if (!repeat) this.dropCp = true;
     } else if (code === 'KeyX') {
@@ -172,8 +159,6 @@ export class InputManager {
       primaryPressed: this.primaryPressed,
       secondaryHeld: this.secondaryHeld,
       secondaryPressed: this.secondaryPressed,
-      laneLeftPressed: this.laneLeft,
-      laneRightPressed: this.laneRight,
       dropCheckpointPressed: this.dropCp,
       removeCheckpointPressed: this.removeCp,
       togglePracticePressed: this.togglePractice,
@@ -182,8 +167,6 @@ export class InputManager {
     };
     this.primaryPressed = false;
     this.secondaryPressed = false;
-    this.laneLeft = false;
-    this.laneRight = false;
     this.dropCp = false;
     this.removeCp = false;
     this.togglePractice = false;
@@ -203,7 +186,5 @@ export class InputManager {
   public clearQueues(): void {
     this.primaryPressed = false;
     this.secondaryPressed = false;
-    this.laneLeft = false;
-    this.laneRight = false;
   }
 }

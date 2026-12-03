@@ -7,6 +7,7 @@ import type {
   ChapterMeta,
   CheckpointState,
   CompiledChapter,
+  CorridorLane,
   GateKind,
   ItemKind,
   LevelItem,
@@ -33,6 +34,8 @@ export interface ItemOpts {
   hiddenUntilNear?: boolean;
   /** mirror_sync / twin_shift gates: twin delay in beats. */
   twinDelay?: number;
+  /** Ch III 2-lane corridor lane placement (e.g. for Qualia inside the 3D corridor). */
+  corridorLane?: CorridorLane;
 }
 
 /**
@@ -215,6 +218,7 @@ export class ChapterBuilder {
       realityMask: 'any',
       // only 'bottom' is meaningful for qualia (collected by the Echo Twin); others stay undefined
       mirror: opts.mirror === 'bottom' ? 'bottom' : undefined,
+      corridorLane: opts.corridorLane,
       hiddenUntilNear: opts.hiddenUntilNear
     });
     return this;
@@ -334,7 +338,7 @@ export class ChapterBuilder {
 
   public corridorObstacle(
     beat: number,
-    lanes: (-1 | 0 | 1)[],
+    lanes: CorridorLane[],
     corridorKind: 'wall' | 'low_bar' = 'wall'
   ): this {
     this.items.push({

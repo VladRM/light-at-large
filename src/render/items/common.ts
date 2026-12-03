@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { EraId, LevelItem } from '../../core/types';
-import { BUS_B_Z } from '../../core/constants';
+import { BUS_B_Z, corridorLaneZ } from '../../core/constants';
 
 /** World placement shared by every kind: hitbox centre, bus depth and the skin's slab depth. */
 export interface ItemLayout {
@@ -16,7 +16,12 @@ export function itemLayout(item: LevelItem, era: EraId): ItemLayout {
   return {
     cx: item.x + item.w * 0.5,
     cy: item.y + item.h * 0.5,
-    zPos: item.busLayer === 'b' || item.gateKind === 'trace_a' ? BUS_B_Z : 0,
+    zPos:
+      item.corridorLane !== undefined
+        ? corridorLaneZ(item.corridorLane)
+        : item.busLayer === 'b' || item.gateKind === 'trace_a'
+          ? BUS_B_Z
+          : 0,
     depth:
       item.visualStyle === 'z_riser'
         ? 1.4

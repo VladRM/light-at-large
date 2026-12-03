@@ -73,7 +73,6 @@ async function main(): Promise<void> {
   const secondaryHolds = args.includes('--no-secondary') ? [] : argList(args, '--sec-holds', SECONDARY_HOLDS);
 
   const chapter = compileChapter(n as EraId);
-  const lanes = chapter.items.some((it) => it.lanes !== undefined);
   const quiet = { verbose: false, log: () => {} };
   const evalRoute = (route: RouteStep[], parent = ''): Node => {
     const result = runSim(chapter, route, quiet);
@@ -110,7 +109,6 @@ async function main(): Promise<void> {
         const beat = Math.round(b * 1000) / 1000;
         const actions: RouteStep[] = jumpHolds.map((h) => ({ beat, action: 'jump' as const, ...(h ? { hold: h } : {}) }));
         for (const h of secondaryHolds) actions.push({ beat, action: 'secondary', ...(h ? { hold: h } : {}) });
-        if (lanes) actions.push({ beat, action: 'left' }, { beat, action: 'right' });
         for (const step of actions) tryRoute([...node.route, step].sort((a, c) => a.beat - c.beat));
       }
       // … or drop one input inside that window

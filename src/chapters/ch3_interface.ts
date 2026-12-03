@@ -16,7 +16,7 @@ export const CH3_META: ChapterMeta = {
     'Flat circuits gave way to simulated 3D space. Here, wireframe outlines solidify beneath your gaze—revealing that "solid matter" and "down" are only math computed for an observer.',
   controls: [
     { keys: 'SPACE / CLICK', action: 'Jump through portals, trigger Relays & surf smoothly in Wave Form' },
-    { keys: 'A / D  or  ← / →', action: 'Switch Left / Center / Right lanes inside the 3D Z-Corridor' }
+    { keys: 'SHIFT / RIGHT-CLICK', action: 'Switch Left / Right lanes inside the 3D Z-Corridor' }
   ]
 };
 
@@ -114,31 +114,31 @@ export function buildChapter3(): CompiledChapter {
     'THE THIRD AXIS (Z-CORRIDOR)',
     40,
     70,
-    'The flat screen pivots 90° behind you into an escalating 3-lane 3D vector speedway culminating in the vanishing-point Qualia.',
+    'The flat screen pivots 90° behind you into an escalating 2-lane 3D vector speedway culminating in the vanishing-point Qualia.',
     () => {
       b.transmit(40.5, 55.0, 'RENDER_98', 'CAMERA PIVOT ENGAGED. THE OBSERVER JUST STEPPED BEHIND YOU.');
       b.transmit(55.5, 69.5, 'RENDER_98', 'DEPTH IS NOT OUT THERE. IT IS COMPUTED IN HERE.');
-      b.hint(40.0, '3D Z-CORRIDOR — A/D OR ←/→ SWITCH LANES · SPACE JUMPS LOW SCAN BARS');
+      b.hint(40.0, '3D Z-CORRIDOR — SHIFT / RIGHT-CLICK SWITCHES LANES · SPACE JUMPS LOW SCAN BARS');
 
-      // Elevated Z-Axis Fold Portal (jump through -> smooth 90° camera orbit with 4.6-beat lead-in runway!)
+      // Elevated Z-Axis Fold Portal (jump through -> smooth 90° camera orbit onto Left lane -1 with 4.6-beat runway!)
       b.gate(41.0, 'z_fold', 1.25, 2.9, true);
 
-      // Escalating 3-lane Armored Data Bulkheads & Dual-Emitter Laser Tripwires (clean runway before beat 45.6!)
-      b.corridorObstacle(45.6, [0], 'wall');          // Dodge Left or Right
-      b.corridorObstacle(47.8, [-1, 1], 'wall');      // Thread Center
-      b.corridorObstacle(50.0, [-1, 0, 1], 'low_bar');// Jump laser tripwire
-      b.corridorObstacle(52.2, [0, 1], 'wall');       // Chicane Left
-      b.corridorObstacle(54.2, [-1, 0], 'wall');      // Rapid S-chicane across to Right
-      b.corridorObstacle(56.4, [-1, 0, 1], 'low_bar');// Jump laser tripwire
-      b.corridorObstacle(58.4, [-1, 0], 'wall');      // Hold Right
-      b.corridorObstacle(60.4, [-1, 1], 'wall');      // Snap Center
-      b.corridorObstacle(62.4, [0, 1], 'wall');       // Snap Left
-      b.corridorObstacle(64.2, [-1, 0, 1], 'low_bar');// Jump while realigning Center
-      // Vanishing-Point Center Gate holding Qualia #3 (3D VECTOR PRISM) dead-center!
-      b.corridorObstacle(66.4, [-1, 1], 'wall');
-      b.qualia(66.4, 0.55);
+      // Escalating 2-lane Armored Data Bulkheads & Dual-Emitter Laser Tripwires (enter on Left lane -1)
+      b.corridorObstacle(45.6, [-1], 'wall');       // Teach SHIFT: dodge Left bulkhead -> Right (+1)
+      b.corridorObstacle(47.8, [1], 'wall');        // Ping-pong back -> Left (-1)
+      b.corridorObstacle(50.0, [-1, 1], 'low_bar'); // Jump dual-lane laser tripwire
+      b.corridorObstacle(52.2, [-1], 'wall');       // Switch -> Right (+1)
+      b.corridorObstacle(54.2, [1], 'wall');        // Faster switch -> Left (-1)
+      b.corridorObstacle(56.4, [-1, 1], 'low_bar'); // Jump dual-lane laser tripwire
+      b.corridorObstacle(58.4, [-1], 'wall');       // Switch -> Right (+1)
+      b.corridorObstacle(60.2, [1], 'wall');        // Rapid zig-zag -> Left (-1)
+      b.corridorObstacle(62.0, [-1], 'wall');       // Rapid zig-zag -> Right (+1)
+      b.corridorObstacle(64.0, [-1, 1], 'low_bar'); // Jump final laser tripwire
+      // Vanishing-Point Climax Gate blocking Right (+1) with Qualia #3 (3D VECTOR PRISM) gleaming in Left (-1)!
+      b.corridorObstacle(66.4, [1], 'wall');
+      b.qualia(66.4, 0.55, { corridorLane: -1 });
 
-      // Wide 3-Lane Z-Unfold Exit Arch (jump cleanly over the low 3-lane pedestal -> smooth orbit back to 2D!)
+      // Wide 2-Lane Z-Unfold Exit Arch (jump cleanly over the low 2-lane pedestal -> smooth orbit back to 2D!)
       b.gate(69.2, 'z_unfold', 1.25, 3.2, true);
     }
   );

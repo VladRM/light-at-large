@@ -36,7 +36,7 @@ export function portalInfo(item: LevelItem, era: EraId, features: ChapterFeature
     r = (top - bottom) * 0.46;
     sx = 0.6;
   } else if (k === 'z_unfold' && item.requireAperture) {
-    // Ch III 3-lane corridor exit arch: spans Z, so its plane is Y/Z
+    // Ch III 2-lane corridor exit arch: spans Z, so its plane is Y/Z
     y = item.y + item.h * 0.5;
     r = item.h * 0.5;
     rotY = Math.PI / 2;

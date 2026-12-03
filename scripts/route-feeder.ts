@@ -6,8 +6,6 @@ export interface RouteInputFlags {
   primaryPressed: boolean;
   secondaryHeld: boolean;
   secondaryPressed: boolean;
-  laneLeftPressed?: boolean;
-  laneRightPressed?: boolean;
 }
 
 /**
@@ -51,12 +49,6 @@ export class RouteFeeder {
           input.secondaryPressed = true;
           input.secondaryHeld = true;
           this.secondaryHoldUntil = Math.max(this.secondaryHoldUntil, holdUntil);
-          break;
-        case 'left':
-          input.laneLeftPressed = true;
-          break;
-        case 'right':
-          input.laneRightPressed = true;
           break;
       }
     }

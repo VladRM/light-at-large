@@ -16,8 +16,13 @@ export const WORLD_TOP_Y = CEILING_Y + 1.0;
 /** Hero (and Echo Twin) box edge length, world units. */
 export const HERO_SIZE = 1.0;
 
-/** Ch III Z-fold corridor: z distance between adjacent lanes. */
-export const CORRIDOR_LANE_WIDTH = 2.4;
+/** Ch III Z-fold 2-lane corridor: z distance between the Left (-1) and Right (+1) lane centres. */
+export const CORRIDOR_LANE_WIDTH = 2.8;
+
+/** Ch III Z-fold 2-lane corridor: world z of lane -1 (left) or +1 (right), symmetric about z = 0. */
+export function corridorLaneZ(lane: -1 | 1): number {
+  return lane * (CORRIDOR_LANE_WIDTH * 0.5);
+}
 
 /**
  * Ch IV Echo Twin: world-space bottom of the twin's box for a twin-space height `twinY`

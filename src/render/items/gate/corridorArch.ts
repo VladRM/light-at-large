@@ -4,12 +4,12 @@ import type { LevelItem } from '../../../core/types';
 import { itemLayout } from '../common';
 import type { BuiltItem, ItemBuildContext } from '../types';
 
-/** Ch III z_unfold exit (requireAperture): the 3-lane corridor arch spanning Z (origin on the floor). */
+/** Ch III z_unfold exit (requireAperture): the 2-lane corridor arch spanning Z (origin on the floor). */
 export function buildCorridorArchGate(item: LevelItem, ctx: ItemBuildContext, col: number): BuiltItem {
   const { cx } = itemLayout(item, ctx.era);
   const grp = new THREE.Group();
-  // Ch III Wide 3-Lane 3D Corridor Exit Arch: spans all 3 lanes across Z above a low jumpable pedestal!
-  const spanZ = CORRIDOR_LANE_WIDTH * 3.1;
+  // Ch III Wide 2-Lane 3D Corridor Exit Arch: spans both lanes across Z above a low jumpable pedestal!
+  const spanZ = CORRIDOR_LANE_WIDTH * 2.25;
   const pedH = item.y;
   const archH = item.h;
   const pedGeom = new THREE.BoxGeometry(0.95, pedH, spanZ);
@@ -34,7 +34,7 @@ export function buildCorridorArchGate(item: LevelItem, ctx: ItemBuildContext, co
   );
   collar.position.y = pedH - 0.04;
 
-  // Left, right, and top glowing viewport arch beams spanning all 3 lanes
+  // Left, right, and top glowing viewport arch beams spanning both lanes
   const archMat = new THREE.MeshBasicMaterial({ color: col });
   for (const sz of [-spanZ * 0.5, spanZ * 0.5]) {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, archH, 0.32), archMat);

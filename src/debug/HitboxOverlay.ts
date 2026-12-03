@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import type { CompiledChapter, HeroState, LevelItem } from '../core/types';
 import { getItemY } from '../core/PhysicsEngine';
-import { BUS_B_Z, CORRIDOR_LANE_WIDTH, FLOOR_Y, WORLD_TOP_Y } from '../core/constants';
+import { BUS_B_Z, corridorLaneZ, FLOOR_Y, WORLD_TOP_Y } from '../core/constants';
 import {
   type Aabb,
   BROADPHASE_AHEAD,
@@ -152,6 +152,7 @@ function twinToWorld(b: Aabb): Aabb {
 
 /** The z the renderer places an item at (SceneManager.buildChapter: bus B items and the trace_a gate sit on bus B). */
 function itemZ(item: LevelItem): number {
+  if (item.corridorLane !== undefined) return corridorLaneZ(item.corridorLane);
   return item.busLayer === 'b' || item.gateKind === 'trace_a' ? BUS_B_Z : 0;
 }
 
@@ -283,9 +284,9 @@ export class HitboxOverlay {
           // Physics tests the hurtbox bottom against the obstacle top, per lane.
           const top = corridorObstacleTop(item, iy);
           const box: Aabb = { minX: item.x, maxX: item.x + item.w, minY: FLOOR_Y, maxY: top };
-          for (const lane of item.lanes ?? [0]) {
+          for (const lane of item.lanes ?? [-1]) {
             const hit = active && hero.inCorridor3D && lane === hero.corridorLane;
-            (hit ? M : F).box(box, z + lane * CORRIDOR_LANE_WIDTH, hit ? C.lethal : C.inactive);
+            (hit ? M : F).box(box, z + corridorLaneZ(lane), hit ? C.lethal : C.inactive);
           }
           break;
         }
