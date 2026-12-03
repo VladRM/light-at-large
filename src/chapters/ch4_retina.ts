@@ -17,7 +17,13 @@ export const CH4_META: ChapterMeta = {
   controls: [
     {
       keys: 'SPACE / CLICK',
-      action: 'Jump on the beat (your twin jumps with you) · tap mid-air on Synapse Rings · hold to surf in Wave Form'
+      action: 'Jump on the beat (your twin jumps with you) · tap mid-air on Synapse Rings · hold to surf in Wave Form',
+      key: 'SPACE',
+      mouse: 'left',
+      mode: 'press',
+      anim: 'twin',
+      isNew: true,
+      legend: 'Jump on the beat and your *Twin* jumps with you. Tap *Synapse Rings* mid-air; hold to surf.'
     }
   ]
 };

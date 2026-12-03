@@ -83,7 +83,8 @@ light-at-large/
 │   │   │   EnvironmentFactory, ParticleSystem, PostPipeline
 │   │   └── shaders/         skyBackdrop, postComposite, interference, tether (.glsl.ts)
 │   ├── audio/             SynthEngine (bus, filters, FFT), LeitmotifTracks, SfxEngine (SimEvent -> SFX)
-│   ├── ui/HudManager.ts   Title, interludes, HUD, closure card, epilogue, Advanced Studio
+│   ├── ui/                HudManager.ts (title, HUD, epilogue, Advanced Studio), PassageScreen.ts (closure →
+│   │                      interlude → begin, incl. the #game-canvas collapse / aperture), fonts.ts (@fontsource)
 │   └── debug/             DEV-only: DebugTools, DebugPanel, HitboxOverlay, debug.css, types.ts
 ├── scripts/               headless tooling (Node, bundled by esbuild)
 │   ├── sim-core.ts        runSim(chapter, route): PhysicsEngine without WebGL/audio
@@ -110,17 +111,19 @@ Each state carries its own timers; `transition(next)` runs `exitState(old)`, `en
 |---|---|
 | `title` | Title; hero drifts as backdrop; Space starts the walk |
 | `seeking` | URL preview: route module loading / fast-forwarding |
-| `interlude` | Chapter prose; waits for explicit input (0.5 s guard) |
+| `interlude` | Passage screen, next chapter seen through the aperture; waits for explicit input (0.5 s guard); a press during the reveal completes it, the next press runs the begin animation (`beginT`) and then enters `playing` |
 | `playing` | Live simulation (carries `autoCpTimer` for practice checkpoints) |
 | `finishing` | Fly-in into the final portal (Chapters I–V; physics already finished; input ignored) |
 | `finale` | Chapter VI zero-cut `8.6 s` live Grand Finale (`OriginCathedral` alignment → Reverse Big Bang implosion → CRT reflection → Cosmic Eye Nebula) |
-| `closure` | Closure card; internal phase `exit` → `card` → `handoff` |
+| `closure` | Passage screen, closure state; internal phase `exit` (world collapses into the point) → `card` (text, waits for presses) → `handoff` (only for epilogue / single-chapter targets: the world reopens) |
 | `complete` | Single-chapter run finished; Advanced Studio over the scene |
 | `epilogue` | Full-circle ending (single phosphor pixel) |
 
-`TIMINGS` has `full` and `reduced` (prefers-reduced-motion) variants of every closure/finish timing (`closureExit`, `closureMusicFade`, `closureGuard`, `closureHandoff`, `closureSwap`, `finishFly`, `finishClosureDelay`).
+`TIMINGS` has `full` and `reduced` (prefers-reduced-motion) variants of the closure/finish/audio timings (`closureSettle`, `closureMusicFade`, `closureGuard`, `closureHandoff`, `closureSwap`, `finishFly`, `finishClosureDelay`, ambience fades). The passage's own visual timeline (collapse, glide, aperture, begin) lives in `ui/PassageScreen.ts` + its CSS; `showClosure()` and `begin()` return their durations to the state machine.
 
-**Chapter-end flow:** `chapter_complete` → `completeChapter()` (best progress, ghost) → `finishing` (hero and twin drawn into the portal, release burst, then `finishClosureDelay`) → `closure` (exit, telemetry/thesis/question card, auto-advance after `CLOSURE_AUTO_SEC` or Space) → hand-off to the `ClosureTarget`: `interlude` of the next chapter (walk mode, era < 6), `epilogue` (after Ch VI), or `advanced` (single-chapter mode, then `complete`). Esc / menu during `finishing` or `closure` skips straight to the target.
+**Chapter-end flow:** `chapter_complete` → `completeChapter()` (best progress, ghost) → `finishing` (hero and twin drawn into the portal, release burst, then `finishClosureDelay`) → `closure`: the passage screen collapses the real canvas onto the hero's projected screen position (`SceneManager.heroScreenPosition()`; Ch I a CRT power-off, later eras an iris), the point glides to the centre, then telemetry / thesis / question / run record (`RunRecord`) appear; no auto-advance → hand-off to the `ClosureTarget`: `interlude` of the next chapter (walk mode, era < 6; the next chapter is built at the press while the world is collapsed, and the same screen morphs — the question becomes the epigraph and the point opens into an aperture onto the new world), `epilogue` (after Ch VI), or `advanced` (single-chapter mode, the world reopens, then `complete`). Esc / menu during `finishing` or `closure` skips straight to the target.
+
+**Passage and the canvas:** `PassageScreen` drives `#game-canvas` only through `data-pass` (`crt`, `iris`, `dark`, `aperture`, `begin`, `reopen`, and `rm-*` crossfades for reduced motion) plus inline `--pass-*` properties. The interlude's aperture is clipped around the next chapter's hero (`--pass-hx/-hy`, measured through `SceneManager.heroScreenPosition()` once the new chapter has rendered a frame) and the canvas is translated so the hero sits in the aperture; on begin the translate returns to 0 while the clip opens to fill the screen. Every state other than `closure` / `interlude` calls `passage.hide()` on enter, which removes all of it (no clip, transform, filter or opacity left behind).
 
 ---
 
@@ -179,8 +182,8 @@ CI (`.github/workflows/ci.yml`, push/PR to main, Node 22): `npm ci` → typechec
 | `?era=N&p=R` | Same, R = fraction of `totalBeats` (default 0.1, max 0.95) |
 | `&autoplay=1` | DEV only: keep playing the reference route after the seek |
 | `&phase=retro` | Ch VI: start in the retro quantum phase |
-| `?closure=N` | Show chapter N's closure card |
-| `?interlude=N` | Show chapter N's interlude |
+| `?closure=N` | Show chapter N's closure (passage screen); a press continues to the next interlude |
+| `?interlude=N` | Show chapter N's interlude (no epigraph; the aperture opens from the point) |
 | `?epilogue=1` | Show the monumental Cosmic Eye Nebula epilogue |
 | `?finale=1` / `?finale=u` | Jump straight into Chapter VI's live Grand Finale (at normalized progress `u` in `0..1`) |
 | `?advanced=1` | Open the Advanced Studio |

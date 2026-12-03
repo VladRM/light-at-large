@@ -320,281 +320,811 @@ body,
   background: #020803;
 }
 
-/* ==================== WAIT-FOR-INPUT CHAPTER INTERLUDE ==================== */
-.interlude-overlay {
+/* ==================== PASSAGE: CLOSURE → INTERLUDE → BEGIN (src/ui/PassageScreen.ts) ==================== */
+/*
+ * Between chapters the screen is the inside of a pinhole camera: darkness and ONE point of light (the hero) at the
+ * optical centre. Sizes are in --u (1/100 of a 16:9 frame fitted to the viewport) with px floors on reading text.
+ * The live world is the real #game-canvas, collapsed / clipped through `data-pass` (see the canvas rules below).
+ * Inter is used only for the chapter title; voices: era machine mono, Cormorant SC (belief), Cormorant italic (question).
+ */
+@property --pass-py { syntax: '<percentage>'; inherits: true; initial-value: 50%; }
+@property --pass-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --pass-ay { syntax: '<percentage>'; inherits: false; initial-value: 50%; }
+
+:root {
+  --u: min(1vw, 1.7778vh);
+  --f-serif: 'Cormorant Garamond', 'Cormorant', Garamond, 'Times New Roman', serif;
+  --f-sc: 'Cormorant SC', 'Cormorant Garamond', Garamond, 'Times New Roman', serif;
+  --f-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --f-crt: 'VT323', 'IBM Plex Mono', ui-monospace, monospace;
+  --f-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* ---- the canvas: the chapter's world collapsing into the point, then the next world through the aperture ---- */
+#game-canvas[data-pass='crt'] {
+  /* 1974: CRT power-off — squash to a bright line through the hero, then the line shrinks to a dot */
+  transform-origin: var(--pass-x, 50%) var(--pass-y, 50%);
+  animation: passCrtOff 0.8s forwards;
+}
+#game-canvas[data-pass='iris'] {
+  animation: passIrisClose 1.3s forwards;
+}
+#game-canvas[data-pass='dark'] {
+  --pass-ay: 31%;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+/* The aperture frames the next chapter's hero: clipped around it (--pass-hx/-hy, measured after the first frame)
+   and translated so it lands on the aperture centre, which rides --pass-ay with the overlay's point (50% → 31%). */
+#game-canvas[data-pass='aperture'] {
+  --pass-r: calc(6.75 * var(--u));
+  --pass-ay: 31%;
+  clip-path: circle(var(--pass-r) at var(--pass-hx, 50%) var(--pass-hy, 31%));
+  translate: calc(50% - var(--pass-hx, 50%)) calc(var(--pass-ay) - var(--pass-hy, 31%));
+  filter: brightness(0.85);
+  transition:
+    --pass-r 1.1s cubic-bezier(0.22, 1, 0.36, 1) var(--pass-ap-delay, 0.55s),
+    --pass-ay 1.1s cubic-bezier(0.65, 0, 0.35, 1) 0.3s;
+}
+/* begin: the world slides back into place while the aperture opens to fill the screen */
+#game-canvas[data-pass='begin'] {
+  --pass-r: 150vmax;
+  clip-path: circle(var(--pass-r) at var(--pass-hx, 50%) var(--pass-hy, 31%));
+  translate: 0 0;
+  transition:
+    --pass-r 0.72s cubic-bezier(0.6, 0, 0.9, 0.35) 0.34s,
+    translate 0.62s cubic-bezier(0.45, 0, 0.2, 1) 0.34s,
+    filter 0.9s ease 0.4s;
+}
+#game-canvas[data-pass='reopen'] {
+  --pass-r: 150vmax;
+  clip-path: circle(var(--pass-r) at 50% 50%);
+  transition: --pass-r 0.9s cubic-bezier(0.6, 0, 0.9, 0.35) 0.2s;
+}
+/* reduced motion: crossfades only */
+#game-canvas[data-pass='rm-out'] { opacity: 0; transition: opacity 0.5s ease; }
+#game-canvas[data-pass='rm-aperture'] {
+  clip-path: circle(calc(6.75 * var(--u)) at var(--pass-hx, 50%) var(--pass-hy, 31%));
+  translate: calc(50% - var(--pass-hx, 50%)) calc(31% - var(--pass-hy, 31%));
+  filter: brightness(0.85);
+  animation: passFadeIn 0.5s ease 0.2s both;
+}
+#game-canvas[data-pass='rm-begin'] {
+  clip-path: circle(calc(6.75 * var(--u)) at var(--pass-hx, 50%) var(--pass-hy, 31%));
+  translate: calc(50% - var(--pass-hx, 50%)) calc(31% - var(--pass-hy, 31%));
+  filter: brightness(0.85);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+#game-canvas[data-pass='rm-in'] { animation: passFadeIn 0.35s ease both; }
+
+@keyframes passCrtOff {
+  0% { transform: scale(1, 1); filter: brightness(1); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4); }
+  34% { filter: brightness(3.4) saturate(0.7); }
+  38% { transform: scale(1, 0.004); }
+  46% { transform: scale(1, 0.004); animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); }
+  86% { transform: scale(0.006, 0.004); filter: brightness(3.4) saturate(0.7); opacity: 1; }
+  100% { transform: scale(0.006, 0.004); filter: brightness(3.4) saturate(0.7); opacity: 0; }
+}
+@keyframes passIrisClose {
+  0% { clip-path: circle(var(--pass-R, 150vmax) at var(--pass-x, 50%) var(--pass-y, 50%)); animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); }
+  44% { clip-path: circle(calc(9 * var(--u)) at var(--pass-x, 50%) var(--pass-y, 50%)); animation-timing-function: ease-in-out; }
+  60% { clip-path: circle(calc(8 * var(--u)) at var(--pass-x, 50%) var(--pass-y, 50%)); animation-timing-function: cubic-bezier(0.7, 0, 0.3, 1); }
+  92% { clip-path: circle(calc(0.4 * var(--u)) at var(--pass-x, 50%) var(--pass-y, 50%)); opacity: 1; }
+  100% { clip-path: circle(calc(0.4 * var(--u)) at var(--pass-x, 50%) var(--pass-y, 50%)); opacity: 0; }
+}
+@keyframes passFadeIn { from { opacity: 0; } }
+
+/* ---- the screen ---- */
+.passage {
   position: fixed;
   inset: 0;
   z-index: 25;
+  --accent: #44ff77;
+  --pass-py: 50%;
+  --q-size: 2.35;
+  --qs-b: 0.83;
+  --pulse: 1s;
+  overflow: hidden;
   pointer-events: auto;
   cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 32px;
-  background: radial-gradient(circle at 50% 45%, rgba(4, 8, 18, 0.88), rgba(2, 4, 10, 0.97));
-  backdrop-filter: blur(12px);
-  opacity: 0;
-  transition: opacity 0.5s ease;
+  color: #f4f7fb;
+  -webkit-font-smoothing: antialiased;
+  transition: --accent 1.2s ease 0.1s, --pass-py 1.1s cubic-bezier(0.65, 0, 0.35, 1) 0.3s;
 }
+.passage.hidden { visibility: hidden; pointer-events: none; }
+.passage [hidden] { display: none !important; }
+.passage :where(p, h2) { margin: 0; }
+.pass-snap, .pass-snap *, .pass-snap *::before, .pass-snap *::after { transition: none !important; animation: none !important; }
+.pass-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.passage:is([data-state='interlude'], [data-state='begin']) { --pass-py: 31%; }
 
-.interlude-overlay.hidden {
-  pointer-events: none;
-  opacity: 0;
-}
+/* question size grows across the arc while the machine quietens; --qs-b scales it to a ~1.95u epigraph */
+.passage[data-from='1'] { --q-size: 2.35; --qs-b: 0.83; }
+.passage[data-from='2'] { --q-size: 2.6; --qs-b: 0.75; }
+.passage[data-from='3'] { --q-size: 2.85; --qs-b: 0.68; }
+.passage[data-from='4'] { --q-size: 3.2; --qs-b: 0.61; }
+.passage[data-from='5'] { --q-size: 3.4; --qs-b: 0.57; }
+.passage[data-from='6'] { --q-size: 3.4; --qs-b: 0.57; }
 
-.interlude-overlay.visible {
-  opacity: 1;
-}
-
-.interlude-overlay.visible.stagger {
-  transition-duration: 1.2s;
-}
-
-.interlude-overlay.hidden {
-  transition-duration: 0.9s;
-}
-
-.interlude-line {
-  opacity: 0;
-  transform: translateY(14px);
-  transition: opacity 0.6s ease, transform 0.6s ease;
-}
-
-.interlude-line.shown {
-  opacity: 1;
-  transform: none;
-}
-
-.interlude-chapter {
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.36em;
-  color: var(--accent);
-  margin-bottom: 10px;
-}
-
-.interlude-title {
-  font-size: clamp(32px, 5.5vw, 60px);
-  font-weight: 900;
-  letter-spacing: 0.14em;
-  color: #ffffff;
-}
-
-.interlude-year {
-  margin-top: 6px;
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 13px;
-  letter-spacing: 0.24em;
-  color: rgba(210, 230, 255, 0.65);
-}
-
-.interlude-prose {
-  margin-top: 20px;
-  max-width: 610px;
-  font-size: 16.5px;
-  line-height: 1.62;
-  color: rgba(235, 245, 255, 0.92);
-}
-
-.interlude-controls {
-  margin-top: 24px;
-  width: 100%;
-  max-width: 580px;
-  background: rgba(5, 10, 22, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 12px;
-  padding: 15px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  text-align: left;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
-}
-
-.interlude-controls-label {
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.22em;
-  color: var(--accent);
-}
-
-.interlude-control-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  color: rgba(235, 245, 255, 0.92);
-}
-
-.interlude-key {
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 11.5px;
-  font-weight: 800;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  color: #ffffff;
-  white-space: nowrap;
-}
-
-.interlude-continue {
-  margin-top: 26px;
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.22em;
-  color: var(--accent);
-}
-
-.interlude-continue.shown {
-  animation: pulseFade 1.6s ease-in-out 0.6s infinite;
-}
-
-@keyframes pulseFade {
-  0%, 100% { opacity: 0.45; }
-  50% { opacity: 1; }
-}
-
-/* ==================== CHAPTER-END CLOSURE CARD ==================== */
-.closure-overlay {
-  position: fixed;
+/* ---- the one light source ---- */
+.pass-glow, .pass-falloff {
+  position: absolute;
   inset: 0;
-  z-index: 38;
-  pointer-events: auto;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 32px 24px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.8s ease 0.3s;
+}
+.pass-glow {
+  z-index: 3;
+  background: radial-gradient(circle at 50% var(--pass-py), color-mix(in srgb, var(--accent) 8%, transparent) 0, transparent calc(34 * var(--u)));
+}
+.pass-falloff {
+  z-index: 5;
+  background: radial-gradient(ellipse calc(64 * var(--u)) calc(44 * var(--u)) at 50% var(--pass-py), transparent 35%, rgba(2, 3, 6, 0.46) 100%);
+}
+.passage.lit :is(.pass-glow, .pass-falloff) { opacity: 1; }
+.passage.lit[data-state='interlude'] .pass-falloff { opacity: 0.6; }
+.passage:is([data-state='begin'], [data-state='reopen']) :is(.pass-glow, .pass-falloff) { opacity: 0; transition-delay: 0s; }
+
+.pass-point {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: var(--pass-py);
+  width: max(5px, calc(0.78 * var(--u)));
+  height: max(5px, calc(0.78 * var(--u)));
+  translate: calc(-50% + var(--pdx, 0px)) calc(-50% + var(--pdy, 0px));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease, translate 0.7s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.passage.lit .pass-point { opacity: 1; }
+/* the real hero is visible inside the aperture: the point hands over to it */
+.passage.hero-in .pass-point { opacity: 0; transition: opacity 0.7s ease; }
+.pass-point :is(.hop, .core, .halo) { position: absolute; inset: 0; }
+.pass-point .core {
+  background: var(--accent);
+  box-shadow: 0 0 calc(0.5 * var(--u)) var(--accent), 0 0 calc(1.6 * var(--u)) color-mix(in srgb, var(--accent) 55%, transparent);
+  animation: passCoreBreath 4.8s ease-in-out infinite;
+}
+.pass-point .halo {
+  inset: calc(-7.6 * var(--u));
+  border-radius: 50%;
+  opacity: 0.55;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 26%, transparent), transparent);
+  animation: passHaloBreath 4.8s ease-in-out infinite;
+  transition: opacity 1s ease 0.2s;
+}
+.passage[data-state='interlude'] .pass-point .halo { opacity: 1; }
+.passage:is([data-state='begin'], [data-state='reopen']) .pass-point .hop { animation: passHop 0.44s both; }
+.passage:is([data-state='begin'], [data-state='reopen']) .pass-point { opacity: 0; transition: opacity 0.3s ease 0.45s; }
+@keyframes passCoreBreath { 0%, 100% { scale: 1; } 50% { scale: 1.14; } }
+@keyframes passHaloBreath { 0%, 100% { scale: 0.82; } 50% { scale: 1.08; } }
+@keyframes passHop {
+  0% { translate: 0 0; animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  42% { translate: 0 calc(-2.3 * var(--u)); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
+  100% { translate: 0 0; }
+}
+
+/* the aperture's rim (the canvas itself is clipped to the same circle) */
+.pass-rim {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: var(--pass-py);
+  width: 0;
+  height: 0;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  box-shadow:
+    inset 0 0 calc(2.6 * var(--u)) calc(1.2 * var(--u)) rgba(0, 0, 0, 0.72),
+    0 0 calc(3.2 * var(--u)) color-mix(in srgb, var(--accent) 16%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.passage[data-state='interlude'] .pass-rim {
+  width: calc(13.5 * var(--u));
+  height: calc(13.5 * var(--u));
+  opacity: 1;
+  transition:
+    width 1.1s cubic-bezier(0.22, 1, 0.36, 1) var(--pass-ap-delay, 0.55s),
+    height 1.1s cubic-bezier(0.22, 1, 0.36, 1) var(--pass-ap-delay, 0.55s),
+    opacity 0.7s ease var(--pass-ap-delay, 0.55s);
+}
+.passage[data-state='begin'] .pass-rim {
+  width: 300vmax;
+  height: 300vmax;
+  opacity: 0;
+  transition: width 0.72s cubic-bezier(0.6, 0, 0.9, 0.35) 0.34s, height 0.72s cubic-bezier(0.6, 0, 0.9, 0.35) 0.34s, opacity 0.3s ease 0.34s;
+}
+
+/* the collapse ring (eras II–V; Chapter I is a CRT power-off). Scaled so its outer edge rides the canvas clip. */
+.pass-iris {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  width: calc(100 * var(--u));
+  height: calc(100 * var(--u));
+  margin: calc(-50 * var(--u)) 0 0 calc(-50 * var(--u));
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(closest-side, transparent 96%, rgba(255, 255, 255, 0.7) 97.5%, transparent 99%);
+}
+.passage.collapsing .pass-iris { animation: passIrisRing 1.3s forwards; }
+.passage[data-from='1'] .pass-iris, .passage.reduced .pass-iris { display: none; }
+.passage[data-from='2'] .pass-iris {
+  /* 1987: a die's bond-pad ring, gold pins round a thin trace */
   background:
-    radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--accent, #44ff77) 14%, transparent) 0%, transparent 55%),
-    radial-gradient(circle at 50% 50%, #03050b 0%, #010206 100%);
-  opacity: 0;
-  transition: opacity 2s ease;
+    radial-gradient(closest-side, transparent 86%, rgba(255, 230, 160, 0.95) 87.5%, transparent 89%),
+    repeating-conic-gradient(rgba(255, 210, 76, 0.8) 0deg 1.5deg, transparent 1.5deg 5deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 80%, #000 82%, #000 97%, transparent 100%);
+  mask: radial-gradient(closest-side, transparent 80%, #000 82%, #000 97%, transparent 100%);
+}
+.passage[data-from='3'] .pass-iris {
+  /* 1998: a dithered rim */
+  background: repeating-conic-gradient(rgba(0, 229, 255, 0.75) 0 25%, transparent 0 50%) 0 0 / 4px 4px;
+  -webkit-mask: radial-gradient(closest-side, transparent 72%, rgba(0, 0, 0, 0.45) 82%, #000 93%, transparent 100%);
+  mask: radial-gradient(closest-side, transparent 72%, rgba(0, 0, 0, 0.45) 82%, #000 93%, transparent 100%);
+}
+.passage[data-from='4'] .pass-iris {
+  /* 2024: the pupil constricts */
+  background: repeating-conic-gradient(rgba(255, 196, 110, 0.5) 0deg 1.1deg, rgba(70, 34, 6, 0.75) 1.1deg 3.2deg, rgba(190, 110, 36, 0.45) 3.2deg 4.6deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 70%, #000 79%, #000 95%, transparent 100%);
+  mask: radial-gradient(closest-side, transparent 70%, #000 79%, #000 95%, transparent 100%);
+}
+.passage[data-from='5'] .pass-iris {
+  /* 2038: three concentric membranes */
+  background: radial-gradient(closest-side,
+    transparent 71%, rgba(94, 242, 255, 0.7) 72%, transparent 73.5%,
+    transparent 81%, rgba(170, 250, 255, 0.6) 82%, transparent 83.5%,
+    transparent 92%, rgba(94, 242, 255, 0.9) 93%, transparent 94.5%);
+}
+@keyframes passIrisRing {
+  0% { scale: var(--pass-s0, 1.5); opacity: 0; animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); }
+  12% { opacity: 0.9; }
+  44% { scale: 0.18; animation-timing-function: ease-in-out; }
+  60% { scale: 0.16; animation-timing-function: cubic-bezier(0.7, 0, 0.3, 1); }
+  92% { scale: 0.008; opacity: 0.9; }
+  100% { scale: 0.008; opacity: 0; }
 }
 
-.closure-overlay.visible {
-  opacity: 1;
-}
+/* ---- state: closure — telemetry, belief, question, record ---- */
+.pass-a { position: absolute; inset: 0; z-index: 4; pointer-events: none; transition: opacity 0.45s ease; }
+.passage:not([data-state='closure']) .pass-a { opacity: 0; }
+.pass-rv { opacity: 0; transition: opacity 0.9s ease; }
+.pass-rv.on { opacity: 1; }
 
-.closure-overlay.hidden {
-  pointer-events: none;
-  opacity: 0;
-  transition-duration: 1.2s;
+.pass-eyebrow {
+  position: absolute;
+  left: calc(4 * var(--u));
+  top: calc(3.3 * var(--u));
+  font: 400 max(11px, calc(0.94 * var(--u)))/1 var(--f-mono);
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--accent) 48%, #6f7a88);
 }
-
-.closure-overlay.leaving {
-  pointer-events: none;
-}
-
-.closure-card {
-  width: 100%;
-  max-width: 640px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  transition: opacity 0.8s ease;
-}
-
-.closure-overlay.leaving .closure-card {
-  opacity: 0;
-}
-
-.closure-overlay.no-card .closure-card {
-  display: none;
-}
-
-.closure-eyebrow {
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.36em;
-  color: var(--accent, #44ff77);
-  margin-bottom: 10px;
-}
-
-.closure-title {
-  font-size: clamp(24px, 4.6vw, 44px);
-  font-weight: 900;
-  letter-spacing: 0.14em;
-  color: #ffffff;
-  margin-bottom: 30px;
-}
-
-.closure-mark {
-  display: inline-block;
-  margin-left: 0.7em;
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 0.32em;
-  font-weight: 800;
-  letter-spacing: 0.3em;
-  color: rgba(210, 230, 255, 0.55);
-  vertical-align: middle;
-}
-
-.closure-line {
-  opacity: 0;
-  transition: opacity 0.6s ease;
-  margin: 0;
-}
-
-.closure-line.shown {
-  opacity: 1;
-}
-
-.closure-telemetry {
-  min-height: 3.4em;
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 13px;
-  line-height: 1.7;
-  letter-spacing: 0.08em;
-  color: var(--accent, #44ff77);
-  text-shadow: 0 0 10px color-mix(in srgb, var(--accent, #44ff77) 45%, transparent);
+.pass-tele {
+  position: absolute;
+  left: calc(4 * var(--u));
+  top: calc(6 * var(--u));
+  max-width: min(64 * var(--u), 88vw);
+  color: var(--accent);
+  font: 400 max(12px, calc(1.08 * var(--u)))/1.55 var(--f-mono);
+  letter-spacing: 0.04em;
   overflow-wrap: anywhere;
 }
+.pass-cursor {
+  display: inline-block;
+  width: 1px;
+  height: 1.05em;
+  margin-left: 0.12em;
+  vertical-align: -0.12em;
+  background: currentColor;
+  animation: passBlink 1.05s steps(1) infinite;
+}
+.pass-tele[data-voice='stars'] .pass-cursor { display: none; }
+.pass-tele.typing .pass-cursor { animation: none; }
+.pass-dith { opacity: 0.32; filter: blur(0.4px); }
+.pass-tele.stars .pass-tele-text span { opacity: 0; transition: opacity 0.9s ease; }
+.pass-tele.stars.twinkle .pass-tele-text span { opacity: 1; }
+.pass-tele.stars.done .pass-tele-text span { transition-delay: 0s !important; transition-duration: 0.3s; }
+@keyframes passBlink { 50% { opacity: 0; } }
 
-.closure-thesis {
-  margin-top: 22px;
-  font-size: 16.5px;
-  line-height: 1.62;
-  color: rgba(235, 245, 255, 0.92);
+/* the belief: an upright inscription in true small caps between two hairlines */
+.pass-thesis {
+  position: absolute;
+  left: 50%;
+  bottom: 58%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 92vw;
+  display: flex;
+  align-items: center;
+  gap: calc(1.8 * var(--u));
+}
+.pass-thesis-text {
+  flex: 0 1 auto;
+  max-width: calc(34 * var(--u));
+  font: 500 max(15px, calc(1.3 * var(--u)))/1.5 var(--f-sc);
+  letter-spacing: 0.06em;
+  color: rgba(226, 231, 238, 0.8);
+  text-align: center;
+  text-wrap: balance;
+  transition: color 1.4s ease;
+}
+.passage.q-on .pass-thesis-text { color: rgba(226, 231, 238, 0.6); }
+.pass-rule {
+  flex: none;
+  width: calc(3.4 * var(--u));
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, transparent));
+}
+.pass-rule:last-child { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 55%, transparent), transparent); }
+
+/* run record: the qualia carried, and one log line in the machine's voice */
+.pass-record {
+  position: absolute;
+  left: calc(4 * var(--u));
+  bottom: calc(3.6 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.8 * var(--u));
+}
+.pass-gems { display: flex; gap: calc(0.55 * var(--u)); }
+.pass-gem {
+  width: max(18px, calc(2.1 * var(--u)));
+  height: max(18px, calc(2.1 * var(--u)));
+  opacity: 0;
+  scale: 0.7;
+  transition: opacity 0.6s ease, scale 0.8s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.pass-record.on .pass-gem { opacity: 1; scale: 1; }
+.pass-record.on .pass-gem:nth-child(2) { transition-delay: 0.14s; }
+.pass-record.on .pass-gem:nth-child(3) { transition-delay: 0.28s; }
+.pass-record.on .pass-gem:nth-child(n + 4) { transition-delay: 0.42s; }
+.pass-gem.lit {
+  --gem-body: url(#pass-gem-grad);
+  --gem-edge: rgba(255, 244, 214, 0.95);
+  --gem-facet: rgba(150, 92, 12, 0.6);
+  --gem-ring: rgba(255, 217, 138, 0.55);
+  --gem-halo: url(#pass-gem-halo);
+}
+.pass-gem:not(.lit) {
+  --gem-body: none;
+  --gem-edge: rgba(201, 210, 220, 0.34);
+  --gem-facet: rgba(201, 210, 220, 0.16);
+  --gem-ring: rgba(201, 210, 220, 0.14);
+  --gem-halo: none;
+}
+.pass-log {
+  font: 400 max(11px, calc(0.98 * var(--u)))/1 var(--f-mono);
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--accent) 62%, #6f7a88);
 }
 
-.closure-question {
-  margin-top: 20px;
-  font-size: 17.5px;
-  line-height: 1.55;
-  font-style: italic;
-  color: #ffffff;
+/* the question — becomes the next chapter's epigraph */
+.pass-q {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 57%;
+  translate: -50% 0;
+  transform-origin: 50% 0;
+  width: max-content;
+  max-width: 92vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.1s ease;
 }
-
-.closure-stats {
-  margin-top: 34px;
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 11.5px;
-  letter-spacing: 0.24em;
-  color: rgba(210, 230, 255, 0.6);
+.pass-q.on { opacity: 1; }
+.pass-question, .pass-mirror {
+  font: italic 400 max(20px, calc(var(--q-size) * var(--u)))/1.12 var(--f-serif);
+  letter-spacing: 0.005em;
+  color: #fff;
+  text-align: center;
+  text-wrap: balance;
 }
+.passage:is([data-from='4'], [data-from='5']) :is(.pass-question, .pass-mirror) { font-weight: 500; }
+.pass-glass, .pass-mirror { display: none; transition: opacity 0.4s ease; }
+.passage[data-from='4'] .pass-glass {
+  display: block;
+  width: calc(44 * var(--u));
+  height: 1px;
+  margin-top: calc(0.9 * var(--u));
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 50%, transparent) 30%, rgba(255, 255, 255, 0.35) 50%, color-mix(in srgb, var(--accent) 50%, transparent) 70%, transparent);
+}
+.passage[data-from='4'] .pass-mirror {
+  display: block;
+  transform: scaleY(-1);
+  opacity: 0.12;
+  margin-top: calc(0.15 * var(--u));
+  line-height: 1;
+  -webkit-mask: linear-gradient(to bottom, transparent 20%, #000 95%);
+  mask: linear-gradient(to bottom, transparent 20%, #000 95%);
+}
+.passage:not(.has-epi):not([data-state='closure']) .pass-q { display: none; }
+.passage:is([data-state='interlude'], [data-state='begin']) .pass-q { top: 6.4%; scale: var(--qs-b); opacity: 0.55; }
+.passage[data-state='interlude'] .pass-q {
+  transition: top 1.25s cubic-bezier(0.65, 0, 0.35, 1) 0.15s, scale 1.25s cubic-bezier(0.65, 0, 0.35, 1) 0.15s, opacity 1s ease 0.15s;
+}
+.passage:not([data-state='closure']) :is(.pass-glass, .pass-mirror) { opacity: 0; }
 
-.closure-continue {
-  margin-top: 14px;
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 12px;
-  font-weight: 800;
+/* ---- the prompt (shared): a small point and a lowercase label ---- */
+.pass-prompt {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: calc(3.5 * var(--u));
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: calc(0.9 * var(--u));
+  font: 400 max(12px, calc(0.98 * var(--u)))/1 var(--f-mono);
+  letter-spacing: 0.16em;
+  color: #c9d2dc;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+.pass-prompt.on { opacity: 1; }
+.pass-prompt .pd {
+  width: max(4px, calc(0.42 * var(--u)));
+  height: max(4px, calc(0.42 * var(--u)));
+  background: var(--accent);
+  box-shadow: 0 0 calc(0.7 * var(--u)) var(--accent);
+  animation: passBreathDot 4.8s ease-in-out infinite;
+}
+.pass-prompt .pl { animation: passBreathLbl 4.8s ease-in-out infinite; }
+.passage[data-state='interlude'] .pass-prompt .pd { animation: passBeatDot var(--pulse) cubic-bezier(0.2, 0.7, 0.3, 1) infinite; }
+.passage[data-state='interlude'] .pass-prompt .pl { animation: passBeatLbl var(--pulse) ease-out infinite; }
+.passage:is([data-state='begin'], [data-state='reopen']) .pass-prompt { opacity: 0; transition-duration: 0.3s; }
+@keyframes passBreathDot { 0%, 100% { opacity: 0.45; scale: 0.85; } 50% { opacity: 1; scale: 1.1; } }
+@keyframes passBreathLbl { 0%, 100% { opacity: 0.55; } 50% { opacity: 0.95; } }
+@keyframes passBeatDot { 0% { opacity: 1; scale: 1.9; } 55%, 100% { opacity: 0.5; scale: 1; } }
+@keyframes passBeatLbl { 0% { opacity: 1; } 60%, 100% { opacity: 0.66; } }
+
+/* ---- state: interlude — the next chapter seen through the aperture ---- */
+.pass-b { position: absolute; inset: 0; z-index: 4; transform-origin: 50% 31%; pointer-events: none; }
+.pass-bi { opacity: 0; translate: 0 calc(0.6 * var(--u)); transition: opacity 0.9s ease, translate 1.2s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.passage:is([data-state='interlude'], [data-state='begin']) .pass-bi { opacity: 1; translate: 0 0; }
+.passage[data-state='interlude'] .pass-epi-src { transition-delay: 1.3s; }
+.passage[data-state='interlude'] .pass-num { transition-delay: 1.25s; }
+.passage[data-state='interlude'] .pass-title { transition-delay: 1.5s; }
+.passage[data-state='interlude'] .pass-year { transition-delay: 1.75s; }
+.passage[data-state='interlude'] .pass-prose { transition-delay: 1.95s; }
+.passage[data-state='interlude'] .pass-ctl:nth-child(1) { transition-delay: 2.35s; }
+.passage[data-state='interlude'] .pass-ctl:nth-child(2) { transition-delay: 2.5s; }
+.passage[data-state='interlude'] .pass-ctl:nth-child(n + 3) { transition-delay: 2.65s; }
+.passage.instant :is(.pass-bi, .pass-legend) { transition-delay: 0s !important; transition-duration: 0.35s !important; }
+.passage.instant .pass-legend::before { transition-delay: 0s !important; transition-duration: 0.35s !important; }
+
+.pass-epi-src {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(6.4% + var(--qs-b) * var(--q-size) * 1.12 * var(--u) + 1.3 * var(--u));
+  text-align: center;
+  font: 400 max(11px, calc(0.94 * var(--u)))/1 var(--f-mono);
+  letter-spacing: 0.2em;
+  color: #8b96a4;
+}
+.passage:not(.has-epi) .pass-epi-src { display: none; }
+
+.pass-main {
+  position: absolute;
+  left: 50%;
+  top: 46.5%;
+  translate: -50% 0;
+  width: min(94vw, calc(88 * var(--u)));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(2.4 * var(--u));
+}
+.pass-head { text-align: center; }
+.pass-num, .pass-year {
+  font: 400 max(11px, calc(0.98 * var(--u)))/1.3 var(--f-mono);
+  white-space: pre;
+  min-height: 1.3em;
+}
+.pass-num { color: color-mix(in srgb, var(--accent) 85%, #fff); letter-spacing: 0.34em; padding-left: 0.34em; }
+.pass-year { color: #c9d2dc; letter-spacing: 0.24em; padding-left: 0.24em; }
+.pass-title {
+  margin: calc(1 * var(--u)) 0 calc(1.1 * var(--u));
+  padding-left: 0.34em;
+  font: 900 max(22px, calc(3.05 * var(--u)))/1 var(--f-sans);
+  letter-spacing: 0.34em;
+  color: #fff;
+}
+.pass-num.stars span, .pass-year.stars span { opacity: 0; transition: opacity 1s ease; }
+.pass-num.stars.twinkle span, .pass-year.stars.twinkle span { opacity: 1; }
+:is(.pass-num, .pass-year).stars.done span { transition-delay: 0s !important; transition-duration: 0.3s; }
+
+.pass-band {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, calc(44 * var(--u)));
+  gap: calc(4.6 * var(--u));
+  align-items: start;
+}
+.pass-prose {
+  max-width: 58ch;
+  font: 500 max(17px, calc(1.6 * var(--u)))/1.5 var(--f-serif);
+  color: #d9dee6;
+  text-wrap: pretty;
+}
+.pass-sc { font-family: var(--f-sc); letter-spacing: 0.04em; color: #eef1f5; }
+
+/* controls legend: a hairline, then one row per control */
+.pass-legend {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max(40px, calc(5 * var(--u)));
+  column-gap: calc(1.3 * var(--u));
+  row-gap: calc(1.15 * var(--u));
+}
+.pass-legend::before {
+  grid-column: 1 / -1;
+  content: '';
+  height: 1px;
+  margin-bottom: calc(0.25 * var(--u));
+  transform-origin: 0 50%;
+  scale: 0 1;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 50%, transparent), rgba(255, 255, 255, 0.1) 55%, transparent);
+  transition: scale 1.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.passage:is([data-state='interlude'], [data-state='begin']) .pass-legend::before { scale: 1 1; }
+.passage[data-state='interlude'] .pass-legend::before { transition-delay: 2.15s; }
+.pass-ctl {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.pass-keys { display: flex; align-items: center; gap: calc(0.45 * var(--u)); white-space: nowrap; color: #c9d2dc; }
+.pass-verb {
+  font: 400 max(13px, calc(1 * var(--u)))/1.5 var(--f-mono);
+  color: #c3ccd7;
+}
+.pass-verb .term { color: var(--accent); }
+.pass-new {
+  display: inline-block;
+  margin-right: 0.8em;
+  padding: 0.18em 0.45em 0.14em;
+  vertical-align: 0.08em;
+  font: 500 max(9px, calc(0.78 * var(--u)))/1 var(--f-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 2px;
+}
+.pass-mode { font: 500 max(9px, calc(0.8 * var(--u)))/1 var(--f-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+.pass-or { font: 300 max(10px, calc(0.9 * var(--u)))/1 var(--f-mono); color: #8b96a4; }
+.pass-mouse { width: max(9px, calc(1.1 * var(--u))); height: max(13px, calc(1.6 * var(--u))); flex: none; }
+.pass-mouse .lit { fill: var(--accent); }
+.pass-key {
+  font: 500 max(9px, calc(0.74 * var(--u)))/1 var(--f-mono);
+  letter-spacing: 0.1em;
+  padding: calc(0.42 * var(--u)) calc(0.62 * var(--u)) calc(0.36 * var(--u));
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+/* era keycaps */
+.passage[data-era='1'] .pass-key {
+  /* 1974: green phosphor outline key */
+  font-family: var(--f-crt);
+  font-size: max(13px, calc(1.1 * var(--u)));
+  padding: calc(0.18 * var(--u)) calc(0.7 * var(--u)) calc(0.12 * var(--u));
+  color: #b9ffcc;
+  background: rgba(10, 40, 18, 0.35);
+  border: 1px solid rgba(68, 255, 119, 0.6);
+  border-radius: 0;
+  text-shadow: 0 0 calc(0.45 * var(--u)) rgba(68, 255, 119, 0.7);
+  box-shadow: 0 0 calc(0.7 * var(--u)) rgba(68, 255, 119, 0.22), inset 0 0 calc(0.5 * var(--u)) rgba(68, 255, 119, 0.15);
+}
+.passage[data-era='2'] .pass-key {
+  /* 1987: chunky beveled key, gold legend */
+  color: #ffe6a0;
+  border-radius: calc(0.22 * var(--u));
+  background: linear-gradient(#2c2512, #18130a);
+  border: 1px solid rgba(255, 210, 76, 0.36);
+  border-bottom: calc(0.26 * var(--u)) solid #5c4510;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.14);
+}
+.passage[data-era='2'] .pass-key.held {
+  translate: 0 calc(0.12 * var(--u));
+  border-bottom-width: calc(0.14 * var(--u));
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.14), 0 0 calc(0.9 * var(--u)) rgba(255, 210, 76, 0.3);
+}
+.passage[data-era='3'] .pass-key {
+  /* 1998: flat cyan wireframe key, a hard extrusion edge */
+  color: #b8f6ff;
+  background: transparent;
+  border: 1px solid rgba(0, 229, 255, 0.7);
+  border-radius: 0;
+  box-shadow: calc(0.22 * var(--u)) calc(0.22 * var(--u)) 0 -1px rgba(0, 0, 0, 0), calc(0.22 * var(--u)) calc(0.22 * var(--u)) 0 0 rgba(0, 229, 255, 0.28);
+}
+.passage[data-era='4'] .pass-key {
+  /* 2024: warm obsidian key */
+  color: #ffdcab;
+  background: linear-gradient(#1d160f, #0b0907);
+  border: 1px solid rgba(255, 184, 77, 0.3);
+  border-radius: calc(0.45 * var(--u));
+  box-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.12), 0 calc(0.2 * var(--u)) calc(0.8 * var(--u)) rgba(0, 0, 0, 0.6);
+}
+.passage[data-era='5'] .pass-key {
+  /* 2038: a glass pane, light lettering */
+  color: #c9fbff;
+  font-weight: 300;
+  letter-spacing: 0.26em;
+  border-radius: calc(0.7 * var(--u));
+  background: rgba(94, 242, 255, 0.05);
+  border: 1px solid rgba(94, 242, 255, 0.4);
+  box-shadow: 0 0 calc(1 * var(--u)) rgba(94, 242, 255, 0.14), inset 0 0 calc(0.7 * var(--u)) rgba(94, 242, 255, 0.1);
+}
+.passage[data-era='5'] .pass-key.held { box-shadow: 0 0 calc(1.4 * var(--u)) rgba(94, 242, 255, 0.32), inset 0 0 calc(0.9 * var(--u)) rgba(94, 242, 255, 0.22); }
+.passage[data-era='6'] .pass-key {
+  /* ∞: a white hairline */
+  color: #fff;
+  font-weight: 300;
   letter-spacing: 0.22em;
-  color: var(--accent, #44ff77);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: calc(0.3 * var(--u));
 }
 
-.closure-continue.shown {
-  animation: pulseFade 1.6s ease-in-out infinite;
+/* micro-animations: what the light does (loop on the next chapter's beat: --pulse = 2 beats) */
+.pass-anim { width: max(40px, calc(5 * var(--u))); height: max(19px, calc(2.4 * var(--u))); overflow: visible; color: var(--accent); }
+.pass-anim .base { stroke: rgba(255, 255, 255, 0.18); stroke-width: 1; }
+.pass-anim .base.far { stroke: rgba(255, 255, 255, 0.1); }
+.pass-anim .glass { stroke: color-mix(in srgb, var(--accent) 45%, rgba(255, 255, 255, 0.3)); stroke-width: 0.8; }
+.pass-anim :is(.sq, .dot) { fill: currentColor; }
+.pass-anim .shadow { fill: currentColor; opacity: 0.25; transform-box: fill-box; transform-origin: center; animation: passShadow var(--pulse) infinite; }
+.pass-anim .hop { animation: passHopMini var(--pulse) infinite; }
+.pass-anim .hop-up { animation: passHopUp var(--pulse) infinite; }
+.pass-anim .hop-down { animation: passHopDown var(--pulse) infinite; opacity: 0.45; }
+.pass-anim .wave-move { animation: passWaveMove calc(var(--pulse) * 2) linear infinite; }
+.pass-anim .dot { animation: passWaveDot var(--pulse) cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; }
+.pass-anim .trail { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+.pass-anim .ahead { fill: none; stroke: currentColor; stroke-width: 1; opacity: 0.22; }
+.pass-anim .ring { transform-box: view-box; transform-origin: 25px 12px; animation: passRingFreeze calc(var(--pulse) * 4) infinite; }
+.pass-anim .ring circle { fill: currentColor; }
+.pass-anim .frame { fill: none; stroke: currentColor; stroke-width: 0.7; opacity: 0; animation: passFrameOn calc(var(--pulse) * 4) infinite; }
+.pass-anim .lane { animation: passLane calc(var(--pulse) * 2) infinite; }
+.pass-anim .phase { fill: #44ff77; transform-box: fill-box; transform-origin: center; animation: passPhase calc(var(--pulse) * 2) infinite; }
+.pass-anim .phase-ring { fill: none; stroke-width: 0.8; stroke: #44ff77; opacity: 0.4; transform-box: fill-box; transform-origin: center; animation: passPhaseRing calc(var(--pulse) * 2) infinite; }
+@keyframes passHopMini {
+  0% { translate: 0 0; animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  40% { translate: 0 -10px; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
+  80%, 100% { translate: 0 0; }
 }
+@keyframes passHopUp {
+  0% { translate: 0 0; animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  40% { translate: 0 -6px; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
+  80%, 100% { translate: 0 0; }
+}
+@keyframes passHopDown {
+  0% { translate: 0 0; animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  40% { translate: 0 6px; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
+  80%, 100% { translate: 0 0; }
+}
+@keyframes passShadow { 0%, 80%, 100% { scale: 1; } 40% { scale: 0.45; } }
+@keyframes passWaveMove { to { translate: -20px 0; } }
+@keyframes passWaveDot { from { translate: 0 -6px; } to { translate: 0 6px; } }
+@keyframes passRingFreeze {
+  0% { rotate: 0deg; animation-timing-function: linear; }
+  50% { rotate: 180deg; animation-timing-function: steps(1, end); }
+  76% { rotate: 180deg; animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1); }
+  86% { rotate: 330deg; animation-timing-function: linear; }
+  100% { rotate: 360deg; }
+}
+@keyframes passFrameOn { 0%, 49% { opacity: 0; } 51%, 75% { opacity: 0.85; } 79%, 100% { opacity: 0; } }
+@keyframes passLane {
+  0%, 38% { translate: 0 0; scale: 1; }
+  50%, 88% { translate: 0 -11px; scale: 0.78; }
+  100% { translate: 0 0; scale: 1; }
+}
+@keyframes passPhase {
+  0%, 46% { fill: #44ff77; rotate: 0deg; }
+  50%, 96% { fill: #5ef2ff; rotate: 90deg; }
+  100% { fill: #44ff77; rotate: 180deg; }
+}
+@keyframes passPhaseRing {
+  0% { stroke: #44ff77; scale: 0.5; opacity: 0.7; }
+  45% { stroke: #44ff77; scale: 1.3; opacity: 0; }
+  50% { stroke: #5ef2ff; scale: 0.5; opacity: 0.7; }
+  95% { stroke: #5ef2ff; scale: 1.3; opacity: 0; }
+  100% { stroke: #44ff77; scale: 0.5; opacity: 0; }
+}
+
+/* ---- begin: the words dissolve outward while the aperture fills the screen ---- */
+.passage[data-state='begin'] :is(.pass-b, .pass-q) {
+  opacity: 0;
+  transition: opacity 0.5s ease-in 0.18s, scale 0.85s cubic-bezier(0.5, 0, 0.9, 0.4) 0.18s, translate 0.85s cubic-bezier(0.5, 0, 0.9, 0.4) 0.18s;
+}
+.passage[data-state='begin'] .pass-b { scale: 1.1; }
+.passage[data-state='begin'] .pass-q { scale: calc(var(--qs-b) * 1.12); translate: -50% calc(-1.4 * var(--u)); }
+.passage[data-state='reopen'] .pass-q { opacity: 0; transition: opacity 0.45s ease; }
+
+/* ---- era machine voices (closing era on the closure layer, next era on the interlude layer) ---- */
+/* I · 1974: VT323, phosphor glow, faint scanlines, uppercase */
+.passage[data-from='1'] .pass-eyebrow { font: 400 max(15px, calc(1.4 * var(--u)))/1 var(--f-crt); letter-spacing: 0.14em; }
+.passage[data-from='1'] .pass-tele {
+  font: 400 max(18px, calc(2 * var(--u)))/1.12 var(--f-crt);
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 calc(0.45 * var(--u)) color-mix(in srgb, var(--accent) 70%, transparent), 0 0 calc(1.5 * var(--u)) color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.passage[data-from='1'] .pass-tele::after {
+  content: '';
+  position: absolute;
+  inset: calc(-0.4 * var(--u)) calc(-1 * var(--u));
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.42) 0 1px, transparent 1px 3px);
+}
+.passage[data-from='1'] .pass-cursor { width: 0.5em; height: 0.82em; vertical-align: -0.08em; }
+.passage[data-from='1'] .pass-log {
+  font: 400 max(15px, calc(1.45 * var(--u)))/1 var(--f-crt);
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 calc(0.8 * var(--u)) color-mix(in srgb, var(--accent) 30%, transparent);
+}
+/* II · 1987: Plex Mono, crisp gold, characters latch on clock ticks */
+.passage[data-from='2'] .pass-tele { font-weight: 500; letter-spacing: 0.06em; text-shadow: 0 0 calc(0.35 * var(--u)) rgba(255, 210, 76, 0.22); }
+.passage[data-from='2'] .pass-cursor { width: 0.55em; height: 0.16em; vertical-align: -0.1em; }
+.passage[data-from='2'] .pass-log { font-weight: 500; letter-spacing: 0.08em; }
+/* III · 1998: Plex Mono cyan through a faint dither */
+.passage[data-from='3'] .pass-tele { letter-spacing: 0.05em; }
+.passage[data-from='3'] .pass-tele::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-conic-gradient(rgba(2, 3, 6, 0.3) 0 25%, transparent 0 50%) 0 0 / 2px 2px;
+}
+/* IV · 2024: warm, sentence case, quiet */
+.passage[data-from='4'] .pass-tele { line-height: 1.6; max-width: min(50 * var(--u), 88vw); color: color-mix(in srgb, var(--accent) 72%, #8b96a4); letter-spacing: 0.01em; }
+.passage[data-from='4'] .pass-eyebrow { letter-spacing: 0.26em; }
+/* V · 2038: Plex Mono 300, wide tracked, letters arrive like stars */
+.passage[data-from='5'] .pass-tele { font-weight: 300; letter-spacing: 0.14em; line-height: 1.7; max-width: min(56 * var(--u), 88vw); color: color-mix(in srgb, var(--accent) 70%, #a9b4c2); }
+.passage[data-from='5'] :is(.pass-eyebrow, .pass-log) { font-weight: 300; letter-spacing: 0.3em; }
+/* VI · ∞: white, calm */
+.passage[data-from='6'] .pass-tele { color: rgba(255, 255, 255, 0.82); }
+
+/* interlude voice (next era): numeral / year line, prompt, attribution */
+.passage[data-era='1'] :is(.pass-num, .pass-year) { font-family: var(--f-crt); font-size: max(15px, calc(1.35 * var(--u))); }
+.passage[data-era='1'] .pass-num { text-shadow: 0 0 calc(0.6 * var(--u)) color-mix(in srgb, var(--accent) 55%, transparent); }
+.passage[data-era='1'] :is(.pass-prompt, .pass-epi-src) { font-family: var(--f-crt); font-size: max(15px, calc(1.35 * var(--u))); letter-spacing: 0.12em; }
+.passage[data-era='2'] :is(.pass-num, .pass-year) { font-weight: 500; }
+.passage[data-era='5'] :is(.pass-num, .pass-year) { font-weight: 300; letter-spacing: 0.5em; padding-left: 0.5em; }
+.passage[data-era='5'] :is(.pass-prompt, .pass-epi-src) { font-weight: 300; letter-spacing: 0.24em; }
+.passage[data-era='6'] :is(.pass-num, .pass-year) { font-weight: 300; letter-spacing: 0.42em; padding-left: 0.42em; }
+
+/* ---- small windows: stack the controls under the prose ---- */
+@media (max-aspect-ratio: 4/3), (max-width: 760px) {
+  .pass-band { grid-template-columns: minmax(0, 1fr); gap: calc(2 * var(--u)); justify-items: center; }
+  .pass-legend { width: min(100%, 560px); }
+}
+
+/* ---- reduced motion (the game's reducedMotion flag): crossfades only, no typing, no pulsing ---- */
+.passage.reduced { transition: --accent 0.4s ease; }
+.passage.reduced .pass-point { transition: opacity 0.4s ease; }
+.passage.reduced :is(.pass-point .core, .pass-point .halo, .pass-point .hop, .pass-prompt .pd, .pass-prompt .pl, .pass-cursor, .pass-anim *) { animation: none !important; }
+.passage.reduced .pass-rim { transition: opacity 0.5s ease 0.2s !important; width: calc(13.5 * var(--u)); height: calc(13.5 * var(--u)); }
+.passage.reduced[data-state='begin'] .pass-rim { width: calc(13.5 * var(--u)); height: calc(13.5 * var(--u)); }
+.passage.reduced[data-state='interlude'] .pass-q { transition: none; animation: passFadeIn 0.6s ease both; }
+.passage.reduced[data-state='begin'] :is(.pass-b, .pass-q) { transition: opacity 0.4s ease; }
+.passage.reduced[data-state='begin'] .pass-b { scale: none; }
+.passage.reduced[data-state='begin'] .pass-q { scale: var(--qs-b); translate: -50% 0; }
+.passage.reduced .pass-bi { translate: none; transition: opacity 0.5s ease !important; }
+.passage.reduced .pass-legend::before { scale: 1 1; transition: none; }
+.passage.reduced .pass-gem { transition: opacity 0.4s ease; scale: 1; }
+.passage.reduced :is(.pass-num, .pass-year).stars span { transition-delay: 0s !important; }
 
 .epilogue-overlay:not(.hidden) {
   animation: epilogueIn 0.7s ease both;
@@ -605,14 +1135,16 @@ body,
   to { opacity: 1; }
 }
 
+.epilogue-eyebrow {
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.36em;
+  color: var(--accent);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .closure-overlay { transition-duration: 0.4s; }
-  .closure-line { transition-duration: 0.2s; }
-  .interlude-overlay, .interlude-overlay.hidden, .interlude-overlay.visible.stagger { transition-duration: 0.2s; }
-  .interlude-line { transition-duration: 0.2s; transform: none; }
-  .interlude-continue.shown { animation: none; }
   :root { transition: none; }
-  .closure-continue.shown { animation: none; }
   .epilogue-overlay:not(.hidden) { animation-duration: 0.25s; }
 }
 

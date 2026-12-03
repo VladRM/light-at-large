@@ -1,5 +1,6 @@
 import type { EraId, RuntimeSnapshot } from '../core/types';
-import { CHAPTER_CATALOG, CHAPTER_CLOSURES, EPILOGUE_LINES } from '../chapters';
+import { CHAPTER_CATALOG, EPILOGUE_LINES } from '../chapters';
+import { PassageScreen } from './PassageScreen';
 
 export interface HudCallbacks {
   onBeginWalk: () => void;
@@ -13,7 +14,7 @@ export interface HudCallbacks {
   onReturnTitle: () => void;
   onRestart: () => void;
   /**
-   * A click on the interlude or closure overlay. The app treats it as one primary press, handled by the same
+   * A click on the passage screen (chapter closure / interlude). The app treats it as one primary press, handled by the same
    * per-state update as Space / Enter (single path: each physical press confirms exactly once).
    */
   onOverlayPress: () => void;
@@ -45,23 +46,8 @@ export class HudManager {
   private advPracticeChip!: HTMLButtonElement;
   private advResumeBtn!: HTMLButtonElement;
 
-  private interludeOverlay!: HTMLElement;
-  private interludeChapter!: HTMLElement;
-  private interludeTitle!: HTMLElement;
-  private interludeYear!: HTMLElement;
-  private interludeProse!: HTMLElement;
-  private interludeControls!: HTMLElement;
-  private interludeContinue!: HTMLElement;
-  private interludeEra: EraId | null = null;
-  private interludeTimers: number[] = [];
-
-  private closureOverlay!: HTMLElement;
-  private closureEls!: Record<'eyebrow' | 'title' | 'telemetry' | 'thesis' | 'question' | 'stats' | 'continue', HTMLElement>;
-  private closureText: { telemetry: string; thesis: string; question: string } | null = null;
-  private closureT = 0;
-  private closureRunning = false;
-  private closureReduced = false;
-  private closureLeaveTimer = 0;
+  /** The between-chapters screen (closure → interlude → begin). */
+  public readonly passage: PassageScreen;
 
   private epilogueOverlay!: HTMLElement;
   private epilogueStats!: HTMLElement;
@@ -70,10 +56,11 @@ export class HudManager {
   private overrideBtns = new Map<string, HTMLButtonElement>();
   private lastStoryKey = '';
 
-  constructor(root: HTMLElement, cb: HudCallbacks) {
+  constructor(root: HTMLElement, canvas: HTMLCanvasElement, cb: HudCallbacks) {
     this.root = root;
     this.cb = cb;
     this.buildDom();
+    this.passage = new PassageScreen(root, canvas, () => this.cb.onOverlayPress());
   }
 
   private buildDom(): void {
@@ -112,29 +99,6 @@ export class HudManager {
       </div>
 
       <div class="world-hint" id="world-hint"></div>
-
-      <!-- WAIT-FOR-INPUT CHAPTER INTERLUDE WITH EXPLICIT CONTROLS -->
-      <div class="interlude-overlay hidden" id="interlude-overlay">
-        <div class="interlude-chapter" id="interlude-chapter">CHAPTER I</div>
-        <div class="interlude-title" id="interlude-title">THE PINHOLE</div>
-        <div class="interlude-year" id="interlude-year">1974 // PHOSPHOR CRT</div>
-        <p class="interlude-prose" id="interlude-prose"></p>
-        <div class="interlude-controls" id="interlude-controls"></div>
-        <div class="interlude-continue" id="interlude-continue">[ CLICK OR PRESS SPACE TO BEGIN CHAPTER ]</div>
-      </div>
-
-      <!-- CHAPTER-END CLOSURE CARD -->
-      <div class="closure-overlay hidden" id="closure-overlay">
-        <div class="closure-card" id="closure-card">
-          <div class="closure-eyebrow" id="closure-eyebrow"></div>
-          <div class="closure-title"><span id="closure-title"></span><span class="closure-mark">— CLOSED</span></div>
-          <p class="closure-line closure-telemetry" id="closure-telemetry"></p>
-          <p class="closure-line closure-thesis" id="closure-thesis"></p>
-          <p class="closure-line closure-question" id="closure-question"></p>
-          <div class="closure-line closure-stats" id="closure-stats"></div>
-          <div class="closure-line closure-continue" id="closure-continue">[ CLICK OR PRESS SPACE TO CONTINUE ]</div>
-        </div>
-      </div>
 
       <!-- SPOILER-FREE 1974 STORY TITLE SCREEN -->
       <div class="title-overlay" id="title-overlay">
@@ -198,7 +162,7 @@ export class HudManager {
       <!-- FULL-CIRCLE EPILOGUE OVERLAY (OVER LIVE 1974 PIXEL IN INFINITE COSMOS) -->
       <div class="epilogue-overlay hidden" id="epilogue-overlay">
         <div class="epilogue-card">
-          <div class="interlude-chapter" style="margin-bottom:0">${EPILOGUE_LINES.eyebrow}</div>
+          <div class="epilogue-eyebrow">${EPILOGUE_LINES.eyebrow}</div>
           <div class="epilogue-title">${EPILOGUE_LINES.title}</div>
           <p id="epilogue-stats" style="color:rgba(232,244,255,0.9);line-height:1.65;font-size:14.5px;"></p>
           <div class="title-secondary-row" style="margin-top:4px;">
@@ -230,26 +194,6 @@ export class HudManager {
     this.advZenChip = this.root.querySelector('#chip-zen')!;
     this.advPracticeChip = this.root.querySelector('#chip-practice')!;
     this.advResumeBtn = this.root.querySelector('#btn-adv-resume')!;
-
-    this.interludeOverlay = this.root.querySelector('#interlude-overlay')!;
-    this.interludeChapter = this.root.querySelector('#interlude-chapter')!;
-    this.interludeTitle = this.root.querySelector('#interlude-title')!;
-    this.interludeYear = this.root.querySelector('#interlude-year')!;
-    this.interludeProse = this.root.querySelector('#interlude-prose')!;
-    this.interludeControls = this.root.querySelector('#interlude-controls')!;
-    this.interludeContinue = this.root.querySelector('#interlude-continue')!;
-
-    this.closureOverlay = this.root.querySelector('#closure-overlay')!;
-    const cq = (id: string) => this.root.querySelector(`#closure-${id}`) as HTMLElement;
-    this.closureEls = {
-      eyebrow: cq('eyebrow'),
-      title: cq('title'),
-      telemetry: cq('telemetry'),
-      thesis: cq('thesis'),
-      question: cq('question'),
-      stats: cq('stats'),
-      continue: cq('continue')
-    };
 
     this.epilogueOverlay = this.root.querySelector('#epilogue-overlay')!;
     this.epilogueStats = this.root.querySelector('#epilogue-stats')!;
@@ -308,9 +252,6 @@ export class HudManager {
     this.muteBtn.addEventListener('click', () => this.cb.onToggleMute());
     this.root.querySelector('#btn-menu-hud')!.addEventListener('click', () => this.cb.onOpenAdvanced());
 
-    this.interludeOverlay.addEventListener('click', () => this.cb.onOverlayPress());
-    this.closureOverlay.addEventListener('click', () => this.cb.onOverlayPress());
-
     // Overlays hide by opacity, so a clicked button would keep focus while invisible and a later Enter / Space
     // would re-activate it. Drop focus once a button has done its job (bubbles after the button's own handler).
     this.root.addEventListener('click', (e) => {
@@ -346,217 +287,6 @@ export class HudManager {
   public setAdvancedVisible(visible: boolean, canResume: boolean): void {
     this.advancedOverlay.classList.toggle('hidden', !visible);
     this.advResumeBtn.style.display = canResume ? 'inline-block' : 'none';
-  }
-
-  private static readonly INTERLUDE_STAGGER_START_MS = 500;
-  private static readonly INTERLUDE_STAGGER_STEP_MS = 280;
-
-  private interludeLines(): HTMLElement[] {
-    return [
-      this.interludeChapter,
-      this.interludeTitle,
-      this.interludeYear,
-      this.interludeProse,
-      this.interludeControls,
-      this.interludeContinue,
-    ];
-  }
-
-  private clearInterludeTimers(): void {
-    for (const t of this.interludeTimers) window.clearTimeout(t);
-    this.interludeTimers = [];
-  }
-
-  /**
-   * Show the chapter intro screen. With `stagger` the lines (chapter, title, year, prose, controls, prompt) rise in one by
-   * one (done after 500 + 5 * 280 = 1900 ms); otherwise everything is visible at once. A second call for the era that is
-   * already on screen is a no-op so it never resets an in-progress reveal.
-   */
-  public showInterlude(eraId: EraId, opts: { stagger?: boolean; reduced?: boolean } = {}): void {
-    if (this.interludeEra === eraId && this.interludeOverlay.classList.contains('visible')) return;
-    const reduced = !!opts.reduced;
-    const stagger = !!opts.stagger && !reduced;
-    this.clearInterludeTimers();
-    this.interludeEra = eraId;
-    const m = CHAPTER_CATALOG[eraId];
-    document.documentElement.style.setProperty('--accent', m.accentHex);
-    this.interludeChapter.textContent = m.chapterNum;
-    this.interludeTitle.textContent = m.title;
-    this.interludeYear.textContent = `${m.year} // ${m.eraName}`;
-    this.interludeProse.textContent = m.interludeProse;
-    this.interludeControls.innerHTML = `
-      <div class="interlude-controls-label">CONTROLS AVAILABLE IN THIS CHAPTER</div>
-      ${m.controls
-        .map(
-          (c) => `
-        <div class="interlude-control-row">
-          <span class="interlude-key">${c.keys}</span>
-          <span>${c.action}</span>
-        </div>`
-        )
-        .join('')}
-    `;
-    const o = this.interludeOverlay;
-    const lines = this.interludeLines();
-    o.style.transition = '';
-    o.classList.toggle('stagger', stagger);
-    o.classList.toggle('reduced', reduced);
-    for (const l of lines) {
-      l.classList.add('interlude-line');
-      l.classList.remove('shown');
-    }
-    if (stagger) {
-      lines.forEach((l, i) => {
-        this.interludeTimers.push(
-          window.setTimeout(
-            () => l.classList.add('shown'),
-            HudManager.INTERLUDE_STAGGER_START_MS + i * HudManager.INTERLUDE_STAGGER_STEP_MS
-          )
-        );
-      });
-    } else {
-      for (const l of lines) l.classList.add('shown');
-    }
-    o.classList.remove('hidden');
-    requestAnimationFrame(() => o.classList.add('visible'));
-  }
-
-  /** True once every interlude line, including the continue prompt, is shown. */
-  public interludeRevealDone(): boolean {
-    return this.interludeContinue.classList.contains('shown');
-  }
-
-  /** Show every interlude line immediately. */
-  public completeInterludeReveal(): void {
-    this.clearInterludeTimers();
-    for (const l of this.interludeLines()) l.classList.add('shown');
-  }
-
-  /** Fade the interlude out (~0.9 s), or drop it with no transition. */
-  public hideInterlude(instant = false): void {
-    const o = this.interludeOverlay;
-    this.clearInterludeTimers();
-    this.interludeEra = null;
-    if (instant) {
-      o.style.transition = 'none';
-      o.classList.remove('visible');
-      o.classList.add('hidden');
-      void o.offsetWidth;
-      o.style.transition = '';
-      return;
-    }
-    o.classList.remove('visible');
-    o.classList.add('hidden');
-  }
-
-  // ---- closure card -------------------------------------------------
-  private static readonly CLOSURE_CHAR_SEC = 0.035;
-
-  private closureTimes(): { type: number; thesis: number; question: number; footer: number } {
-    const text = this.closureText;
-    const k = this.closureReduced ? 0.3 : 1;
-    const type = text && !this.closureReduced ? text.telemetry.length * HudManager.CLOSURE_CHAR_SEC : 0;
-    const thesis = type + 0.6 * k;
-    const question = thesis + 1.2 * k;
-    // Stats and the continue prompt appear together with the question line.
-    return { type, thesis, question, footer: question };
-  }
-
-  /** Fade the closure overlay in. `stats` null (or no closure text for the era) shows only the dark fade. */
-  public showClosure(eraId: EraId, stats: string | null, reduced: boolean): void {
-    window.clearTimeout(this.closureLeaveTimer);
-    const m = CHAPTER_CATALOG[eraId];
-    const text = CHAPTER_CLOSURES[eraId];
-    this.closureText = text;
-    this.closureReduced = reduced;
-    this.closureT = 0;
-    this.closureRunning = false;
-    this.closureOverlay.style.setProperty('--accent', m.accentHex);
-    this.closureOverlay.classList.remove('leaving');
-    this.closureOverlay.classList.toggle('no-card', !text);
-    const e = this.closureEls;
-    e.eyebrow.textContent = `${m.chapterNum} · ${m.year}`;
-    e.title.textContent = m.title;
-    e.telemetry.textContent = '';
-    e.thesis.textContent = text?.thesis ?? '';
-    e.question.textContent = text?.question ?? '';
-    e.stats.textContent = stats ?? '';
-    for (const k of ['telemetry', 'thesis', 'question', 'stats', 'continue'] as const) e[k].classList.remove('shown');
-    this.closureOverlay.classList.remove('hidden');
-    requestAnimationFrame(() => this.closureOverlay.classList.add('visible'));
-  }
-
-  /** Begin the typed/staggered text timeline (called once the overlay is fully in). */
-  public startClosureText(): void {
-    this.closureRunning = !!this.closureText;
-    this.closureT = 0;
-    this.renderClosure();
-  }
-
-  public tickClosure(dt: number): void {
-    if (!this.closureRunning) return;
-    this.closureT += dt;
-    this.renderClosure();
-  }
-
-  private renderClosure(): void {
-    const text = this.closureText;
-    if (!text) return;
-    const t = this.closureTimes();
-    const e = this.closureEls;
-    const n = this.closureReduced
-      ? text.telemetry.length
-      : Math.min(text.telemetry.length, Math.floor(this.closureT / HudManager.CLOSURE_CHAR_SEC));
-    if (e.telemetry.textContent !== text.telemetry.slice(0, n)) e.telemetry.textContent = text.telemetry.slice(0, n);
-    e.telemetry.classList.add('shown');
-    e.thesis.classList.toggle('shown', this.closureT >= t.thesis);
-    e.question.classList.toggle('shown', this.closureT >= t.question);
-    const footer = this.closureT >= t.footer;
-    e.stats.classList.toggle('shown', footer);
-    e.continue.classList.toggle('shown', footer);
-  }
-
-  /** Jump to the fully-revealed state. */
-  public skipClosureText(): void {
-    if (!this.closureRunning) return;
-    this.closureT = Math.max(this.closureT, this.closureTimes().footer);
-    this.renderClosure();
-  }
-
-  public closureAllShown(): boolean {
-    return !this.closureText || (this.closureRunning && this.closureT >= this.closureTimes().footer);
-  }
-
-  public closureElapsed(): number {
-    return this.closureT;
-  }
-
-  /** Seconds since the last (question) line appeared; negative before that. */
-  public closureQuestionAge(): number {
-    return this.closureT - this.closureTimes().question;
-  }
-
-  /** Fade the card content out (hand-off, first half). */
-  public leaveClosure(): void {
-    this.closureOverlay.classList.add('leaving');
-  }
-
-  /** Fade the whole overlay out, or drop it instantly. */
-  public hideClosure(instant = false): void {
-    this.closureRunning = false;
-    window.clearTimeout(this.closureLeaveTimer);
-    const o = this.closureOverlay;
-    if (instant) {
-      o.style.transition = 'none';
-      o.classList.remove('visible', 'leaving');
-      o.classList.add('hidden');
-      void o.offsetWidth;
-      o.style.transition = '';
-      return;
-    }
-    o.classList.remove('visible');
-    o.classList.add('hidden');
-    this.closureLeaveTimer = window.setTimeout(() => o.classList.remove('leaving'), 1300);
   }
 
   public showEpilogue(totalAttempts: number): void {

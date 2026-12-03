@@ -105,6 +105,11 @@ export class HeroVisual {
   private pulses: PulseFx;
   private screen: ScreenImpulses;
 
+  /** World position of the rendered hero body (after fly-in / capture offsets); read-only use. */
+  public get worldPosition(): THREE.Vector3 {
+    return this.group.position;
+  }
+
   constructor(
     scene: THREE.Scene,
     ribbon: WaveRibbon,

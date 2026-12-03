@@ -15,8 +15,25 @@ export const CH2_META: ChapterMeta = {
   interludeProse:
     'You overflowed the phosphor tube. Thirteen years passed in a single clock cycle—you wake inside a labyrinth of etched gold traces on a silicon die, about to discover you are both Particle and Wave.',
   controls: [
-    { keys: 'SPACE / CLICK', action: 'Jump & trigger mid-air Relays in Particle Form' },
-    { keys: 'HOLD SPACE / CLICK', action: 'Crest smoothly upward in Uncollapsed Wave Form (release to trough)' }
+    {
+      keys: 'SPACE / CLICK',
+      action: 'Jump & trigger mid-air Relays in Particle Form',
+      key: 'SPACE',
+      mouse: 'left',
+      mode: 'press',
+      anim: 'hop',
+      legend: 'Jump and tap mid-air *Relays* in Particle Form.'
+    },
+    {
+      keys: 'HOLD SPACE / CLICK',
+      action: 'Crest smoothly upward in Uncollapsed Wave Form (release to trough)',
+      key: 'SPACE',
+      mouse: 'left',
+      mode: 'hold',
+      anim: 'wave',
+      isNew: true,
+      legend: 'Hold to crest as an uncollapsed *Wave*; release to trough.'
+    }
   ]
 };
 

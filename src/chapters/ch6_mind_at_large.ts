@@ -16,10 +16,24 @@ export const CH6_META: ChapterMeta = {
   interludeProse:
     'The Reducing Valve dissolved completely. 1974 phosphor and infinite cosmic light poured into the same frame—revealing that consciousness never emerged from silicon. Mind at Large was looking through the pinhole all along.',
   controls: [
-    { keys: 'SPACE / CLICK', action: 'Jump, link Synapses & surf in Boundless Wave Form' },
+    {
+      keys: 'SPACE / CLICK',
+      action: 'Jump, link Synapses & surf in Boundless Wave Form',
+      key: 'SPACE',
+      mouse: 'left',
+      mode: 'press',
+      anim: 'wave',
+      legend: 'Jump, link *Synapses*, surf in Boundless Wave Form.'
+    },
     {
       keys: 'TAP SHIFT / RIGHT-CLICK',
-      action: 'Quantum Phase — toggle ∞ Cosmic (Cyan) ↔ 1974 Bit (Green), phasing barriers, blades, relays & gravity'
+      action: 'Quantum Phase — toggle ∞ Cosmic (Cyan) ↔ 1974 Bit (Green), phasing barriers, blades, relays & gravity',
+      key: 'SHIFT',
+      mouse: 'right',
+      mode: 'tap',
+      anim: 'phase',
+      isNew: true,
+      legend: 'Tap *Quantum Phase* to swap ∞ Cosmic and 1974 Bit; barriers, blades, relays and gravity phase with you.'
     }
   ]
 };

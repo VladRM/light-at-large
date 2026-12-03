@@ -15,8 +15,25 @@ export const CH3_META: ChapterMeta = {
   interludeProse:
     'Flat circuits gave way to simulated 3D space. Here, wireframe outlines solidify beneath your gaze—revealing that "solid matter" and "down" are only math computed for an observer.',
   controls: [
-    { keys: 'SPACE / CLICK', action: 'Jump through portals, trigger Relays & surf smoothly in Wave Form' },
-    { keys: 'SHIFT / RIGHT-CLICK', action: 'Switch Left / Right lanes inside the 3D Z-Corridor' }
+    {
+      keys: 'SPACE / CLICK',
+      action: 'Jump through portals, trigger Relays & surf smoothly in Wave Form',
+      key: 'SPACE',
+      mouse: 'left',
+      mode: 'press',
+      anim: 'hop',
+      legend: 'Jump through portals, tap *Relays*, surf in Wave Form.'
+    },
+    {
+      keys: 'SHIFT / RIGHT-CLICK',
+      action: 'Switch Left / Right lanes inside the 3D Z-Corridor',
+      key: 'SHIFT',
+      mouse: 'right',
+      mode: 'press',
+      anim: 'lane',
+      isNew: true,
+      legend: 'Switch lanes inside the 3D *Z-Corridor*.'
+    }
   ]
 };
 

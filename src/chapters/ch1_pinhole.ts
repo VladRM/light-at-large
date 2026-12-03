@@ -15,7 +15,15 @@ export const CH1_META: ChapterMeta = {
   interludeProse:
     'Power surges through a cold 1974 oscilloscope terminal. A single quantized square of green light blinks awake on phosphor glass—believing it is only a particle trapped on a line.',
   controls: [
-    { keys: 'SPACE / CLICK', action: 'Quantized Jump & excite mid-air Relays (hold to auto-hop)' }
+    {
+      keys: 'SPACE / CLICK',
+      action: 'Quantized Jump & excite mid-air Relays (hold to auto-hop)',
+      key: 'SPACE',
+      mouse: 'left',
+      mode: 'press',
+      anim: 'hop',
+      legend: 'Jump on the clock and tap mid-air *Relays*. Hold to keep hopping.'
+    }
   ]
 };
 

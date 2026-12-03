@@ -111,6 +111,7 @@ export class SceneManager {
   private gravityWellNdc = new THREE.Vector3();
   private quantumWaveNdc = new THREE.Vector3();
   private camDir = new THREE.Vector3();
+  private projTmp = new THREE.Vector3();
 
   /** Smoothed Ch V shader envelopes (Photon Frame stillness, Phase 5.3 X-Ray, Surrender ∞ & 1974 Rift Crack). */
   private chronoBlend = 0;
@@ -307,6 +308,16 @@ export class SceneManager {
   /** Dev tooling: the camera used for the main pass (read-only use, e.g. projecting labels). */
   public get debugCamera(): THREE.PerspectiveCamera {
     return this.camera;
+  }
+
+  /**
+   * Where the rendered hero body is on screen (CSS px, viewport origin top-left), projected through the camera of the
+   * last frame; null when it is behind the camera. Used by the passage screen to collapse the world onto the hero.
+   */
+  public heroScreenPosition(): { x: number; y: number } | null {
+    const v = this.projTmp.copy(this.hero.worldPosition).project(this.camera);
+    if (!Number.isFinite(v.x) || !Number.isFinite(v.y) || v.z < -1 || v.z > 1) return null;
+    return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (0.5 - v.y * 0.5) * window.innerHeight };
   }
 
   public triggerFlash(amount = 0.85): void {

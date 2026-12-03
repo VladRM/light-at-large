@@ -8,6 +8,18 @@ export type CorridorLane = -1 | 1;
 export interface ControlSpec {
   keys: string;
   action: string;
+  /** Keyboard key shown as a keycap. */
+  key: 'SPACE' | 'SHIFT';
+  /** Mouse button that does the same thing. */
+  mouse: 'left' | 'right';
+  /** How the input is used: a press, a hold, or a tap toggle. */
+  mode: 'press' | 'hold' | 'tap';
+  /** Tiny looping illustration of what the light does. */
+  anim: 'hop' | 'wave' | 'lane' | 'twin' | 'freeze' | 'phase';
+  /** First chapter in which this mechanic appears (marked "new" in the legend). */
+  isNew?: boolean;
+  /** Short legend line, sentence case. Wrap the mechanic's key term in *asterisks* to highlight it. */
+  legend: string;
 }
 
 export interface StoryTransmission {

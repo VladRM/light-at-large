@@ -15,10 +15,24 @@ export const CH5_META: ChapterMeta = {
   interludeProse:
     'We flew outward into deep space—only to discover the stars are the outer skin of a living mind. Standing at the horizon is The Veil: three concentric membranes of Huxley’s Reducing Valve. For light traveling at c, proper time is zero—hold the Photon Frame to freeze the universe while you glide through.',
   controls: [
-    { keys: 'SPACE / CLICK', action: 'Jump, link Orbital Slingshots & surf smoothly in Wave Form' },
+    {
+      keys: 'SPACE / CLICK',
+      action: 'Jump, link Orbital Slingshots & surf smoothly in Wave Form',
+      key: 'SPACE',
+      mouse: 'left',
+      mode: 'press',
+      anim: 'wave',
+      legend: 'Jump, link *Orbital Slingshots*, surf in Wave Form.'
+    },
     {
       keys: 'HOLD SHIFT / RIGHT-CLICK',
-      action: 'Photon Frame — freeze the Veil’s clock & spinning sky; release to snap time back to the beat'
+      action: 'Photon Frame — freeze the Veil’s clock & spinning sky; release to snap time back to the beat',
+      key: 'SHIFT',
+      mouse: 'right',
+      mode: 'hold',
+      anim: 'freeze',
+      isNew: true,
+      legend: 'Hold the *Photon Frame* to freeze the Veil’s clock; release to snap back to the beat.'
     }
   ]
 };

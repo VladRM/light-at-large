@@ -15,6 +15,11 @@
     "route-search": "esbuild scripts/route-search.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/light-sim/route-search.mjs && node node_modules/.cache/light-sim/route-search.mjs"
   },
   "dependencies": {
+    "@fontsource/cormorant-garamond": "^5.3.0",
+    "@fontsource/cormorant-sc": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/vt323": "^5.3.0",
     "three": "^0.172.0"
   },
   "devDependencies": {
