@@ -231,7 +231,7 @@ export class ChapterBuilder {
     h = 6.5,
     requireAperture = false,
     dir: 'up' | 'down' = 'up',
-    opts: { twinDelay?: number; hiddenUntilNear?: boolean } = {}
+    opts: { twinDelay?: number; hiddenUntilNear?: boolean; membraneIndex?: 1 | 2 | 3 } = {}
   ): this {
     this.items.push({
       id: this.nextId++,
@@ -247,6 +247,7 @@ export class ChapterBuilder {
       busLayer: 'both',
       realityMask: 'any',
       twinDelay: opts.twinDelay,
+      membraneIndex: opts.membraneIndex,
       hiddenUntilNear: opts.hiddenUntilNear
     });
     return this;
@@ -434,6 +435,129 @@ export class ChapterBuilder {
     return this;
   }
 
+  /** Ch V Clock-Aperture Shutter: breathing or gliding opening driven by `veilTime`. */
+  public veilShutter(
+    beat: number,
+    centerOrLowY: number,
+    opening: number,
+    opts: {
+      mode?: 'breathing' | 'gliding';
+      minOpening?: number;
+      maxY?: number;
+      periodBeats?: number;
+      phaseBeats?: number;
+      w?: number;
+    } = {}
+  ): this {
+    this.items.push({
+      id: this.nextId++,
+      phaseId: this.currentPhaseId,
+      kind: 'veil_shutter',
+      x: this.bx(beat),
+      y: centerOrLowY,
+      w: opts.w ?? 1.15,
+      h: opening,
+      shutterMode: opts.mode ?? 'breathing',
+      veilMin: opts.minOpening ?? 0.35,
+      veilMaxY: opts.maxY,
+      veilPeriodBeats: opts.periodBeats ?? 2,
+      veilPhaseBeats: opts.phaseBeats ?? 0,
+      busLayer: 'both',
+      realityMask: 'any'
+    });
+    return this;
+  }
+
+  /** Ch V Rotating Dissociative Clock-Hand driven by `veilTime`. */
+  public clockBeam(
+    beat: number,
+    centerY: number,
+    length = 4.4,
+    opts: { periodBeats?: number; phaseBeats?: number; spinDir?: 1 | -1 } = {}
+  ): this {
+    this.items.push({
+      id: this.nextId++,
+      phaseId: this.currentPhaseId,
+      kind: 'clock_beam',
+      x: this.bx(beat),
+      y: centerY,
+      w: 0.9,
+      h: length,
+      veilPeriodBeats: opts.periodBeats ?? 2,
+      veilPhaseBeats: opts.phaseBeats ?? 0,
+      veilSpinDir: opts.spinDir ?? 1,
+      busLayer: 'both',
+      realityMask: 'any'
+    });
+    return this;
+  }
+
+  /**
+   * Ch V Opening Monumental Event Horizon Singularity ("Gargantua"):
+   * Solid tidal shear in linear time; holding SHIFT (Photon Frame, Δτ = 0) freezes the roaring black hole
+   * into sapphire-cyan stillness and opens the Event Horizon so the hero plunges straight through into The Veil.
+   */
+  public eventHorizon(beat: number, w = 2.8, centerY = 2.6): this {
+    this.items.push({
+      id: this.nextId++,
+      phaseId: this.currentPhaseId,
+      kind: 'event_horizon',
+      x: this.bx(beat),
+      y: centerY,
+      w,
+      h: WORLD_TOP_Y,
+      busLayer: 'both',
+      realityMask: 'any'
+    });
+    return this;
+  }
+
+  /** Ch V Orbiting Starlight Bridge: solid platform oscillating around (bx(beat), centerY) on `veilTime`. */
+  public orbitalBridge(
+    beat: number,
+    centerY: number,
+    w = 3.8,
+    opts: { ampY?: number; ampX?: number; periodBeats?: number; phaseBeats?: number; h?: number } = {}
+  ): this {
+    this.items.push({
+      id: this.nextId++,
+      phaseId: this.currentPhaseId,
+      kind: 'orbital_bridge',
+      x: this.bx(beat),
+      y: centerY,
+      w,
+      h: opts.h ?? 0.65,
+      veilAmpY: opts.ampY ?? 1.7,
+      veilAmpX: opts.ampX ?? 0,
+      veilPeriodBeats: opts.periodBeats ?? 3,
+      veilPhaseBeats: opts.phaseBeats ?? 0,
+      busLayer: 'both',
+      realityMask: 'any'
+    });
+    return this;
+  }
+
+  /** Ch V Physical 3D Veil Membrane Aperture (elevated, jump-through): shatters Ring `membraneIndex`. */
+  public veilMembrane(beat: number, membraneIndex: 1 | 2 | 3, y = 1.35, h = 3.3): this {
+    return this.gate(beat, 'veil_membrane', y, h, true, 'up', { membraneIndex });
+  }
+
+  /** Ch V Phase 5.4 Unbroken Surrender Wall: solid in linear time, melts open while holding SHIFT. */
+  public surrenderWall(beat: number, w = 2.4): this {
+    this.items.push({
+      id: this.nextId++,
+      phaseId: this.currentPhaseId,
+      kind: 'surrender_wall',
+      x: this.bx(beat),
+      y: 0,
+      w,
+      h: WORLD_TOP_Y,
+      busLayer: 'both',
+      realityMask: 'any'
+    });
+    return this;
+  }
+
   public compile(
     totalBeats: number,
     hasVeil = false,
@@ -505,7 +629,14 @@ export function deriveChapterFeatures(
       ),
     irisGates: hasKind('iris_gate'),
     veil: hasVeil,
-    veilObstacles: hasKind('veil_beam') || hasKind('veil_pillar'),
+    veilObstacles:
+      hasKind('veil_beam') ||
+      hasKind('veil_pillar') ||
+      hasKind('veil_shutter') ||
+      hasKind('clock_beam') ||
+      hasKind('orbital_bridge') ||
+      hasKind('surrender_wall') ||
+      hasKind('event_horizon'),
     chrono: meta.id === 5,
     quantumPhase:
       meta.id === 6 ||
@@ -524,6 +655,8 @@ export function isOneShotItemKind(kind: ItemKind): boolean {
     case 'relay':
     case 'capacitor':
     case 'twin_cue':
+    case 'surrender_wall':
+    case 'event_horizon':
       return true;
     case 'substrate':
     case 'hazard':
@@ -532,6 +665,9 @@ export function isOneShotItemKind(kind: ItemKind): boolean {
     case 'iris_gate':
     case 'veil_beam':
     case 'veil_pillar':
+    case 'veil_shutter':
+    case 'clock_beam':
+    case 'orbital_bridge':
       return false;
     default:
       return assertNever(kind, 'isOneShotItemKind');

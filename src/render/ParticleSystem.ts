@@ -99,6 +99,40 @@ export class ParticleSystem {
   }
 
   /**
+   * Gravitational suction sparks ripped off the hero/track and pulled directly into Gargantua's Event Horizon!
+   */
+  public pullSpark(
+    fromX: number,
+    fromY: number,
+    fromZ: number,
+    toX: number,
+    toY: number,
+    toZ: number,
+    hex: number,
+    size = 0.14,
+    maxLife = 0.42
+  ): void {
+    const p = this.pool[this.cursor];
+    this.cursor = (this.cursor + 1) % MAX_PARTICLES;
+    const dx = toX - fromX;
+    const dy = toY - fromY;
+    const dz = toZ - fromZ;
+    const inv = 1 / Math.max(0.15, maxLife);
+    p.active = true;
+    p.x = fromX + (Math.random() - 0.5) * 0.45;
+    p.y = fromY + (Math.random() - 0.5) * 0.45;
+    p.z = fromZ + (Math.random() - 0.5) * 0.25;
+    p.vx = dx * inv * (0.95 + Math.random() * 0.35);
+    p.vy = dy * inv * (0.95 + Math.random() * 0.35) + (Math.random() - 0.5) * 1.4;
+    p.vz = dz * inv * (0.9 + Math.random() * 0.25);
+    p.life = maxLife * (0.75 + Math.random() * 0.35);
+    p.maxLife = p.life;
+    p.size = size * (0.75 + Math.random() * 0.65);
+    p.grav = 0;
+    p.color.setHex(hex);
+  }
+
+  /**
    * Sparks streaming through a portal along the travel axis: born on a disc of `radius` (in the Y/Z plane around
    * x,y,z) and flung forward along +X (dirX = -1 flips it), with only a whisper of gravity.
    */

@@ -12,9 +12,12 @@ precision highp float;
 varying vec2 vUv;
 
 uniform float uTime;
+uniform float uVeilTime;
 uniform float uEra;
 uniform float uBass;
 uniform float uChrono;
+uniform float uVeilReveal;
+uniform float uVeilXray;
 uniform float uQuantumRetro;
 uniform float uEpilogue;
 
@@ -124,32 +127,58 @@ vec3 renderEra4Retina(vec2 uv) {
 }
 
 vec3 renderEra5Cosmos(vec2 uv) {
-  // 2038 Velvet Deep Space + Flowing Volumetric Aurora + Distant Starfield
-  vec3 col = mix(vec3(0.02, 0.03, 0.09), vec3(0.01, 0.014, 0.04), uv.y);
+  // 2038 Deep Space (uVeilReveal = 0 before Gargantua) -> Living Neural Veil Cosmos (uVeilReveal = 1 after crossing!)
+  float vt = uVeilTime;
+  float rev = clamp(uVeilReveal, 0.0, 1.0);
+  vec3 deepSpace = mix(vec3(0.007, 0.011, 0.028), vec3(0.002, 0.004, 0.012), uv.y);
+  vec3 veilSpace = mix(vec3(0.02, 0.03, 0.09), vec3(0.01, 0.014, 0.04), uv.y);
+  vec3 col = mix(deepSpace, veilSpace, rev);
 
-  // Crisp pinprick cosmic starfield
+  // Crisp pinprick cosmic starfield (brighter & starker in cold Deep Space; twinkle freezes in Photon Frame!)
   vec2 sg = floor(uv * vec2(560.0, 315.0));
   float st = hash(sg);
-  if (st > 0.9965) {
-    float tw = 0.55 + 0.45 * sin(uTime * 3.0 + st * 90.0);
-    col += vec3(0.88, 0.94, 1.0) * tw * 0.72;
+  if (st > 0.9962) {
+    float tw = 0.55 + 0.45 * sin(vt * 3.0 + st * 90.0);
+    col += vec3(0.88, 0.94, 1.0) * tw * mix(0.95, 0.72, rev);
   }
 
-  // Flowing Aurora curtains
-  vec2 p = vec2(uv.x * 3.0 - uTime * 0.12, uv.y * 2.0);
-  float n = fbm(p + vec2(0.0, fbm(p * 1.4 + uTime * 0.08)));
-  float curtain = smoothstep(0.38, 0.84, n) * smoothstep(0.14, 0.72, uv.y) * smoothstep(1.0, 0.55, uv.y);
-  vec3 aCol = mix(vec3(0.12, 0.84, 0.92), vec3(0.62, 0.28, 0.95), smoothstep(0.2, 0.8, uv.x));
-  aCol = mix(aCol, vec3(1.0, 0.68, 0.35), uBass * 0.45);
-  col += aCol * curtain * (0.48 + uBass * 0.55);
+  // Subtle cortical / neural-constellation filaments connecting distant stars (revealed inside The Veil!)
+  if (rev > 0.005) {
+    vec2 nUv = vec2(uv.x * 9.5 - vt * 0.04, uv.y * 5.4);
+    float nf = fbm(nUv);
+    float ridge = 1.0 - abs(nf * 2.0 - 1.0);
+    float synapse = pow(clamp(ridge, 0.0, 1.0), 10.0);
+    col += vec3(0.24, 0.58, 0.82) * synapse * (0.14 + uBass * 0.1) * (1.0 - uVeilXray * 0.5) * rev;
 
-  // Soft cosmic aperture glow behind The Veil
-  vec2 core = vec2(0.68, 0.54);
-  float dist = length((uv - core) * vec2(1.77, 1.0));
-  col += vec3(0.45, 0.85, 1.0) * exp(-dist * 4.5) * (0.35 + uBass * 0.3);
+    // Flowing Aurora curtains (freezes mid-ripple when holding SHIFT!)
+    vec2 p = vec2(uv.x * 3.0 - vt * 0.12, uv.y * 2.0);
+    float n = fbm(p + vec2(0.0, fbm(p * 1.4 + vt * 0.08)));
+    float curtain = smoothstep(0.38, 0.84, n) * smoothstep(0.14, 0.72, uv.y) * smoothstep(1.0, 0.55, uv.y);
+    vec3 aCol = mix(vec3(0.12, 0.84, 0.92), vec3(0.62, 0.28, 0.95), smoothstep(0.2, 0.8, uv.x));
+    aCol = mix(aCol, vec3(1.0, 0.68, 0.35), uBass * 0.45);
+    col += aCol * curtain * (0.46 + uBass * 0.5) * (1.0 - uVeilXray * 0.38) * rev;
+
+    // Soft cosmic aperture glow behind The Veil
+    vec2 core = vec2(0.68, 0.54);
+    float dist = length((uv - core) * vec2(1.77, 1.0));
+    col += vec3(0.45, 0.85, 1.0) * exp(-dist * 4.5) * (0.32 + uBass * 0.28) * rev;
+  }
 
   // Chrono-Dilate serene cyan-violet stillness tint
-  col = mix(col, vec3(0.14, 0.36, 0.56) * (0.45 + dot(col, vec3(0.33))), uChrono * 0.52);
+  col = mix(col, vec3(0.12, 0.32, 0.52) * (0.45 + dot(col, vec3(0.33))), uChrono * 0.48);
+
+  // Phase 5.3+ X-RAY REALITY REVEAL: holding SHIFT turns the stars translucent, revealing ghostly
+  // 1974 oscilloscope green, 1987 PCB gold traces & 1998 wireframe grid layered underneath the cosmos!
+  if (uVeilXray > 0.005) {
+    vec3 era1Ghost = renderEra1(uv) * 1.45;
+    vec3 era2Ghost = renderEra2PCB(uv) * 0.85;
+    float wave74 = 0.5 + 0.04 * sin(uv.x * 30.0 + uTime * 5.0);
+    float oscLine = smoothstep(0.006, 0.0, abs(uv.y - wave74));
+    vec2 wGrid = abs(fract(uv * vec2(26.0, 15.0)) - 0.5);
+    float wire98 = smoothstep(0.03, 0.0, min(wGrid.x, wGrid.y)) * 0.14;
+    vec3 xrayLayer = era1Ghost + era2Ghost * 0.6 + vec3(0.18, 0.95, 0.46) * oscLine * 0.34 + vec3(0.1, 0.72, 0.95) * wire98;
+    col = mix(col, col * 0.58 + xrayLayer, uVeilXray * 0.78);
+  }
   return col;
 }
 

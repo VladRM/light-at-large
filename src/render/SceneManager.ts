@@ -86,15 +86,32 @@ export class SceneManager {
   private lastTime = 0;
   private checkpointFlags: THREE.Mesh[] = [];
 
-  // What this frame's item updates report back (Ch IV aperture: strongest camera focus / crossing flare).
+  // What this frame's item updates report back (Ch IV aperture & Ch V Gargantua Event Horizon).
   private itemOut: ItemFrameContext['out'] = {
     irisFocus: 0,
     irisFocusPos: new THREE.Vector3(),
     irisFlare: 0,
-    irisFlarePos: new THREE.Vector3()
+    irisFlarePos: new THREE.Vector3(),
+    singularityFocus: 0,
+    singularityLens: 0,
+    singularityPull: 0,
+    singularityEscape: 0,
+    singularityDive: 0,
+    singularityDivePhase: 0,
+    singularityReveal: 1,
+    singularityAstrolabe: 1,
+    hasSingularity: false,
+    singularityPos: new THREE.Vector3()
   };
   private irisFlareNdc = new THREE.Vector3();
+  private gravityWellNdc = new THREE.Vector3();
   private camDir = new THREE.Vector3();
+
+  /** Smoothed Ch V shader envelopes (Photon Frame stillness, Phase 5.3 X-Ray, Surrender ∞ & 1974 Rift Crack). */
+  private chronoBlend = 0;
+  private chronoInfBlend = 0;
+  private veilXrayBlend = 0;
+  private veilCrackBlend = 0;
 
   public riftSplitX = 0.16;
 
@@ -123,9 +140,12 @@ export class SceneManager {
       fragmentShader: SKY_FRAGMENT,
       uniforms: {
         uTime: { value: 0 },
+        uVeilTime: { value: 0 },
         uEra: { value: 1 },
         uBass: { value: 0 },
         uChrono: { value: 0 },
+        uVeilReveal: { value: 1 },
+        uVeilXray: { value: 0 },
         uQuantumRetro: { value: 0 },
         uEpilogue: { value: 0 }
       },
@@ -157,7 +177,7 @@ export class SceneManager {
     );
 
     // Creation order below matches the scene's original build order (object ids break transparent-sort ties).
-    this.hero = new HeroVisual(this.scene, this.waveRibbon, this.particles);
+    this.hero = new HeroVisual(this.scene, this.waveRibbon, this.particles, this.pulses, this.screen);
     this.twin = new TwinRenderer(this.scene);
 
     // Full-Circle Epilogue 1974 Phosphor Pixel in Infinite Cosmos!
@@ -254,14 +274,23 @@ export class SceneManager {
   }
 
   public resetTrails(): void {
-    for (const v of this.visuals) v.iris?.reset();
+    for (const v of this.visuals) {
+      v.iris?.reset();
+      v.singularity?.reset();
+    }
     this.waveRibbon.reset();
     this.twin.reset();
+    this.hero.resetSingularityFx();
     this.eventFx.collapseWho = null;
     this.particles.clear();
     this.pulses.clear();
     this.portalFx.clear();
     this.camRig.resetBlends();
+    this.chronoBlend = 0;
+    this.chronoInfBlend = 0;
+    this.veilXrayBlend = 0;
+    this.veilCrackBlend = 0;
+    this.veil.reset(3);
   }
 
   public snapCamera(
@@ -271,9 +300,12 @@ export class SceneManager {
     visualEra: EraId,
     progress: number,
     inCorridor3D = false,
-    mirrorActive = false
+    mirrorActive = false,
+    veilMembranesLeft?: number,
+    horizonRoll = 0
   ): void {
-    this.camRig.snap(heroX, heroY, heroZ, visualEra, progress, inCorridor3D, mirrorActive, this.features);
+    this.camRig.snap(heroX, heroY, heroZ, visualEra, progress, inCorridor3D, mirrorActive, this.features, horizonRoll);
+    if (veilMembranesLeft !== undefined) this.veil.reset(veilMembranesLeft);
   }
 
   // ---- chapter exit: drawn into the final portal (PortalFx) -----------------------------------------
@@ -344,6 +376,10 @@ export class SceneManager {
     this.particles.clear();
     this.pulses.clear();
     this.camRig.resetBlends();
+    this.chronoBlend = 0;
+    this.chronoInfBlend = 0;
+    this.veilXrayBlend = 0;
+    this.veilCrackBlend = 0;
     this.chamberInterferenceMat = null;
 
     const ctx: ItemBuildContext = {
@@ -417,8 +453,20 @@ export class SceneManager {
     this.portalFx.update(dt, time, hero);
     const collapseWho = this.eventFx.collapseWho;
 
-    // 1. Hero: Particle Square OR Uncollapsed Wave Ribbon!
-    this.hero.update(f, this.features, collapseWho, this.portalFx);
+    // 1. Dynamic Item Updates (first so Gargantua pull/escape/core state is current for HeroVisual & CameraRig)
+    this.updateItems(f);
+
+    // 2. Hero: Particle Square OR Uncollapsed Wave Ribbon (+ Gargantua tug / spaghettification / relativistic escape)
+    const singHero = this.itemOut.hasSingularity
+      ? {
+          coreX: this.itemOut.singularityPos.x,
+          coreY: this.itemOut.singularityPos.y,
+          coreZ: -1.85,
+          pull: this.itemOut.singularityPull,
+          escape: this.itemOut.singularityEscape
+        }
+      : undefined;
+    this.hero.update(f, this.features, collapseWho, this.portalFx, singHero);
 
     tickCh3Trap(time);
 
@@ -429,10 +477,10 @@ export class SceneManager {
     }
     this.pulses.update(dt);
 
-    // 2. Echo Twin (Ch IV): lives under the glass at the hero's x.
+    // 3. Echo Twin (Ch IV): lives under the glass at the hero's x.
     this.twin.update(f, this.features.mirror, this.secPerBeat, collapseWho, this.portalFx);
 
-    // 3. Best-run Ghost
+    // 4. Best-run Ghost
     const ghost = f.ghost;
     if (ghost && hero.alive && visualEra >= 2) {
       this.ghostMesh.visible = true;
@@ -442,11 +490,8 @@ export class SceneManager {
       this.ghostMesh.visible = false;
     }
 
-    // 4. Dynamic Item Updates
-    this.updateItems(f);
-
     // 5. Dynamic Camera Rig
-    this.camRig.update(f, this.features, this.itemOut, this.portalFx);
+    this.camRig.update(f, this.features, this.itemOut, this.portalFx, collapseWho);
 
     const camDir = this.camDir;
     this.camera.getWorldDirection(camDir);
@@ -455,9 +500,25 @@ export class SceneManager {
     this.skyMesh.scale.set(2.2, 2.2, 1);
 
     this.skyMat.uniforms.uTime.value = time;
+    this.skyMat.uniforms.uVeilTime.value = this.features.veil ? hero.veilTime : time;
     this.skyMat.uniforms.uEra.value = visualEra;
     this.skyMat.uniforms.uBass.value = spectrum.bass;
-    this.skyMat.uniforms.uChrono.value = hero.chronoActive ? 1.0 : 0.0;
+
+    // Smooth Ch V Photon Frame, X-Ray Reality (after Ring 2 shatters), Surrender ∞ & 1974 CRT Crack
+    const targetChrono = hero.chronoActive ? 1.0 : 0.0;
+    this.chronoBlend += (targetChrono - this.chronoBlend) * Math.min(1, dt * 14);
+    const targetInf = hero.chronoInfinite ? 1.0 : 0.0;
+    this.chronoInfBlend += (targetInf - this.chronoInfBlend) * Math.min(1, dt * 8);
+    const targetXray = this.features.veil && f.veilMembranesLeft <= 1 && hero.chronoActive ? 1.0 : 0.0;
+    this.veilXrayBlend += (targetXray - this.veilXrayBlend) * Math.min(1, dt * 7);
+    const targetCrack = this.features.veil && hero.surrenderPassed ? 1.0 : 0.0;
+    this.veilCrackBlend += (targetCrack - this.veilCrackBlend) * Math.min(1, dt * 3.4);
+
+    const veilReveal = this.itemOut.hasSingularity ? this.itemOut.singularityReveal : 1.0;
+    const astrolabeReveal = this.itemOut.hasSingularity ? this.itemOut.singularityAstrolabe : 1.0;
+    this.skyMat.uniforms.uChrono.value = this.chronoBlend;
+    this.skyMat.uniforms.uVeilReveal.value = veilReveal;
+    this.skyMat.uniforms.uVeilXray.value = this.veilXrayBlend;
     this.skyMat.uniforms.uQuantumRetro.value = hero.quantumPhase === 'retro' ? 1.0 : 0.0;
 
     // 6. Environment, Dissolving Veil Iris & Particles
@@ -465,17 +526,29 @@ export class SceneManager {
       visualEra,
       this.features,
       hero.x,
-      time,
+      this.features.veil ? hero.veilTime : time,
       spectrum,
       hero.inCorridor3D || this.camRig.corridorBlend > 0.04,
       hero.waveForm || hero.gravityDir === -1,
       false,
       hero.busLayer,
       hero.corridorZOffset,
-      this.features.mirror ? this.camRig.mirrorBlend : 0
+      this.features.mirror ? this.camRig.mirrorBlend : 0,
+      astrolabeReveal
     );
-    this.veil.update(dt, time, hero.x, spectrum.bass, f.veilMembranesLeft, this.features.veil && progress > 0.1);
-    this.particles.update(dt * hero.timeScale);
+    this.veil.update(
+      dt,
+      time,
+      hero.veilTime,
+      hero.x,
+      spectrum.bass,
+      progress,
+      f.veilMembranesLeft,
+      hero.chronoActive,
+      this.features.veil && progress > 0.04,
+      astrolabeReveal
+    );
+    this.particles.update(dt * (hero.chronoActive && this.features.veil ? 0.12 : hero.timeScale));
 
     // 7. Ch VI Quantum Rift Split Sweep: tracks the quantum phase, so it follows the chapter (the post shader only
     // draws the split in the era-6 skin; the tilt applies in any skin).
@@ -496,15 +569,18 @@ export class SceneManager {
     this.screen.flash = Math.max(0, this.screen.flash - dt * 2.4);
     this.screen.shake = Math.max(0, this.screen.shake - dt * 2.2);
 
-    // Ch IV aperture crossing: warm anamorphic lens flare anchored on the pupil's screen position.
+    // Ch IV / Ch V monumental aperture crossing: anamorphic lens flare anchored on the aperture's screen position.
     let lensFlare = 0;
+    let flareTint: THREE.Color | undefined;
     const flareNdc = this.irisFlareNdc;
     if (this.itemOut.irisFlare > 0.001) {
       flareNdc.copy(this.itemOut.irisFlarePos).project(this.camera);
-      if (flareNdc.z < 1) lensFlare = this.itemOut.irisFlare;
+      if (flareNdc.z < 1) {
+        lensFlare = this.itemOut.irisFlare;
+        flareTint = this.itemOut.irisFlareTint;
+      }
     }
     // Chapter exit release: the same lens flare, tinted to the portal's accent, at the portal centre.
-    let flareTint: THREE.Color | undefined;
     const exitFlare = this.portalFx.flare;
     if (exitFlare > 0.001 && exitFlare > lensFlare) {
       flareNdc.copy(this.portalFx.flarePos).project(this.camera);
@@ -514,12 +590,29 @@ export class SceneManager {
       }
     }
 
+    // Ch V Opening Gargantua: project the black hole centre into screen UV for Einstein lensing & dive ring.
+    let gravityWellStrength = 0;
+    const gwNdc = this.gravityWellNdc;
+    if (this.itemOut.singularityLens > 0.002 || this.itemOut.singularityDive > 0.002) {
+      gwNdc.copy(this.itemOut.singularityPos).project(this.camera);
+      if (gwNdc.z < 1) {
+        gravityWellStrength = this.itemOut.singularityLens;
+      }
+    }
+
     this.post.render(this.scene, this.camera, {
       time,
       era: visualEra,
       bass: spectrum.bass,
       progress,
-      chrono: hero.chronoActive ? 1.0 : 0.0,
+      chrono: this.chronoBlend,
+      chronoInfinite: this.chronoInfBlend,
+      veilRiftCrack: this.veilCrackBlend,
+      gravityWellX: gwNdc.x * 0.5 + 0.5,
+      gravityWellY: gwNdc.y * 0.5 + 0.5,
+      gravityWellStrength,
+      horizonDive: this.itemOut.singularityDive,
+      horizonDivePhase: this.itemOut.singularityDivePhase,
       flash: this.screen.flash,
       riftSplitX: this.riftSplitX,
       viewportTilt,
@@ -535,7 +628,7 @@ export class SceneManager {
     this.hero.hide(time);
     this.twin.hide(time);
     this.ghostMesh.visible = false;
-    this.veil.update(dt, time, 0, spectrum.bass, 0, false);
+    this.veil.update(dt, time, time, 0, spectrum.bass, 1, 0, false, false);
 
     this.camRig.epilogue();
 
@@ -551,6 +644,9 @@ export class SceneManager {
     this.skyMesh.scale.set(2.2, 2.2, 1);
 
     this.skyMat.uniforms.uTime.value = time;
+    this.skyMat.uniforms.uVeilTime.value = time;
+    this.skyMat.uniforms.uVeilReveal.value = 1.0;
+    this.skyMat.uniforms.uVeilXray.value = 0.0;
     this.skyMat.uniforms.uEpilogue.value = 1.0;
     this.skyMat.uniforms.uBass.value = 0.2;
 
@@ -579,6 +675,16 @@ export class SceneManager {
     const beats = musicTime / this.secPerBeat;
     this.itemOut.irisFocus = 0;
     this.itemOut.irisFlare = 0;
+    this.itemOut.irisFlareTint = undefined;
+    this.itemOut.singularityFocus = 0;
+    this.itemOut.singularityLens = 0;
+    this.itemOut.singularityPull = 0;
+    this.itemOut.singularityEscape = 0;
+    this.itemOut.singularityDive = 0;
+    this.itemOut.singularityDivePhase = 0;
+    this.itemOut.singularityReveal = 1;
+    this.itemOut.singularityAstrolabe = 1;
+    this.itemOut.hasSingularity = false;
     const exitVisual = this.portalFx.visual;
     const frame: ItemFrameContext = {
       dt: f.dt,

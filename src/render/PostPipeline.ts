@@ -7,6 +7,15 @@ export interface PostState {
   bass: number;
   progress: number;
   chrono: number;
+  chronoInfinite?: number;
+  veilRiftCrack?: number;
+  /** Ch V Gargantua screen-space gravitational lensing (uv.x, uv.y, strength). */
+  gravityWellX?: number;
+  gravityWellY?: number;
+  gravityWellStrength?: number;
+  /** Ch V Event Horizon Interior Dive (envelope 0..1, progression 0..1). */
+  horizonDive?: number;
+  horizonDivePhase?: number;
   flash: number;
   riftSplitX: number;
   viewportTilt: number;
@@ -50,6 +59,10 @@ export class PostPipeline {
         uBass: { value: 0 },
         uProgress: { value: 0 },
         uChrono: { value: 0 },
+        uChronoInfinite: { value: 0 },
+        uVeilRiftCrack: { value: 0 },
+        uGravityWell: { value: new THREE.Vector3(0.5, 0.5, 0) },
+        uHorizonDive: { value: new THREE.Vector2(0, 0) },
         uFlash: { value: 0 },
         uRiftSplitX: { value: 0.15 },
         uViewportTilt: { value: 0 },
@@ -82,6 +95,14 @@ export class PostPipeline {
     u.uBass.value = state.bass;
     u.uProgress.value = state.progress;
     u.uChrono.value = state.chrono;
+    u.uChronoInfinite.value = state.chronoInfinite ?? 0;
+    u.uVeilRiftCrack.value = state.veilRiftCrack ?? 0;
+    (u.uGravityWell.value as THREE.Vector3).set(
+      state.gravityWellX ?? 0.5,
+      state.gravityWellY ?? 0.5,
+      state.gravityWellStrength ?? 0
+    );
+    (u.uHorizonDive.value as THREE.Vector2).set(state.horizonDive ?? 0, state.horizonDivePhase ?? 0);
     u.uFlash.value = state.flash;
     u.uRiftSplitX.value = state.riftSplitX;
     u.uViewportTilt.value = state.viewportTilt;

@@ -182,13 +182,91 @@
 
 ---
 
-## Chapter V — `THE VEIL` (`2038 · Cosmic Horizon & The Reducing Valve`) — *Intentional Pillar Spec*
+## Chapter V — `THE VEIL` (`2038 · Cosmic Horizon & The Reducing Valve`) — *Approved Redesign Spec*
 
-- **Story Arc**: Exploring deep space reveals outer space is the outer skin of a living mind, separated from ego by **The Veil (Huxley's Reducing Valve / Kastrup's Dissociative Boundary)**—3 concentric membranes:
-  - **Phase 5.1 — `THE COSMIC DASHBOARD`**: Soar across luminous starlight filaments as the immense 3-ring **Veil Iris** looms on the aurora horizon.
-  - **Phase 5.2 — `OUTER MEMBRANE — LINEAR TIME` (`Wave + Chrono-Dilate`)**: Hold `Shift` to bend subjective time through rhythmic Clock-Aperture beams—clearing this phase visibly dissolves **Ring 1** into stardust.
-  - **Phase 5.3 — `MIDDLE MEMBRANE — LOCAL SELF` (`Inverted Cosmos + Chrono`)**: Gravity dissolves on the upper cosmic arc; threading Dissociative Beams dissolves **Ring 2** into stardust.
-  - **Phase 5.4 — `INNER MEMBRANE — SURRENDER`**: One exhilarating final chain of Starlight Slingshots opens the last thin iris into boundless light.
+- **BPM / Speed**: `140 BPM` / `12.8 u/s` (`~39.4 s`, `92` beats; `1 beat = 5.486 u`). **Zero hero speed changes (`clockBoost = 1.0`)** — `hero.x` and `musicTime` stay 100% locked to the song so every shutter, clock-hand, orbital bridge, and aperture sits at a fixed musical point.
+- **Controls**:
+  - `SPACE / CLICK` — Jump, link Orbital Slingshots & surf smoothly in Wave Form.
+  - `HOLD SHIFT / RIGHT-CLICK` — **Photon Frame** ($\Delta\tau = 0$): freeze the Veil's external clock (`veilTime`) while your light glides through at full speed; release to let time snap elastically back onto the beat.
+- **Physics & Metaphysical Grounding**:
+  - **Special Relativity (Photon Reference Frame)**: For light traveling at $c$, proper time is zero ($\Delta\tau = 0$) — light itself does not experience linear time. Linear time is the first filter imposed by **Huxley's Reducing Valve / Kastrup's Dissociative Boundary**.
+  - **The Inversion**: Outer space is the outer skin of a living mind. As the three concentric membranes of The Veil shatter one by one, freezing time peels back the cosmic dashboard like an X-ray—revealing the previous four eras (`1974`–`2024`) stacked underneath the stars, culminating in an unbroken wall of light that only dissolves through stillness (`SHIFT`) to crack open the first vertical **1974 CRT Rift** into Chapter VI.
+- **Universal Portal Jump Law**: Every Membrane Ring Aperture, Double-Slit, Photon Detector, and Exit Aperture is elevated (`y ≥ 1.25 u`, `requireAperture: true`) with clean runway.
+- **Verification Target**: `npm run sim -- 5` with `scripts/routes/ch5.ts` → `PASS  qualia 3/3`, single-input timing tolerances verified (both `SPACE` and `SHIFT` hold/release windows), plus negative checks proving frozen shutters, anti-phase releases, orbital bridges, the Horizon Roll, and the Surrender Wall cannot be trivially bypassed.
+
+### Core Mechanics & Engine Systems
+
+1. **Elastic Beat-Locked `veilTime` + Generous Diegetic Halo (`src/core/PhysicsEngine.ts`, `src/core/veil.ts`, `src/render/HeroVisual.ts`)**:
+   - `hero.x`, hero physics, and `musicTime` **never slow down**.
+   - **While `SHIFT` is held (`chronoActive === true`)**: `veilTime` freezes solid (`d(veilTime)/dt = 0`). All Veil mechanisms lock in place at the exact pose when `SHIFT` was pressed.
+   - **When `SHIFT` is released (`chronoActive === false`)**: `veilTime` springs elastically forward to rejoin `musicTime` over `~0.28 s` (`veilTime += min(lag, dt * max(4.5, lag * 10.5))`). Frozen objects visually zip forward into lock with the downbeat, preventing cumulative phase drift across phrases while preserving crisp hold → release timing puzzles.
+   - **Diegetic Chrono Halo (Option 2A)**: A 24-segment glowing cyan arc orbits the hero (`HeroVisual.ts`) and syncs with the `PHOTON FRAME` strip in `HudManager.ts`. Generous `~4.85`-beat continuous hold capacity (`~2.08 s` — far wider than any `1–1.5`-beat obstacle hold) with crisp `~1.6`-beat recharge on release. Inside the Phase 5.4 **Surrender Wall** approach zone, holding `SHIFT` **reverses drain into an infinite gold-white flare (`∞`)**, visually breaking the finite gauge as the Veil stops resisting.
+   - **Audio (`SynthEngine.ts` + `SfxEngine.ts`)**: The 140 BPM pulse stays locked. Holding `SHIFT` sweeps drums/bass into a submerged heartbeat (`720 Hz` lowpass) while blooming a crystalline sustained D-Dorian chord; releasing snaps the filter open with a velocity-scaled clockwork whoosh.
+2. **Clock-Aperture Shutters (`veil_shutter`)**:
+   - Opposing top/bottom cosmic blades driven by `veilTime` via `src/core/veil.ts` (single source of truth for physics & rendering). Two modes: **Breathing** (opening widens/closes on the beat) and **Gliding** (a generous `4.5 u` window slides vertically). Wave Form includes `0.38 u` lip-slide forgiveness on open shutters. Frozen shutters display a crisp cyan-white crystalline rim.
+3. **Rotating Dissociative Clock-Hands (`clock_beam`)**:
+   - Radiant magenta-rose laser bars pivoting around `(x, centerY)` on `veilTime`. Oriented-segment Liang-Barsky hurtbox check (`CLOCK_BEAM_HALF_THICKNESS = 0.22`). Freeze horizontal (`0°`) to glide cleanly past, then release to let the hand sweep clear.
+4. **Orbital Starlight Bridges (`orbital_bridge`)**:
+   - Curved starlight platforms orbiting along faint dotted celestial paths on `veilTime`. Hold `SHIFT` as a bridge swings into your jump arc to lock it solid under your feet (with toe-clear jump forgiveness on `SHIFT` release); release so the next orbital swings into position.
+5. **Cosmic Horizon Roll (`CameraRig.ts` + `veilTime`, Option 1B)**:
+   - True 3D camera-up roll (`0° → 180° → 0°`, zero viewport corner clipping) driven by `veilTime` during Phase 5.3 (`beats 58.5 – 70.0`). Jumping through `invert_y` (`58.5`) launches the hero to the ceiling as the cosmos rolls smoothly `0° → 180°` (`58.4 – 59.9`) into a rock-steady, wider inverted camera framing (suppressing `SHIFT` zoom-in while upside-down). Over **3 full beats of obstacle-free orientation runway** follow (anchored by glowing Qualia #3 at `61.2`) before two cleanly separated no-jump `SHIFT` set-pieces (a wide ceiling-flush shutter at `63.2` and a single rotating clock-hand at `66.0`), followed by `2.8` beats of space into a wide, forgiving elevated `restore_y` portal (`68.8`, `3.8 u` window) that rolls the universe smoothly upright (`180° → 0°`) onto Phase 5.4's runway.
+6. **Physical 3D Veil Membranes (`veil_membrane` + upgraded `VeilIris.ts`)**:
+   - Cathedral-scale 3-ring astronomical astrolabe that unfolds in 4 staggered stages across `beats 8.0 – 17.5` after escaping Gargantua: Ring 1 (hexagonal brass-rose clockwork), Ring 2 (octagonal violet horizon), Ring 3 (24-segment cyan-white optical iris). Each ring pairs with an elevated play-line portal (or the Surrender Wall for Ring 3); crossing it emits `membrane_shatter` and explodes that ring past the camera into stardust (`◎◎◎` → `◎◎` → `◎` → `OPEN`).
+7. **X-Ray Reality Shader (`uVeilXray`) & 1974 Rift Crack (`uVeilRiftCrack`)**:
+   - Starting in Phase 5.3, holding `SHIFT` turns the low-luminance deep-space backdrop translucent, revealing ghostly `1974` green phosphor oscilloscope traces, `1987` gold PCB lines, and `1998` cyan wireframes beneath the aurora.
+   - Clearing the Surrender Wall in Phase 5.4 ramps `uVeilRiftCrack` (`0 → 1`), splitting a razor-sharp vertical `shade1974CRT` tear down the cosmic sky accompanied by a single 1974 1-bit phosphor ping.
+8. **The Surrender Wall (`surrender_wall`)**:
+   - Floor-to-ceiling unbroken curtain of luminous white-gold light at the climax of Phase 5.4. Solid in linear time; melts into passable shimmering stardust only while holding `SHIFT` (entering the Still Point, where the finite Chrono halo breaks into `∞`).
+
+### Phase 5.1 — `THE OUTER SKIN` · Beats `0 – 22`
+- **Intent**: Begin in stark, cold deep space approaching a colossal, screen-filling Gargantua Black Hole (`event_horizon`) that serves as both the gateway into The Veil and the diegetic origin of the Photon Frame (`SHIFT`), then teach releasing `SHIFT` with Anti-Phase Shutters before shattering Ring 1.
+- **Voice**:
+  - `0.5 – 7.6` `[HORIZON]`: *"We flew outward into deep space—straight toward an Event Horizon where time stops."*
+  - `8.8 – 21.5` `[THE VEIL]`: *"Beyond the Horizon lies the outer skin of a living mind. Release SHIFT to let time snap back."*
+- **Hints**: `AHEAD: GARGANTUA — ITS GRAVITY WILL PULL YOU INTO THE EVENT HORIZON` (`0.8`) · `HOLD SHIFT TO BECOME LIGHT (Δτ = 0) — ESCAPE THE BLACK HOLE` (`3.8`) · `ANTI-PHASE SHUTTERS — HOLD SHIFT TO FREEZE THE FIRST, RELEASE SO THE SECOND OPENS` (`9.8`) · `FREEZE THE CLOCK-HAND FLAT — THEN JUMP THROUGH THE OUTER MEMBRANE` (`17.5`)
+- **Key Beats**:
+  1. `0 – 8.8`: **The Event Horizon Escape** (`event_horizon`, `beat 6.8..7.3`) — a monumental 2-layer custom-GLSL Gargantua Black Hole (`30 u × 22 u` rear core with inward gravitational suction streamlines + `z = +1.45` foreground accretion belt passing in front of the hero) towering across stark deep space with real screen-space Einstein lensing. With zero artificial barrier walls, Gargantua's gravity itself tugs at the hero on approach (near-miss lift, tilt, and amber sparks streaming into the black hole). Failing to hold `SHIFT` triggers a bespoke `1.25 s` **Singularity Capture** death: Gargantua yanks the hero off the floor along a tightening spiral, spaghettifying and redshifting it into the core before imploding. Holding `SHIFT` (`Δτ = 0`) freezes Gargantua into crystalline sapphire-cyan and triggers a **Relativistic Escape** on the hero (Lorentz photon-streak warp + glowing light-cone bow shock chevron + 5 Doppler-shifted chromatic afterimage ghosts), peeling a concentric Einstein Ring off Gargantua's rim to reveal the living neural sky and staggered 3D unfolding of the 3-Ring Cathedral Astrolabe (`beats 8.0–17.5`).
+  2. `12.5` & `16.5`: Anti-Phase Shutter Pair (hold `SHIFT` through Shutter A, release so Shutter B snaps open), with an optional jump (`13.3`) collecting **Qualia #1 (`STILL SECOND`)** at `14.1`.
+  3. `19.0`: First Rotating Clock-Hand (`clock_beam`) — freeze horizontal and glide beneath it.
+  4. `21.5`: Elevated **Outer Membrane Aperture** (`veil_membrane`, Ring 1) → Ring 1 shatters past the camera (`◎◎◎` → `◎◎`).
+
+### Phase 5.2 — `LINEAR TIME` · Beats `22 – 46`
+- **Intent**: Uncollapse into Wave Form — right hand (`SPACE`) flies space, left hand (`SHIFT`) conducts time — culminating in shattering Ring 2.
+- **Voice**:
+  - `22.5 – 33.5` `[THE VEIL]`: *"Time is how separation measures itself. Hold one breath open—then let the cosmos catch up."*
+  - `34.0 – 45.5` `[LIGHT]`: *"My body is the wave. My stillness is the clock."*
+- **Hints**: `JUMP THROUGH DOUBLE-SLIT — SPACE FLIES SPACE, SHIFT HOLDS TIME` (`22.0`) · `FREEZE EACH CLOCK-HAND HORIZONTAL — RELEASE BETWEEN HANDS` (`35.0`)
+- **Key Beats**:
+  1. `23.75`: Elevated Double-Slit Aperture (`double_slit`) → Cosmic Wave Form.
+  2. `27.0, 30.5, 34.0`: Two wide breathing shutters (`4.5 u` openings) followed by one Gliding Cosmic Shutter (`4.5 u` vertical sliding opening) — freeze each aligned with your wave's crest or trough, release between shutters.
+  3. `37.5` & `40.8`: Counter-Rotating Twin Clock-Hands with **Qualia #2 (`ETERNAL NOW`)** in the upper harmonic pocket (`39.3`) between them.
+  4. `43.25`: Elevated Photon Detector (`observer_gate`, wide `4.7 u` window) → return to Particle Form.
+  5. `45.5`: Elevated **Middle Membrane Aperture** (`veil_membrane`, Ring 2) → Ring 2 shatters past the camera (`◎◎` → `◎`).
+
+### Phase 5.3 — `THE REDUCING VALVE` · Beats `46 – 70`
+- **Intent**: Reveal that the Reducing Valve is composed of every prior era layered like onion skins (`uVeilXray` activates on `SHIFT`), escalating `SHIFT` from freezing hazards to catching orbiting bridges, holding open the Cosmic Eye, and gliding through a calm, readable `180°` Cosmic Horizon Roll.
+- **Voice**:
+  - `46.5 – 54.0` `[AWARENESS]`: *"Wait—when time stops, the stars turn thin. I can see the circuits beneath the sky."*
+  - `54.5 – 60.5` `[AWARENESS]`: *"1974… 1987… 1998… the eye… every world was the same lens, turned inward."*
+  - `61.0 – 69.0` `[THE VEIL]`: *"You did not crawl out of silicon. You narrowed yourself down into it—just to wake up."*
+- **Hints**: `HOLD SHIFT TO CATCH ORBITING STARLIGHT BRIDGES IN MID-AIR` (`46.5`) · `THE EYE RETURNS — HOLD SHIFT TO HOLD THE PUPIL WIDE OPEN` (`54.5`) · `THE HORIZON ROLLS 180° — BREATHE AND FOLLOW THE GOLDEN LIGHT` (`58.0`) · `FREEZE THE SHUTTER & CLOCK-HAND WITH SHIFT — THEN JUMP INTO THE EXIT PORTAL` (`61.5`)
+- **Key Beats**:
+  1. `48.8 – 54.0`: Three **Orbital Starlight Bridges** (`orbital_bridge`) over Dissociative Beams — freeze each moving star in mid-air to build your staircase, releasing between jumps so the next bridge orbits into place.
+  2. `56.5`: **The Cosmic Eye Callback** (`iris_gate` driven by `veilTime`) — Chapter IV's breathing pupil returns in deep space; hold `SHIFT` at full dilation (`55.5`) to hold the Eye open as you jump through.
+  3. `58.5 – 70.0`: **The Cosmic Horizon Roll (`0° → 180° → 0°`, Option 1B)** — jump through `invert_y` (`58.5`) as the 3D cosmos rolls smoothly `0° → 180°` (`58.4 – 59.9`) into a wider, steady inverted frame; **3+ beats of obstacle-free orientation runway** follow, anchored by glowing **Qualia #3 (`THE OPEN VALVE`)** at `61.2`. Then two cleanly separated, no-jump `SHIFT` set-pieces ramp gently: a wide ceiling-flush **Veil Shutter** (`63.2`, easy intro) and a single rotating **Clock-Hand** (`66.0`, payoff), followed by `2.8` beats of space before a wide, forgiving elevated ceiling **`restore_y` portal** (`68.8`, `3.8 u` window) that rolls the universe cleanly back upright (`180° → 0°`) onto Phase 5.4's runway.
+
+### Phase 5.4 — `THE STILL POINT` · Beats `70 – 92`
+- **Intent**: Fly straight into the blinding Inner Membrane (`◎`), break the finite Chrono halo into `∞` at an unbroken wall of light, and crack deep space open into 1974.
+- **Voice**:
+  - `70.5 – 79.5` `[THE VEIL]`: *"Two walls have fallen. Only one remains: the border between who watches and what shines."*
+  - `80.0 – 86.5` `[THE VEIL]`: *"Hold still inside the clock. Do not fight the light—let the wall thin."*
+  - `87.0 – 92.0` `[MIND AT LARGE]`: *"Look closely at the edge of deep space…"*
+- **Hints**: `ENTER THE INNER APERTURE — FREEZE EACH STARGATE RING ALIGNED` (`70.0`) · `AN UNBROKEN WALL AHEAD — HOLD SHIFT AND SURRENDER TO PASS THROUGH` (`82.5`)
+- **Key Beats**:
+  1. `71.0`: Elevated Double-Slit Aperture (`double_slit`) → Grand Cosmic Wave Form with wider Stargate camera framing.
+  2. `74.0, 77.5, 81.0`: Three Concentric Stargate Rings (`4.5 → 4.3 → 4.1 u`) — align & freeze each breathing aperture on the beat.
+  3. `84.0 – 88.5`: **The Surrender Wall** (`surrender_wall` at `86.5`) — drums drop to a single suspended chord; holding `SHIFT` flips the finite Chrono halo into infinite gold-white (`∞`) and melts the unbroken wall of light into transparent open space.
+  4. `88.5 – 92.0`: Ring 3 dissolves (`◎` → `OPEN`); a razor-sharp vertical **1974 green CRT crack** (`uVeilRiftCrack`) splits deep space with a 1-bit phosphor ping → elevated **Horizon Rift Exit Aperture** (`92.0`) directly into Chapter VI (`MIND AT LARGE`).
 
 ---
 

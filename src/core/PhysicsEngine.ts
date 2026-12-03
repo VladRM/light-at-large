@@ -12,21 +12,32 @@ import { BUS_B_Z, CEILING_Y, CORRIDOR_LANE_WIDTH, FLOOR_Y, twinMirrorY } from '.
 import {
   aabbOverlap,
   capacitorTriggerBox,
+  clockBeamHitsBox,
   corridorObstacleTop,
   gateApertureBox,
   HERO_BODY_LEFT,
   HERO_BODY_RIGHT,
   heroBodyBox,
   heroHurtbox,
+  inSurrenderApproach,
   irisPupilBox,
   isItemActive,
+  orbitalBridgeBox,
   outsideBroadphase,
   qualiaSweepHit,
   RELAY_REACH,
   solidBox,
   spikeHitbox,
-  veilHitbox
+  veilHitbox,
+  veilShutterApertureBox
 } from './hitboxes';
+import {
+  CHRONO_DRAIN_RATE,
+  CHRONO_MIN_ACTIVATION,
+  CHRONO_RECHARGE_RATE,
+  VEIL_CATCHUP_GAIN,
+  VEIL_CATCHUP_MIN_SPEED
+} from './veil';
 import { assertNever } from './util';
 
 export { getIrisOpening, IRIS_FORGIVENESS };
@@ -83,6 +94,9 @@ export function createInitialHero(zenMode: boolean): HeroState {
     twinPendingJumps: [],
     chronoActive: false,
     chronoEnergy: 1.0,
+    chronoInfinite: false,
+    veilTime: 0,
+    surrenderPassed: false,
     quantumPhase: 'cosmic',
     phaseCooldown: 0,
     shieldCharges: zenMode ? 3 : 0,
@@ -140,6 +154,9 @@ export class PhysicsEngine {
       h.quantumPhase = checkpoint.quantumPhase;
       h.chronoEnergy = checkpoint.chronoEnergy;
       this.musicTime = checkpoint.musicTime;
+      h.veilTime = checkpoint.veilTime;
+      this.veilMembranesLeft = checkpoint.veilMembranesLeft;
+      h.surrenderPassed = checkpoint.surrenderPassed;
     }
   }
 
@@ -159,6 +176,9 @@ export class PhysicsEngine {
       twinDelayBeats: h.twinDelayBeats,
       quantumPhase: h.quantumPhase,
       musicTime: this.musicTime,
+      veilTime: h.veilTime,
+      veilMembranesLeft: this.veilMembranesLeft,
+      surrenderPassed: h.surrenderPassed,
       chronoEnergy: h.chronoEnergy
     };
   }
@@ -178,13 +198,26 @@ export class PhysicsEngine {
     }
     if (h.finished) return;
 
-    this.updateEraAbilities(dt, era, input, events);
+    this.updateEraAbilities(dt, era, chapter, input, events);
 
-    // Chrono-Dilate smoothly stretches subjective time
-    const targetTimeScale = h.chronoActive ? 0.52 : 1.0;
-    h.timeScale += (targetTimeScale - h.timeScale) * Math.min(1, dt * 13);
-    const simDt = dt * h.timeScale;
+    // Hero and song stay strictly beat-locked (timeScale = 1.0).
+    // In Ch V (Photon Frame, Δτ = 0), holding SHIFT freezes `veilTime` while the hero glides at full speed;
+    // releasing SHIFT springs `veilTime` elastically forward back onto `musicTime`.
+    h.timeScale = 1.0;
+    const simDt = dt;
     this.musicTime += simDt;
+    if (chapter.features.chrono) {
+      if (!h.chronoActive) {
+        const lag = this.musicTime - h.veilTime;
+        if (lag > 0) {
+          h.veilTime += Math.min(lag, dt * Math.max(VEIL_CATCHUP_MIN_SPEED, lag * VEIL_CATCHUP_GAIN));
+        } else {
+          h.veilTime = this.musicTime;
+        }
+      }
+    } else {
+      h.veilTime = this.musicTime;
+    }
 
     const busMult = h.busLayer === 'b' ? 0.92 : 1.0;
     const zMult = h.inCorridor3D ? 1.12 : 1.0;
@@ -211,6 +244,7 @@ export class PhysicsEngine {
 
     const prevX = h.x;
     const prevY = h.y;
+    const prevVeilTime = h.veilTime;
     h.x += chapter.meta.baseSpeed * h.speedMultiplier * simDt;
 
     // Locomotion: Smooth WAVE FORM (Uncollapsed Light Ribbon) vs PARTICLE FORM (Discrete Hop)
@@ -270,13 +304,13 @@ export class PhysicsEngine {
     h.grounded = false;
 
     this.resolveBounds(era, events, wasGrounded);
-    this.resolveItems(chapter, prevX, prevY, events, wasGrounded);
+    this.resolveItems(chapter, prevX, prevY, prevVeilTime, events, wasGrounded);
     if (h.alive) this.updateTwin(dt, simDt, chapter, prevX, events);
 
     h.mirrorY = twinMirrorY(h.twinY);
 
-    // Chapter V: The Veil dissolves 1 concentric membrane per completed phase!
-    if (chapter.hasVeil) {
+    // Legacy fallback only when a veil chapter has no explicit veil_membrane gates.
+    if (chapter.hasVeil && !chapter.items.some((i) => i.gateKind === 'veil_membrane')) {
       const pRatio = h.x / Math.max(1, chapter.lengthX);
       if (pRatio > 0.94) this.veilMembranesLeft = 0;
       else if (pRatio > 0.72) this.veilMembranesLeft = 1;
@@ -293,6 +327,7 @@ export class PhysicsEngine {
   private updateEraAbilities(
     dt: number,
     era: EraId,
+    chapter: CompiledChapter,
     input: FrameInput,
     events: SimEvent[]
   ): void {
@@ -309,17 +344,40 @@ export class PhysicsEngine {
       }
     }
 
-    // Chapter V: Chrono-Dilate (hold Shift / Right-Click to bend subjective time)
+    // Chapter V: Photon Frame (hold Shift / Right-Click to freeze the Veil's clock; infinite inside Surrender zone)
     if (era === 5) {
-      if (input.secondaryHeld && h.chronoEnergy > 0.05) {
+      const wasActive = h.chronoActive;
+      let inSurrender = false;
+      for (const item of chapter.items) {
+        if (item.kind === 'surrender_wall' && inSurrenderApproach(item, h.x)) {
+          inSurrender = true;
+          break;
+        }
+      }
+      const canHold = inSurrender || h.chronoEnergy > CHRONO_MIN_ACTIVATION || (wasActive && h.chronoEnergy > 0.005);
+      if (input.secondaryHeld && canHold) {
         h.chronoActive = true;
-        h.chronoEnergy = Math.max(0, h.chronoEnergy - dt * 0.35);
+        if (inSurrender) {
+          h.chronoInfinite = true;
+          h.chronoEnergy = Math.min(1.0, h.chronoEnergy + dt * 2.2);
+        } else {
+          h.chronoInfinite = false;
+          h.chronoEnergy = Math.max(0, h.chronoEnergy - dt * CHRONO_DRAIN_RATE);
+        }
       } else {
         h.chronoActive = false;
-        h.chronoEnergy = Math.min(1.0, h.chronoEnergy + dt * 0.35);
+        h.chronoInfinite = false;
+        h.chronoEnergy = Math.min(1.0, h.chronoEnergy + dt * CHRONO_RECHARGE_RATE);
+      }
+      if (!wasActive && h.chronoActive) {
+        events.push({ type: 'chrono_enter', x: h.x, y: h.y, z: h.z });
+      } else if (wasActive && !h.chronoActive) {
+        const lag = Math.max(0, this.musicTime - h.veilTime);
+        events.push({ type: 'chrono_release', x: h.x, y: h.y, z: h.z, detail: lag.toFixed(2) });
       }
     } else {
       h.chronoActive = false;
+      h.chronoInfinite = false;
       h.chronoEnergy = 1.0;
     }
 
@@ -632,6 +690,7 @@ export class PhysicsEngine {
     chapter: CompiledChapter,
     prevX: number,
     prevY: number,
+    prevVeilTime: number,
     events: SimEvent[],
     wasGrounded: boolean
   ): void {
@@ -783,8 +842,10 @@ export class PhysicsEngine {
 
         case 'iris_gate': {
           // Floor-to-ceiling membrane; the hero's box must fit the breathing pupil while overlapping it.
+          // In Ch V (The Veil), the Cosmic Eye breathes on veilTime so holding SHIFT holds the Eye open!
+          const irisTime = chapter.features.veil ? h.veilTime : this.musicTime;
           if (hRight > item.x && hLeft < item.x + item.w) {
-            const pupil = irisPupilBox(item, iy, this.musicTime, chapter.meta.bpm);
+            const pupil = irisPupilBox(item, iy, irisTime, chapter.meta.bpm);
             if (pBottom < pupil.minY || pTop > pupil.maxY) {
               this.handleCollapse(events, 'hero', item);
               return;
@@ -803,6 +864,132 @@ export class PhysicsEngine {
           if (aabbOverlap(hurt, veilHitbox(item, iy))) {
             this.handleCollapse(events, 'hero', item);
             return;
+          }
+          break;
+        }
+
+        case 'veil_shutter': {
+          if (hRight > item.x && hLeft < item.x + item.w) {
+            const aperture = veilShutterApertureBox(item, h.veilTime, chapter.meta.bpm);
+            const openSpan = aperture.maxY - aperture.minY;
+            if (h.waveForm && openSpan >= 1.8) {
+              // Wave Form lip-slide (matches waveChannel feel): grazing the top/bottom lip of an OPEN shutter
+              // slides smoothly instead of instant-collapsing; closed shutters (openSpan < 1.8) remain strictly lethal.
+              const prevBottom = prevY;
+              const prevTop = prevY + 1.0;
+              if (pBottom < aperture.minY) {
+                if (prevBottom >= aperture.minY - 0.38) {
+                  h.y = aperture.minY;
+                  h.vy = Math.max(0, h.vy);
+                } else {
+                  this.handleCollapse(events, 'hero', item);
+                  return;
+                }
+              } else if (pTop > aperture.maxY) {
+                if (prevTop <= aperture.maxY + 0.38) {
+                  h.y = aperture.maxY - 1.0;
+                  h.vy = Math.min(0, h.vy);
+                } else {
+                  this.handleCollapse(events, 'hero', item);
+                  return;
+                }
+              }
+            } else if (pBottom < aperture.minY || pTop > aperture.maxY) {
+              this.handleCollapse(events, 'hero', item);
+              return;
+            }
+          }
+          break;
+        }
+
+        case 'clock_beam': {
+          if (clockBeamHitsBox(item, h.veilTime, chapter.meta.bpm, hurt)) {
+            this.handleCollapse(events, 'hero', item);
+            return;
+          }
+          break;
+        }
+
+        case 'event_horizon': {
+          // Gargantua's gravity sucks normal matter into the Event Horizon; hold SHIFT (Δτ = 0) to escape as Light!
+          if (!h.chronoActive && hRight > item.x + 0.15 && hLeft < item.x + item.w - 0.15) {
+            this.handleCollapse(events, 'hero', item, 'singularity');
+            return;
+          }
+          const midX = item.x + item.w * 0.5;
+          if (!item.triggered && pLeft >= midX && prevX + HERO_BODY_LEFT < midX) {
+            item.triggered = true;
+            events.push({ type: 'singularity_pass', x: midX, y: item.y, z: h.z });
+          }
+          break;
+        }
+
+        case 'orbital_bridge': {
+          const box = orbitalBridgeBox(item, h.veilTime, chapter.meta.bpm);
+          if (pRight > box.minX && pLeft < box.maxX && pTop > box.minY && pBottom < box.maxY) {
+            const prevBox = orbitalBridgeBox(item, prevVeilTime, chapter.meta.bpm);
+            const prevBottom = prevY;
+            const prevTop = prevY + 1.0;
+
+            if (h.waveForm) {
+              if (prevBottom >= box.maxY - 0.44 || prevBottom >= prevBox.maxY - 0.44) {
+                h.y = box.maxY;
+                h.vy = Math.max(0, h.vy);
+              } else if (prevTop <= box.minY + 0.44 || prevTop <= prevBox.minY + 0.44) {
+                h.y = box.minY - 1.0;
+                h.vy = Math.min(0, h.vy);
+              } else {
+                this.handleCollapse(events, 'hero', item);
+                return;
+              }
+              continue;
+            }
+
+            if (h.gravityDir === 1 && (prevBottom >= box.maxY - 0.62 || prevBottom >= prevBox.maxY - 0.52)) {
+              if (h.vy <= 4.5) {
+                h.y = box.maxY;
+                h.vy = 0;
+                h.grounded = true;
+                if (!wasGrounded) this.onLand(chapter.meta.id, events);
+              } else {
+                // Hero is actively jumping upward off this bridge as it catches up on SHIFT release: let feet clear cleanly.
+                h.y = Math.max(h.y, box.maxY);
+              }
+            } else if (h.gravityDir === -1 && (prevTop <= box.minY + 0.62 || prevTop <= prevBox.minY + 0.52)) {
+              if (h.vy >= -4.5) {
+                h.y = box.minY - 1.0;
+                h.vy = 0;
+                h.grounded = true;
+                if (!wasGrounded) this.onLand(chapter.meta.id, events);
+              } else {
+                h.y = Math.min(h.y, box.minY - 1.0);
+              }
+            } else if (h.gravityDir === 1 && prevTop <= box.minY + 0.4) {
+              h.y = box.minY - 1.0;
+              h.vy = Math.min(0, h.vy);
+            } else if (h.gravityDir === -1 && prevBottom >= box.maxY - 0.4) {
+              h.y = box.maxY;
+              h.vy = Math.max(0, h.vy);
+            } else {
+              this.handleCollapse(events, 'hero', item);
+              return;
+            }
+          }
+          break;
+        }
+
+        case 'surrender_wall': {
+          if (!h.chronoActive && hRight > item.x + 0.15 && hLeft < item.x + item.w - 0.15) {
+            this.handleCollapse(events, 'hero', item);
+            return;
+          }
+          const exitX = item.x + item.w;
+          if (!item.triggered && pLeft >= exitX && prevX + HERO_BODY_LEFT < exitX) {
+            item.triggered = true;
+            h.surrenderPassed = true;
+            this.veilMembranesLeft = 0;
+            events.push({ type: 'surrender_pass', x: exitX, y: h.y + 0.5, z: h.z });
+            events.push({ type: 'membrane_shatter', x: exitX, y: h.y + 0.5, z: h.z, detail: '3' });
           }
           break;
         }
@@ -879,6 +1066,13 @@ export class PhysicsEngine {
         h.quantumPhase = h.quantumPhase === 'cosmic' ? 'retro' : 'cosmic';
         events.push({ type: 'phase_shift', x: h.x, y: h.y, z: h.z, detail: h.quantumPhase });
         break;
+      case 'veil_membrane': {
+        const idx = item.membraneIndex ?? 1;
+        const remaining = Math.max(0, 3 - idx);
+        this.veilMembranesLeft = Math.min(this.veilMembranesLeft, remaining);
+        events.push({ type: 'membrane_shatter', x: item.x, y: h.y + 0.5, z: h.z, detail: String(idx) });
+        break;
+      }
       case 'chapter_aperture':
         h.finished = true;
         events.push({ type: 'chapter_complete', x: h.x, y: h.y, z: h.z });
@@ -896,7 +1090,8 @@ export class PhysicsEngine {
   private handleCollapse(
     events: SimEvent[],
     who: 'hero' | 'twin' = 'hero',
-    item: LevelItem | null = null
+    item: LevelItem | null = null,
+    detailOverride?: string
   ): void {
     const h = this.hero;
     if (h.invulnTimer > 0) return;
@@ -917,7 +1112,7 @@ export class PhysicsEngine {
       x: h.x,
       y: who === 'twin' ? twinMirrorY(h.twinY) : h.y,
       z: h.z,
-      detail: who === 'twin' ? 'twin' : undefined
+      detail: detailOverride ?? (who === 'twin' ? 'twin' : undefined)
     });
   }
 }

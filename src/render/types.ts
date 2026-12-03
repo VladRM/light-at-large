@@ -27,8 +27,19 @@ export interface FrameContext {
   readonly epilogue: boolean;
 }
 
-/** Who collapsed last (the survivor stays visible while the other fractures). */
-export type CollapseWho = 'hero' | 'twin' | null;
+/** Who collapsed last (the survivor stays visible while the other fractures; 'singularity' = sucked into Gargantua). */
+export type CollapseWho = 'hero' | 'twin' | 'singularity' | null;
+
+/** Ch V Gargantua gravitational tug / relativistic escape / capture core passed to HeroVisual. */
+export interface SingularityHeroState {
+  readonly coreX: number;
+  readonly coreY: number;
+  readonly coreZ: number;
+  /** 0..1 near-miss gravitational tug while approaching WITHOUT SHIFT. */
+  readonly pull: number;
+  /** 0..1 relativistic escape effect while escaping Gargantua on SHIFT. */
+  readonly escape: number;
+}
 
 /** Screen-wide impulses FX code raises (flash -> post pipeline, shake + FOV kick -> camera rig). */
 export interface ScreenImpulses {

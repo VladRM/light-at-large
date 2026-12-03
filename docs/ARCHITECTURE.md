@@ -20,7 +20,7 @@ return b.compile(...);
 ```
 
 - `b.phase(id, name, startBeat, endBeat, intent, () => { ... })` is a closure: everything placed inside is tagged with that phase. Positions are authored in beats (`b.bx(beat)` = x), with `*AtX` variants for raw x.
-- Primitives: `substrate`, `ceilingSubstrate`, `hazard`, `ceilingHazard`, `capacitor`, `relay`, `qualia`, `gate`, `irisGate`, `twinCue`, `twinShift`, `veilBeam`, `veilPillar`, `corridorObstacle`; macros `stairs`, `skyBridge`, `waveChannel`; narrative `transmit`, `hint`.
+- Primitives: `substrate`, `ceilingSubstrate`, `hazard`, `ceilingHazard`, `capacitor`, `relay`, `qualia`, `gate`, `irisGate`, `twinCue`, `twinShift`, `veilBeam`, `veilPillar`, `veilShutter`, `clockBeam`, `orbitalBridge`, `surrenderWall`, `eventHorizon`, `veilMembrane`, `corridorObstacle`; macros `stairs`, `skyBridge`, `waveChannel`; narrative `transmit`, `hint`.
 - `compile()` returns a **`CompiledChapter`** (`core/types.ts`): `meta`, `lengthX`, `totalBeats`, `totalQualia`, `hasVeil`, `features`, `phases`, `transmissions`, `hints`, `items: LevelItem[]`.
 - `src/chapters/index.ts`: `CHAPTER_CATALOG`, `compileChapter(era)`, `EPILOGUE_LINES`, `CHAPTER_CLOSURES` (telemetry / thesis / question per chapter; Ch VI has none).
 
@@ -57,6 +57,7 @@ light-at-large/
 │   │   ├── hitboxes.ts    Aabb + per-kind hitbox helpers shared by physics, debug overlay, tools
 │   │   ├── util.ts        assertNever (compile-time exhaustiveness guard)
 │   │   ├── iris.ts        getIrisOpening(): breathing pupil shared by physics & renderer
+│   │   ├── veil.ts        Ch V Photon Frame: getShutterState, getClockBeamSegment, getOrbitalPos, getHorizonRollAngle
 │   │   ├── BeatClock.ts   musicTime → beat / 16th-step clock
 │   │   ├── InputManager.ts  buffered keyboard / pointer input (edge presses queued)
 │   │   └── GhostRecorder.ts best-run ghost trail
@@ -77,7 +78,7 @@ light-at-large/
 │   │   ├── types.ts         FrameContext (+ ExitPose, ScreenImpulses, ExitCameraView)
 │   │   ├── theme.ts         ERA_THEMES (skin palettes/mood), GATE_COLORS, shared colours
 │   │   ├── dispose.ts       disposeObject3D + markShared (cached resources are never freed)
-│   │   ├── WaveRibbon, VeilIris, RetinaAperture, EraTextures, EnvironmentFactory,
+│   │   ├── WaveRibbon, VeilIris, VeilSingularity, RetinaAperture, EraTextures, EnvironmentFactory,
 │   │   │   ParticleSystem, PostPipeline
 │   │   └── shaders/         skyBackdrop, postComposite, interference, tether (.glsl.ts)
 │   ├── audio/             SynthEngine (bus, filters, FFT), LeitmotifTracks, SfxEngine (SimEvent -> SFX)
@@ -98,7 +99,7 @@ light-at-large/
 - **Fixed step.** `FIXED_DT = 1/120`. `LightAtLargeApp.loop` accumulates real `dt` and calls `fixedStep(sub, events, route)` per 120 Hz tick, which optionally merges a route's scripted presses and then calls `PhysicsEngine.step`. The **same `fixedStep`** drives the URL fast-forward (`fastForward`), so seek and play are identical. Edge presses are carried in `pendingPress` so a frame with zero sub-steps never drops one.
 - **After the steps** (in `stepSimulation`): record ghost, advance `BeatClock` and trigger synth steps, then each `SimEvent` goes to `synth.playSfx` (SfxEngine) and the batch to `scene.processEvents` (EventFx). HUD reads a `RuntimeSnapshot`. `chapter_complete` calls `completeChapter()`.
 - **Render.** One `scene.render(FrameContext)` per frame (`render/types.ts`); `SceneManager` hands it to CameraRig, TwinRenderer, HeroVisual, PortalFx, ItemLayer, etc.
-- **Deaths.** `COLLAPSE_RESPAWN_DELAY` after `collapse`, `restartAttempt` restores the last checkpoint (practice mode) or chapter start.
+- **Deaths.** `COLLAPSE_RESPAWN_DELAY` (or `1.25 s` for Ch V Gargantua `singularity` capture spaghettification) after `collapse`, `restartAttempt` restores the last checkpoint (practice mode) or chapter start.
 
 ### UiState (main.ts)
 
@@ -196,6 +197,6 @@ A snapshot diff means gameplay changed. Update only when that is intended: `npx 
 ## 7. Design notes retained
 
 - **Wave Form** (`WaveRibbon.ts`): a glowing ribbon (ring-buffer of recent points, photon crest head) with hold-to-rise / release-to-fall physics (`WAVE_THRUST`, `WAVE_GRAVITY`, clamped vy) so surfing waveguides feels fluid.
-- **Veil** (`VeilIris.ts`, Ch V): three nested rotating rings that crack and dissolve as `progress` crosses the 5.2 → 5.4 phases (`veilMembranesLeft` 3 → 0).
+- **Veil & Photon Frame** (`core/veil.ts`, `VeilSingularity.ts`, `VeilIris.ts`, Ch V): `hero.x` and `musicTime` stay strictly beat-locked while `SHIFT` freezes `veilTime` (and elastically catches back up on release) to govern shutters, rotating clock-hands, orbital bridges, the Cosmic Eye, and the 180° Cosmic Horizon Roll (`getHorizonRollAngle`). The chapter opens in stark deep space approaching a 2-layer custom-GLSL Gargantua Black Hole (`VeilSingularity.ts`, screen-space Einstein lensing `uGravityWell` + concentric Einstein Ring dive `uHorizonDive`, near-miss pull, `1.25 s` spaghettification capture if `SHIFT` is missed, or Lorentz warp / bow shock / Doppler ghosts on escape). Beyond Gargantua, the living neural sky (`uVeilReveal`) and 3-ring Cathedral Astrolabe (`VeilIris.ts`) unfold in 4 staggered stages (`beats 8.0–17.5`), and each membrane shatters on `membrane_shatter` events (`veilMembranesLeft` 3 → 0), culminating in the Surrender Wall (`∞` Chrono halo) and 1974 CRT sky rift (`uVeilRiftCrack`).
 - **Ch IV Retina:** `getIrisOpening(item, musicTime, bpm)` is the single source of truth for the pupil, used by physics and `RetinaAperture` (`IRIS_FORGIVENESS = 0.12 u`); crossing emits `iris_pass` (gold flare, chord). **Echo Twin** state (`mirrorActive`, `twinDelayBeats`, `twinY/twinVy/twinGrounded`, `twinPendingJumps`): `>0` echoes ground jumps, `0` in sync, `<0` leads on `twin_cue` markers, `twin_shift` gates change the delay; `mirror: 'bottom'` items live in twin space; in Wave Form the twin mirrors the hero.
 - **Epilogue:** after Ch VI, a single calm 1974 green phosphor pixel pulses in the cosmos (`FrameContext.epilogue`).

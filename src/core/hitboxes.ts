@@ -11,6 +11,13 @@
  */
 import type { HeroState, LevelItem } from './types';
 import { getIrisOpening, IRIS_FORGIVENESS } from './iris';
+import {
+  CLOCK_BEAM_HALF_THICKNESS,
+  getClockBeamSegment,
+  getOrbitalPos,
+  getShutterState,
+  SHUTTER_FORGIVENESS
+} from './veil';
 
 export interface Aabb {
   minX: number;
@@ -107,6 +114,85 @@ export function irisPupilBox(item: LevelItem, iy: number, musicTime: number, bpm
   return { minX: item.x, maxX: item.x + item.w, minY: iy - half - IRIS_FORGIVENESS, maxY: iy + half + IRIS_FORGIVENESS };
 }
 
+/**
+ * Ch V `veil_shutter` safe aperture window at `veilTime`: while the hero hurtbox overlaps the shutter on x,
+ * the body box must stay inside [minY, maxY] (opening ± SHUTTER_FORGIVENESS).
+ */
+export function veilShutterApertureBox(item: LevelItem, veilTime: number, bpm: number): Aabb {
+  const s = getShutterState(item, veilTime, bpm);
+  return {
+    minX: item.x,
+    maxX: item.x + item.w,
+    minY: s.gapBottom - SHUTTER_FORGIVENESS,
+    maxY: s.gapTop + SHUTTER_FORGIVENESS
+  };
+}
+
+/** Ch V `orbital_bridge` solid platform box at `veilTime`. */
+export function orbitalBridgeBox(item: LevelItem, veilTime: number, bpm: number): Aabb {
+  const p = getOrbitalPos(item, veilTime, bpm);
+  return { minX: p.x, maxX: p.x + item.w, minY: p.y, maxY: p.y + item.h };
+}
+
+/**
+ * Exact segment-vs-expanded-AABB overlap test (Liang-Barsky slab method) for Ch V rotating `clock_beam`.
+ * Expands `box` by `CLOCK_BEAM_HALF_THICKNESS` on all sides and tests the beam's centreline segment.
+ */
+export function clockBeamHitsBox(item: LevelItem, veilTime: number, bpm: number, box: Aabb): boolean {
+  const seg = getClockBeamSegment(item, veilTime, bpm);
+  const r = CLOCK_BEAM_HALF_THICKNESS;
+  const minX = box.minX - r;
+  const maxX = box.maxX + r;
+  const minY = box.minY - r;
+  const maxY = box.maxY + r;
+  const dx = seg.x1 - seg.x0;
+  const dy = seg.y1 - seg.y0;
+
+  let tMin = 0;
+  let tMax = 1;
+
+  if (Math.abs(dx) < 1e-8) {
+    if (seg.x0 < minX || seg.x0 > maxX) return false;
+  } else {
+    const inv = 1 / dx;
+    let t1 = (minX - seg.x0) * inv;
+    let t2 = (maxX - seg.x0) * inv;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    if (tMin > tMax) return false;
+  }
+
+  if (Math.abs(dy) < 1e-8) {
+    if (seg.y0 < minY || seg.y0 > maxY) return false;
+  } else {
+    const inv = 1 / dy;
+    let t1 = (minY - seg.y0) * inv;
+    let t2 = (maxY - seg.y0) * inv;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    if (tMin > tMax) return false;
+  }
+
+  return true;
+}
+
+/** Ch V `surrender_wall` approach zone (holding SHIFT inside this span flips the Chrono halo to ∞). */
+export const SURRENDER_APPROACH_LEAD = 16.5;
+
+export function inSurrenderApproach(item: LevelItem, heroX: number): boolean {
+  return heroX >= item.x - SURRENDER_APPROACH_LEAD && heroX <= item.x + item.w + 2.0;
+}
+
 /** Relay reach: a press fires the relay while the hero centre is within this distance of the relay centre. */
 export const RELAY_REACH = 1.6;
 
@@ -159,7 +245,8 @@ export const BROADPHASE_AHEAD = 3.4;
 
 /** True when the item is outside the collision window around the hero's x (skip it this step). */
 export function outsideBroadphase(item: LevelItem, heroX: number): boolean {
-  return item.x + item.w < heroX - BROADPHASE_BEHIND || item.x > heroX + BROADPHASE_AHEAD;
+  const pad = item.kind === 'clock_beam' ? item.h * 0.5 : item.kind === 'orbital_bridge' ? Math.abs(item.veilAmpX ?? 0) : 0;
+  return item.x + item.w + pad < heroX - BROADPHASE_BEHIND || item.x - pad > heroX + BROADPHASE_AHEAD;
 }
 
 /**

@@ -18,6 +18,10 @@ uniform float uEra;
 uniform float uBass;
 uniform float uProgress;
 uniform float uChrono;
+uniform float uChronoInfinite;
+uniform float uVeilRiftCrack;
+uniform vec3 uGravityWell;
+uniform vec2 uHorizonDive;
 uniform float uFlash;
 uniform float uRiftSplitX;
 uniform float uViewportTilt;
@@ -148,25 +152,77 @@ vec3 shade2024Retina(vec2 uv) {
 
 vec3 shade2038Cosmos(vec2 uv) {
   vec2 dir = uv - 0.5;
-  float dist = length(dir);
-  float ca = 0.0018 + uBass * 0.0055 + uChrono * 0.005;
+  float aspect = uResolution.x / max(1.0, uResolution.y);
+  float cdist = length(dir * vec2(aspect, 1.0));
+
+  // Ch V Opening Gargantua: real screen-space Einstein gravitational lensing bending stars around the rim
+  if (uGravityWell.z > 0.002) {
+    vec2 gv = (uv - uGravityWell.xy) * vec2(aspect, 1.0);
+    float gr = length(gv);
+    float ringBand = exp(-pow((gr - 0.28) / 0.16, 2.0));
+    float bend = ringBand * 0.036 * uGravityWell.z;
+    uv -= (gv / max(gr, 0.001)) * vec2(1.0 / aspect, 1.0) * bend;
+    uv = clamp(uv, 0.002, 0.998);
+  }
+
+  float ca = 0.0014 + uBass * 0.0045 + uChrono * 0.0032 + uHorizonDive.x * 0.004;
   vec3 col = vec3(
     texture2D(tScene, uv + dir * ca).r,
     texture2D(tScene, uv).g,
     texture2D(tScene, uv - dir * ca).b
   );
-  col += sampleGlow(uv, 5.5 + uBass * 4.5, 0.38) * (1.35 + uBass * 0.65);
+  col += sampleGlow(uv, 5.2 + uBass * 4.0, 0.42) * (1.22 + uBass * 0.55);
 
   if (uChrono > 0.01) {
-    float ring = exp(-abs(dist - 0.36) * 28.0);
+    // Aspect-corrected circular relativistic light-cone ring (cyan in Photon Frame, gold-white at Surrender ∞)
+    float ring = exp(-abs(cdist - 0.56) * 28.0);
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    vec3 cool = vec3(0.45, 0.85, 1.0) * luma * 1.15;
-    col = mix(col, cool, uChrono * smoothstep(0.24, 0.52, dist) * 0.62);
-    col += vec3(0.35, 0.95, 1.0) * ring * uChrono * 0.85;
+    vec3 stillTint = mix(vec3(0.42, 0.86, 1.0), vec3(1.0, 0.9, 0.58), uChronoInfinite);
+    vec3 cool = stillTint * luma * 1.08;
+    col = mix(col, cool, uChrono * smoothstep(0.36, 0.78, cdist) * 0.45);
+    col += stillTint * ring * uChrono * (0.38 + uChronoInfinite * 0.34);
+  }
+
+  // Event Horizon Interior Dive: the Einstein Ring peels straight off Gargantua's own Photon Sphere
+  // (anchored at uGravityWell.xy -> smoothly centering to 0.5,0.5) and sweeps outward to reveal The Veil!
+  if (uHorizonDive.x > 0.002) {
+    float dk = uHorizonDive.x;
+    float dp = uHorizonDive.y;
+    float dpSmooth = dp * dp * (3.0 - 2.0 * dp);
+    vec2 ringCenter = mix(clamp(uGravityWell.xy, vec2(0.18, 0.22), vec2(0.82, 0.78)), vec2(0.5, 0.5), smoothstep(0.15, 0.75, dp));
+    vec2 rdir = uv - ringCenter;
+    float rdist = length(rdir * vec2(aspect, 1.0));
+    float ringR = mix(0.27, 1.08, dpSmooth);
+    float ang = atan(rdir.y, rdir.x);
+    float outerShadow = smoothstep(ringR - 0.06, ringR + 0.22, rdist);
+    col = mix(col, col * 0.14 + vec3(0.004, 0.01, 0.025), outerShadow * dk * 0.85);
+    float eRing = exp(-pow((rdist - ringR) / 0.020, 2.0));
+    float eHalo = exp(-pow((rdist - ringR) / 0.09, 2.0));
+    float streak = 0.65 + 0.35 * sin(ang * 24.0 + uTime * 3.0);
+    vec3 ringCol = mix(vec3(0.24, 0.90, 1.0), vec3(1.0, 0.92, 0.72), dp * 0.45);
+    col += ringCol * (eRing * 1.12 + eHalo * 0.38 * streak) * dk;
+    col += vec3(0.95, 0.99, 1.0) * exp(-pow((rdist - ringR) / 0.0065, 2.0)) * dk * 0.82;
   }
 
   col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
-  return col * (1.0 - dot(dir, dir) * 0.36);
+  col *= (1.0 - dot(dir, dir) * 0.36);
+
+  // Ch V Climax (after Surrender Wall): a crackling vertical 1974 CRT fracture splits deep space open!
+  if (uVeilRiftCrack > 0.005) {
+    float jag = (hash12(vec2(floor(uv.y * 58.0), floor(uTime * 18.0))) - 0.5) * 0.016;
+    float cx = 0.5 + jag;
+    float halfW = uVeilRiftCrack * 0.088;
+    float dEdge = abs(uv.x - cx);
+    if (dEdge < halfW) {
+      vec3 crt = shade1974CRT(uv, 0.06) * 1.25 + vec3(0.03, 0.14, 0.05);
+      col = mix(col, crt, smoothstep(halfW, halfW * 0.45, dEdge) * min(1.0, uVeilRiftCrack * 1.4));
+    }
+    float rim = abs(dEdge - halfW);
+    col += vec3(0.24, 1.0, 0.48) * exp(-rim * 44.0) * uVeilRiftCrack * 0.9;
+    col += vec3(0.95, 1.0, 0.95) * exp(-rim * 190.0) * uVeilRiftCrack * 1.15;
+  }
+
+  return col;
 }
 
 // Ch IV aperture crossing: warm anamorphic streak + bloom at the pupil, and faint octagonal ghosts (the 8-blade
@@ -214,7 +270,8 @@ void main() {
   if (uFlash > 0.02) {
     float band = floor(uv.y * 28.0);
     float n = hash12(vec2(band, floor(uTime * 30.0)));
-    float tearK = (uEra > 1.5 && uEra < 2.5) ? 0.2 : 1.0; // Ch II: barely-there row tearing
+    // Ch II: subtle row tear; Ch V (2038 serene velvet cosmos): zero glitch-tearing, pure luminous bloom flash!
+    float tearK = (uEra > 4.5 && uEra < 5.5) ? 0.0 : (uEra > 1.5 && uEra < 2.5) ? 0.2 : 1.0;
     if (n > 0.64) uv.x += (n - 0.8) * 0.12 * uFlash * tearK;
   }
 

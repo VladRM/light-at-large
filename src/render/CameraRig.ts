@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { BUS_B_Z } from '../core/constants';
 import type { ChapterFeatures, EraId } from '../core/types';
+import { getHorizonRollAngle } from '../core/veil';
 import type { ItemFrameOutputs } from './items/types';
 import type { ScreenFx } from './ScreenFx';
-import type { ExitCameraView, FrameContext } from './types';
+import type { CollapseWho, ExitCameraView, FrameContext } from './types';
 
 function smooth01(t: number): number {
   const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
@@ -25,6 +26,7 @@ export class CameraRig {
   private targetLook = new THREE.Vector3();
   private corridorK = 0;
   private mirrorK = 0;
+  private horizonRoll = 0;
 
   constructor(camera: THREE.PerspectiveCamera, screen: Pick<ScreenFx, 'shake' | 'fovKick'>) {
     this.camera = camera;
@@ -44,6 +46,8 @@ export class CameraRig {
   public resetBlends(): void {
     this.corridorK = 0;
     this.mirrorK = 0;
+    this.horizonRoll = 0;
+    this.camera.up.set(0, 1, 0);
   }
 
   /** Place the camera on its framing at once (seek / closure), with the corridor / mirror blends settled. */
@@ -55,7 +59,8 @@ export class CameraRig {
     progress: number,
     inCorridor3D: boolean,
     mirrorActive: boolean,
-    features: ChapterFeatures
+    features: ChapterFeatures,
+    horizonRoll = 0
   ): void {
     this.corridorK = inCorridor3D ? 1 : 0;
     this.mirrorK = mirrorActive ? 1 : 0;
@@ -81,6 +86,11 @@ export class CameraRig {
         16.8 + mb * 1.6
       );
       this.camLook.set(heroX + 6.2, 2.35 * (1 - mb) + 0.45 * mb, 0);
+    } else if (features.chrono) {
+      const stargate = smooth01((progress - 0.74) / 0.08);
+      const rollK = Math.sin(Math.min(Math.PI, Math.abs(horizonRoll)) * 0.5);
+      this.camPos.set(heroX + 4.0, 3.9 + heroY * 0.22, 16.4 + rollK * 2.4 + stargate * 1.5);
+      this.camLook.set(heroX + 7.2 + rollK * 1.0, 3.5 + heroY * 0.16, -1.2);
     } else if (visualEra === 3) {
       this.camPos.set(heroX + 2.4, 4.6 + heroY * 0.2, 16.5);
       this.camLook.set(heroX + 6.8, 3.0 + heroY * 0.18, 0);
@@ -88,12 +98,19 @@ export class CameraRig {
       this.camPos.set(heroX + 4.8, 3.8 + heroY * 0.15, 16.5);
       this.camLook.set(heroX + 6.0, 3.2, heroZ * 0.45);
     }
+    this.horizonRoll = horizonRoll;
+    if (Math.abs(this.horizonRoll) > 0.0005) {
+      this.camera.up.set(-Math.sin(this.horizonRoll), Math.cos(this.horizonRoll), 0);
+    } else {
+      this.camera.up.set(0, 1, 0);
+    }
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
   }
 
   /** Epilogue: a fixed view onto the phosphor pixel. */
   public epilogue(): void {
+    this.camera.up.set(0, 1, 0);
     this.camera.position.set(0, 0, 12);
     this.camera.lookAt(0, 0, 0);
     this.camera.fov = 42;
@@ -108,7 +125,8 @@ export class CameraRig {
     f: FrameContext,
     features: ChapterFeatures,
     iris: Readonly<ItemFrameOutputs>,
-    exit: ExitCameraView
+    exit: ExitCameraView,
+    collapseWho: CollapseWho = null
   ): void {
     const { dt, time, hero, visualEra, progress } = f;
     const bass = f.spectrum.bass;
@@ -175,10 +193,13 @@ export class CameraRig {
       look.set(hero.x + 6.2, (2.35 + hero.y * 0.08) * (1 - mEase) + 0.45 * mEase, 0);
       fov = 44 + mEase * 1.5 + bass * 2.0;
     } else if (features.chrono) {
-      const chronoZoom = hero.chronoActive ? -2.6 : 0;
-      pos.set(hero.x + 3.6, 3.9 + hero.y * 0.24, 16.2 + chronoZoom);
-      look.set(hero.x + 7.5, 3.3 + hero.y * 0.18, -1.5);
-      fov = (hero.chronoActive ? 39 : 47) + bass * 3.0;
+      // Ch V (THE VEIL): crisp Photon Frame zoom + wider inverted horizon framing + wider Stargate framing in Phase 5.4
+      const stargate = smooth01((progress - 0.74) / 0.08);
+      const rollK = Math.sin(Math.min(Math.PI, Math.abs(this.horizonRoll)) * 0.5);
+      const chronoZoom = hero.chronoActive ? -1.8 * (1 - rollK) : 0;
+      pos.set(hero.x + 4.0, 3.9 + hero.y * 0.22, 16.4 + chronoZoom + rollK * 2.4 + stargate * 1.5);
+      look.set(hero.x + 7.2 + rollK * 1.0, 3.5 + hero.y * 0.16, -1.2);
+      fov = (hero.chronoActive ? 41 + rollK * 5 : 46) + rollK * 3.5 + stargate * 4.5 + bass * 2.6;
     } else if (visualEra === 1) {
       pos.set(hero.x + 5.2, 3.6, 17.5);
       look.set(hero.x + 5.2, 3.6, 0);
@@ -204,6 +225,29 @@ export class CameraRig {
       look.x += (fp.x + 1.0 - look.x) * 0.62 * w;
       look.y += (fp.y - look.y) * 0.45 * w;
       fov -= 5.5 * w;
+    }
+
+    // Ch V Gargantua Event Horizon: frames the colossal 26u black hole on approach, then plunges straight into
+    // its shadow with a wide relativistic FOV surge through the Einstein Ring — OR locks onto the core if captured!
+    if (!hero.alive && collapseWho === 'singularity' && iris.hasSingularity) {
+      const sp = iris.singularityPos;
+      const u = smooth01(hero.deathTimer / 0.72);
+      pos.x += (sp.x - 1.5 - pos.x) * 0.55 * u;
+      pos.y += (sp.y + 0.35 - pos.y) * 0.55 * u;
+      pos.z -= 3.8 * u;
+      look.x += (sp.x - look.x) * 0.85;
+      look.y += (sp.y - look.y) * 0.75;
+      fov -= 6.5 * u;
+    } else if (iris.singularityFocus > 0.001 && this.corridorK <= 0.001) {
+      const w = iris.singularityFocus * iris.singularityFocus * (3 - 2 * iris.singularityFocus);
+      const sp = iris.singularityPos;
+      const dive = iris.singularityDive;
+      // Wide establishing breath early -> dramatic dolly plunge into the Event Horizon
+      pos.z += (1.8 * (1 - dive) - 3.6 * dive) * w;
+      pos.y += (sp.y + 0.4 - pos.y) * 0.32 * w;
+      look.x += (sp.x - look.x) * 0.46 * w * (1 - dive * 0.65);
+      look.y += (sp.y + 0.15 - look.y) * 0.38 * w;
+      fov += 2.5 * w + 10.5 * dive;
     }
     fov += 6.5 * iris.irisFlare;
 
@@ -232,6 +276,20 @@ export class CameraRig {
     this.camLook.lerp(look, rate);
     this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 8);
     this.camera.updateProjectionMatrix();
+
+    // Ch V Phase 5.3 Cosmic Horizon Roll (Option 1B): true 3D camera-up roll driven by veilTime!
+    // Holding SHIFT freezes the spinning universe mid-roll; releasing snaps it elastically back.
+    const heroBeat = f.musicTime / (60 / f.chapter.meta.bpm);
+    const targetRoll =
+      features.chrono && this.corridorK <= 0.001
+        ? getHorizonRollAngle(hero.veilTime, heroBeat, f.chapter.meta.bpm)
+        : 0;
+    this.horizonRoll += (targetRoll - this.horizonRoll) * Math.min(1, dt * 14);
+    if (Math.abs(this.horizonRoll) > 0.0005) {
+      this.camera.up.set(-Math.sin(this.horizonRoll), Math.cos(this.horizonRoll), 0);
+    } else {
+      this.camera.up.set(0, 1, 0);
+    }
 
     const sx = (Math.random() - 0.5) * this.screen.shake;
     const sy = (Math.random() - 0.5) * this.screen.shake;

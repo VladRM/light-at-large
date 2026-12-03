@@ -13,6 +13,9 @@ export interface FrameInput {
 }
 
 /** Keys the game handles; they are preventDefault-ed (no page scroll / button activation) unless typing. */
+/** Keys whose default action (page scroll) the game suppresses. */
+const SCROLL_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+
 const GAME_KEYS = new Set([
   'Space',
   'Enter',
@@ -81,7 +84,8 @@ export class InputManager {
     // A focused button / link owns Enter and Space (it activates on them): the game must not ALSO see the
     // press, or one keystroke would both click the control and jump / confirm.
     if ((code === 'Enter' || code === 'Space') && isActivatable(e.target)) return;
-    e.preventDefault();
+    // Only suppress page scrolling (as before the refactor); never swallow browser shortcuts (Cmd/Ctrl+R, …).
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && SCROLL_KEYS.has(code)) e.preventDefault();
 
     const repeat = this.keys.has(code);
     this.keys.add(code);

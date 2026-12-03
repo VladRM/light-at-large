@@ -266,7 +266,7 @@ export class EnvironmentFactory {
     }
     this.group.add(this.retinaGroup);
 
-    // 5. Ch V & VI: Cosmic Starlight Filaments
+    // 5. Ch V & VI: Cosmic Starlight Filaments (transparent so they materialize smoothly after Gargantua!)
     this.cosmosGroup = new THREE.Group();
     const filGeom = new THREE.BoxGeometry(0.6, 4.4, 0.6);
     for (let i = 0; i < 14; i++) {
@@ -277,7 +277,9 @@ export class EnvironmentFactory {
           emissive: i % 2 === 0 ? 0x45d8ff : 0x9c66ff,
           emissiveIntensity: 0.7,
           metalness: 0.85,
-          roughness: 0.2
+          roughness: 0.2,
+          transparent: true,
+          opacity: 1
         })
       );
       m.position.set((i - 4) * 9, 4.5 + (i % 3) * 2.0, -12 - (i % 3) * 4);
@@ -315,7 +317,8 @@ export class EnvironmentFactory {
     epilogueMode: boolean,
     busLayer: 'a' | 'b' = 'a',
     corridorZ = 0,
-    mirrorBlend = 0
+    mirrorBlend = 0,
+    veilReveal = 1
   ): void {
     this.group.visible = !epilogueMode;
     if (epilogueMode) return;
@@ -341,7 +344,7 @@ export class EnvironmentFactory {
     this.pcbGroup.visible = era === 2;
     this.voidGroup.visible = era === 3;
     this.retinaGroup.visible = era === 4;
-    this.cosmosGroup.visible = era >= 5;
+    this.cosmosGroup.visible = era >= 5 && veilReveal > 0.005;
 
     const onB = busLayer === 'b';
     if (features.busB) {
@@ -438,13 +441,24 @@ export class EnvironmentFactory {
       }
     }
 
-    if (era >= 5) {
+    if (era >= 5 && this.cosmosGroup.visible) {
+      const rev = Math.max(0, Math.min(1, veilReveal));
       for (let i = 0; i < this.filaments.length; i++) {
         const f = this.filaments[i];
+        // Stagger each filament's emergence gently across beats ~8..17.5 (zero sudden pop-in!)
+        const delay = ((i * 5) % 14) / 22; // 0.00 .. 0.59
+        const t = Math.max(0, Math.min(1, (rev - delay) / 0.38));
+        const e = t * t * (3 - 2 * t);
+        f.visible = e > 0.01;
+        if (!f.visible) continue;
         const offset = ((i * 9 - heroX * 0.32) % 126 + 126) % 126 - 20;
         f.position.x = heroX + offset;
-        f.position.y = 4.4 + (i % 3) * 2.0 + Math.sin(time * 1.2 + i) * 0.6;
+        f.position.y = 4.4 + (i % 3) * 2.0 + Math.sin(time * 1.2 + i) * 0.6 - (1 - e) * 4.2;
         f.rotation.y = time * 0.3 + i;
+        f.scale.set(0.35 + 0.65 * e, 0.15 + 0.85 * e, 0.35 + 0.65 * e);
+        const mat = f.material as THREE.MeshStandardMaterial;
+        mat.opacity = e;
+        mat.emissiveIntensity = 0.7 * e;
       }
     }
   }

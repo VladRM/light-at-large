@@ -559,16 +559,30 @@ export class HudManager {
       badges.push(`<div class="status-badge" style="border-color:#ffb84d;color:#ffe099">MIRROR RESONANCE</div>`);
     }
     if (snap.eraId === 5) {
-      const ePct = Math.round(snap.chronoEnergy * 100);
+      const inf = snap.chronoInfinite;
+      const ePct = inf ? 100 : Math.round(snap.chronoEnergy * 100);
+      const badgeStyle = inf
+        ? 'white-space:nowrap;border-color:#ffe688;color:#fff4c2;box-shadow:0 0 12px rgba(255,230,136,0.45)'
+        : snap.chronoActive
+          ? 'white-space:nowrap;border-color:#7ef8ff;color:#b8ffff'
+          : 'white-space:nowrap';
+      const fillStyle = inf
+        ? 'width:100%;background:linear-gradient(90deg,#ffd24c,#fff5d6)'
+        : `width:${ePct}%`;
+      const label = inf ? 'PHOTON · ∞' : snap.chronoActive ? 'PHOTON · STILL' : 'PHOTON FRAME';
       badges.push(`
-        <div class="status-badge">
-          <span>CHRONO${snap.chronoActive ? ' ACTIVE' : ''}</span>
-          <div class="mini-meter"><div class="mini-meter-fill" style="width:${ePct}%"></div></div>
+        <div class="status-badge" style="${badgeStyle}">
+          <span>${label}</span>
+          <div class="mini-meter"><div class="mini-meter-fill" style="${fillStyle}"></div></div>
         </div>
       `);
-      if (snap.progress > 0.12) {
+      if (snap.progress > 0.04) {
         const rings = '◎'.repeat(Math.max(0, snap.veilMembranesLeft)) || 'OPEN';
-        badges.push(`<div class="status-badge" style="border-color:#ff5ca8;color:#ffb8d8">THE VEIL · ${rings}</div>`);
+        const veilStyle =
+          snap.veilMembranesLeft === 0
+            ? 'white-space:nowrap;border-color:#44ff77;color:#99ffbb'
+            : 'white-space:nowrap;border-color:#ff5ca8;color:#ffb8d8';
+        badges.push(`<div class="status-badge" style="${veilStyle}">VEIL · ${rings}</div>`);
       }
     }
     if (snap.eraId === 6) {

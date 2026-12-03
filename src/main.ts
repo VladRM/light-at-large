@@ -12,6 +12,7 @@ import { InputManager, type FrameInput } from './core/InputManager';
 import { PhysicsEngine } from './core/PhysicsEngine';
 import { GhostRecorder } from './core/GhostRecorder';
 import { BUS_B_Z } from './core/constants';
+import { getHorizonRollAngle } from './core/veil';
 import { assertNever } from './core/util';
 import { SynthEngine } from './audio/SynthEngine';
 import { SceneManager } from './render/SceneManager';
@@ -539,10 +540,13 @@ class LightAtLargeApp {
 
     if (h.alive && !h.finished) {
       this.synth.setTimeScale(h.timeScale);
+      this.synth.setChronoState(h.chronoActive, h.chronoInfinite);
       const steps = this.clock.update(this.physics.musicTime);
       for (const st of steps) {
         this.synth.triggerStep(st, this.effectiveVisualEra(), h.quantumPhase);
       }
+    } else {
+      this.synth.setChronoState(false, false);
     }
 
     this.debug?.onSteps(events, steps);
@@ -558,7 +562,9 @@ class LightAtLargeApp {
       return;
     }
 
-    if (!h.alive && h.deathTimer >= COLLAPSE_RESPAWN_DELAY) {
+    const respawnDelay =
+      this.physics.lastCollapse?.item?.kind === 'event_horizon' ? 1.25 : COLLAPSE_RESPAWN_DELAY;
+    if (!h.alive && h.deathTimer >= respawnDelay) {
       this.restartAttempt(true);
     }
   }
@@ -838,6 +844,7 @@ class LightAtLargeApp {
       timeScale: h.timeScale,
       chronoEnergy: h.chronoEnergy,
       chronoActive: h.chronoActive,
+      chronoInfinite: h.chronoInfinite,
       quantumPhase: h.quantumPhase,
       waveForm: h.waveForm,
       gravityDir: h.gravityDir,
@@ -954,7 +961,21 @@ class LightAtLargeApp {
     this.synth.setTimeScale(h.timeScale);
     this.scene.resetTrails();
     const progress = Math.max(0, Math.min(1, h.x / Math.max(1, this.chapter.lengthX)));
-    this.scene.snapCamera(h.x, h.y, h.z, this.effectiveVisualEra(), progress, h.inCorridor3D, h.mirrorActive);
+    const heroBeat = this.physics.musicTime / (60 / this.chapter.meta.bpm);
+    const horizonRoll = this.chapter.features.chrono
+      ? getHorizonRollAngle(h.veilTime, heroBeat, this.chapter.meta.bpm)
+      : 0;
+    this.scene.snapCamera(
+      h.x,
+      h.y,
+      h.z,
+      this.effectiveVisualEra(),
+      progress,
+      h.inCorridor3D,
+      h.mirrorActive,
+      this.physics.veilMembranesLeft,
+      horizonRoll
+    );
   }
 
   private async loadRoute(era: EraId): Promise<RouteInput | null> {

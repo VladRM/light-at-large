@@ -101,6 +101,11 @@ export function runSim(chapter: CompiledChapter, route: RouteStep[], opts: SimOp
         case 'qualia':
         case 'phase_shift':
         case 'lane_switch':
+        case 'chrono_enter':
+        case 'chrono_release':
+        case 'membrane_shatter':
+        case 'singularity_pass':
+        case 'surrender_pass':
           if (verbose) {
             const d = ev.detail ? ` ${ev.detail}` : '';
             log(`${at} ${ev.type.padEnd(16)} x=${f2(ev.x)} y=${f2(ev.y)}${d}`);

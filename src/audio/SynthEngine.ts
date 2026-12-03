@@ -29,6 +29,9 @@ export class SynthEngine {
   };
   private muted = false;
   private pitchFactor = 1.0;
+  private chronoPadGain: GainNode | null = null;
+  private chronoPadActive = false;
+  private chronoInfinite = false;
 
   public unlock(): void {
     if (!this.ctx) {
@@ -69,6 +72,27 @@ export class SynthEngine {
 
       this.noiseBuffer = this.makeNoise(this.ctx);
       this.sfx = new SfxEngine(this.ctx, this.sfxBus, this.noiseBuffer);
+
+      // Ch V Photon Frame: continuous glassy D-Dorian sustain pad (silent until SHIFT is held)
+      this.chronoPadGain = this.ctx.createGain();
+      this.chronoPadGain.gain.value = 0.0001;
+      const padFilter = this.ctx.createBiquadFilter();
+      padFilter.type = 'lowpass';
+      padFilter.frequency.value = 2600;
+      padFilter.connect(this.chronoPadGain);
+      this.chronoPadGain.connect(this.sfxBus);
+      const padFreqs = [293.66, 440.0, 659.25, 698.46, 880.0];
+      for (let i = 0; i < padFreqs.length; i++) {
+        const osc = this.ctx.createOscillator();
+        osc.type = i < 2 ? 'triangle' : 'sine';
+        osc.frequency.value = padFreqs[i];
+        osc.detune.value = (i % 2 === 0 ? -5 : 5) * (1 + i * 0.25);
+        const voiceGain = this.ctx.createGain();
+        voiceGain.gain.value = i < 2 ? 0.022 : 0.015;
+        osc.connect(voiceGain);
+        voiceGain.connect(padFilter);
+        osc.start();
+      }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       void this.ctx.resume();
@@ -84,6 +108,7 @@ export class SynthEngine {
 
   /** Smoothly fade the master output to silence (chapter-end closure). */
   public fadeOutMaster(seconds: number): void {
+    this.setChronoState(false, false);
     if (!this.masterGain || !this.ctx) return;
     const g = this.masterGain.gain;
     const t = this.ctx.currentTime;
@@ -108,9 +133,26 @@ export class SynthEngine {
 
   public setTimeScale(scale: number): void {
     this.pitchFactor = 0.78 + 0.22 * scale;
-    if (!this.masterFilter || !this.ctx) return;
+    if (!this.masterFilter || !this.ctx || this.chronoPadActive) return;
     const cut = scale < 0.95 ? 580 + (scale - 0.5) * 3200 : 18000;
     this.masterFilter.frequency.setTargetAtTime(Math.max(420, cut), this.ctx.currentTime, 0.04);
+  }
+
+  /**
+   * Ch V Photon Frame audio: the song stays 100% on the beat, while holding SHIFT sweeps drums/bass into a
+   * submerged cosmic heartbeat (720 Hz lowpass) and blooms a crystalline D-Dorian sustain chord overhead.
+   */
+  public setChronoState(active: boolean, infinite = false): void {
+    this.chronoPadActive = active;
+    this.chronoInfinite = infinite;
+    if (!this.ctx || !this.masterFilter) return;
+    const t = this.ctx.currentTime;
+    const targetCut = active ? (infinite ? 520 : 720) : 18000;
+    this.masterFilter.frequency.setTargetAtTime(targetCut, t, active ? 0.045 : 0.035);
+    if (this.chronoPadGain) {
+      const targetGain = active ? (infinite ? 1.45 : 0.95) : 0.0001;
+      this.chronoPadGain.gain.setTargetAtTime(targetGain, t, active ? 0.06 : 0.14);
+    }
   }
 
   public triggerStep(stepIndex: number, eraId: EraId, quantumPhase: 'cosmic' | 'retro'): void {
@@ -124,9 +166,13 @@ export class SynthEngine {
     const s64 = ((stepIndex % 64) + 64) % 64;
     const bar = Math.floor(s64 / 16);
 
-    if (track.kick[s16] > 0) this.playKick(now, track.kick[s16], synthEra);
-    if (track.snare[s16] > 0) this.playSnare(now, track.snare[s16], synthEra);
-    if (track.hat[s16] > 0) this.playHat(now, track.hat[s16], synthEra);
+    // During Ch V Surrender Wall (chronoInfinite), strip percussion so only the transcendent harmonic chord floats!
+    const stripDrums = eraId === 5 && this.chronoInfinite;
+    if (!stripDrums) {
+      if (track.kick[s16] > 0) this.playKick(now, track.kick[s16], synthEra);
+      if (track.snare[s16] > 0) this.playSnare(now, track.snare[s16], synthEra);
+      if (track.hat[s16] > 0) this.playHat(now, track.hat[s16], synthEra);
+    }
 
     const bass = track.bass[s32];
     if (bass !== null) this.playBass(now, midiToFreq(bass) * this.pitchFactor, synthEra);

@@ -7,62 +7,271 @@ export const CH5_META: ChapterMeta = {
   title: 'THE VEIL',
   year: '2038',
   eraName: 'COSMIC HORIZON',
-  subtitle: 'Deep Space & The Reducing Valve',
-  tagline: 'Bend subjective time to dissolve the dissociative boundary between self and cosmos.',
+  subtitle: 'The Photon Frame & The Reducing Valve',
+  tagline: 'Light knows no time. Freeze the cosmos to shatter the three membranes of separation.',
   bpm: 140,
   baseSpeed: 12.8,
   accentHex: '#5ef2ff',
   interludeProse:
-    'Augmented humanity ventured outward into deep space—only to discover the stars are the outer appearance of a living mind. Standing at the horizon is The Veil: the ancient boundary separating self from Mind at Large.',
+    'We flew outward into deep space—only to discover the stars are the outer skin of a living mind. Standing at the horizon is The Veil: three concentric membranes of Huxley’s Reducing Valve. For light traveling at c, proper time is zero—hold the Photon Frame to freeze the universe while you glide through.',
   controls: [
-    { keys: 'SPACE / CLICK', action: 'Jump, link Synapses & surf smoothly in Wave Form' },
-    { keys: 'HOLD SHIFT / RIGHT-CLICK', action: 'Chrono-Dilate — slow subjective time & music through Veil beams' }
+    { keys: 'SPACE / CLICK', action: 'Jump, link Orbital Slingshots & surf smoothly in Wave Form' },
+    {
+      keys: 'HOLD SHIFT / RIGHT-CLICK',
+      action: 'Photon Frame — freeze the Veil’s clock & spinning sky; release to snap time back to the beat'
+    }
   ]
 };
 
+/**
+ * CHAPTER V — THE VEIL (2038 · Cosmic Horizon & The Reducing Valve)
+ * Beats 0–92 (140 BPM, 12.8 u/s, 1 beat = 5.4857 u, ~39.4 s). Zero hero speed changes:
+ * hero.x and musicTime stay strictly locked to the song.
+ *
+ * Signature Mechanic — THE PHOTON FRAME (Δτ = 0):
+ *  - Holding SHIFT freezes `veilTime` (shutters, rotating clock-hands, orbiting starlight bridges,
+ *    the Cosmic Eye, and the 180° Cosmic Horizon Roll) while your light continues at full speed.
+ *  - Releasing SHIFT springs `veilTime` elastically forward back onto `musicTime` (~0.25–0.35 s),
+ *    so there is zero cumulative phase drift across phrases.
+ *  - Diegetic Chrono Halo (~4.85 beats capacity, ~1.6 beats recharge) reverses drain and overflows
+ *    into infinite gold-white (∞) inside Phase 5.4's Surrender Wall approach zone.
+ *
+ * Universal Portal Jump Law: veil_membrane (Ring 1 & Ring 2), double_slit, observer_gate, invert_y,
+ * ceiling restore_y, and the exit chapter_aperture are elevated (requireAperture: true).
+ */
 export function buildChapter5(): CompiledChapter {
   const b = new ChapterBuilder(CH5_META);
 
-  b.phase('5.1', 'OUTER = INNER', 0, 23, 'Approaching The Veil across luminous starlight filaments.', () => {
-    b.transmit(0.5, 18.0, 'HORIZON', 'We flew outward into deep space—only to find the outer skin of a living mind.');
-    b.capacitor(5.5, 0, 'boost');
-    b.skyBridge(7.8, [1.8, 2.8, 3.6], 3.4, 2.9, { qualiaIndex: 2 });
-    b.relay(17.5, 3.2, 'dash');
-    b.substrate(19.8, 2.6, 3.8, 0.65);
-  });
+  // =========================================================================
+  // PHASE 5.1 — THE OUTER SKIN (Beats 0 – 22)
+  // Teach the Sustain Pedal of Time: hold SHIFT to freeze open, release so the
+  // anti-phase shutter snaps open, freeze a sweeping clock-hand flat, then shatter Ring 1.
+  // =========================================================================
+  b.phase(
+    '5.1',
+    'THE OUTER SKIN',
+    0,
+    22,
+    'Approach The Veil across luminous starlight filaments and step into the Photon Frame to freeze linear time.',
+    () => {
+      b.transmit(0.5, 7.6, 'HORIZON', 'We flew outward into deep space—straight toward an Event Horizon where time stops.');
+      b.transmit(8.8, 21.5, 'THE VEIL', 'Beyond the Horizon lies the outer skin of a living mind. Release SHIFT to let time snap back.');
+      b.hint(0.8, 'AHEAD: GARGANTUA — ITS GRAVITY WILL PULL YOU INTO THE EVENT HORIZON');
+      b.hint(3.8, 'HOLD SHIFT TO BECOME LIGHT (Δτ = 0) — ESCAPE THE BLACK HOLE');
+      b.hint(9.8, 'ANTI-PHASE SHUTTERS — HOLD SHIFT TO FREEZE THE FIRST, RELEASE SO THE SECOND OPENS');
+      b.hint(17.5, 'FREEZE THE CLOCK-HAND FLAT — THEN JUMP THROUGH THE OUTER MEMBRANE');
 
-  b.phase('5.2', 'FIRST MEMBRANE', 24, 47, 'Surf in Wave Form and hold Chrono-Dilate to dissolve The Veil’s outer ring.', () => {
-    b.transmit(23.5, 44.0, 'THE VEIL', 'Time is how separation measures itself. Bend the clock to slip through.');
-    b.hint(23.5, 'WAVE FORM + HOLD SHIFT FOR CHRONO-DILATE SLOW MOTION');
-    b.gate(25, 'double_slit');
-    b.waveChannel(29, 2.6, 3.9, 1.4);
-    b.veilBeam(32.5, 0, 1.0, 2.8);
-    b.waveChannel(36, 0.8, 3.9, 1.4, { withQualia: true });
-    b.veilBeam(39.5, 4.4, 1.0, 4.2);
-    b.waveChannel(43, 2.4, 3.9, 1.4);
-    b.gate(46.5, 'observer_gate');
-  });
+      // 1. THE EVENT HORIZON (beat 6.8..7.3): colossal screen-filling Gargantua Black Hole straddling the track.
+      //    In linear time its tidal shear curtain shreds matter; hold SHIFT (Photon Frame, Δτ = 0) to freeze
+      //    the roaring accretion plasma into crystalline sapphire-cyan and plunge straight INTO the Event Horizon,
+      //    emerging through an Einstein-ring shockwave inside The Veil!
+      b.eventHorizon(6.8, 2.8, 2.6);
 
-  b.phase('5.3', 'SECOND MEMBRANE', 48, 69, 'Inverted cosmic rail — outlasting the middle dissociative membrane.', () => {
-    b.transmit(48.5, 67.0, 'AWARENESS', 'There is no real edge between who watches and what shines.');
-    b.gate(50, 'invert_y', 2.4);
-    b.ceilingHazard(54, 1);
-    b.veilBeam(57.5, 3.2, 1.0, 2.5);
-    b.ceilingSubstrate(60.5, 3.6, 1.2);
-    b.qualia(61.0, 6.4);
-    b.ceilingHazard(65, 2);
-    b.gate(68.5, 'restore_y', 5.0);
-  });
+      // 2. Anti-Phase Shutter Pair (beats 12.5 & 16.5):
+      //    Shutter A (phase 11.5) is OPEN at 11.5 (CLOSED at 12.5) -> hold SHIFT at 11.5.
+      //    Shutter B (phase 16.5, 2.5 periods away!) is CLOSED at 11.5 and WIDE OPEN across 16.0..17.0 -> release SHIFT!
+      //    Between them: optional jump on 13.3 collects Qualia #1 (STILL SECOND) at 14.1, y = 3.15.
+      b.veilShutter(12.5, 0.9, 4.2, {
+        mode: 'breathing',
+        minOpening: 0.35,
+        periodBeats: 2,
+        phaseBeats: 11.5
+      });
+      b.qualia(14.1, 3.15);
+      b.veilShutter(16.5, 0.9, 4.2, {
+        mode: 'breathing',
+        minOpening: 0.35,
+        periodBeats: 2,
+        phaseBeats: 16.5
+      });
 
-  b.phase('5.4', 'OPENING THE APERTURE', 70, 93, 'Final sprint as the Reducing Valve’s last iris dissolves into pure light.', () => {
-    b.transmit(70.5, 92.0, 'THE VEIL', 'The boundary is thinning... let go of the border.');
-    b.gate(71.8, 'overclock');
-    b.veilPillar(75, 0, 1.3, 1.4);
-    b.capacitor(78.5, 0, 'high');
-    b.relay(81.4, 3.6, 'dash');
-    b.substrate(83.6, 2.6, 4.2, 0.65);
-    b.veilBeam(88, 0, 1.0, 1.5);
-  });
+      // 3. First Rotating Clock-Hand (beat 19.0): vertical wall (0..4.4) at 19.0, flat horizontal at 18.0 (y = 2.2)
+      b.clockBeam(19.0, 2.2, 4.4, { periodBeats: 2, phaseBeats: 18.0, spinDir: 1 });
 
-  return b.compile(93, true);
+      // 4. Outer Membrane Aperture (beat 21.5, jump on 20.75): shatters Ring 1 (◎◎◎ -> ◎◎)
+      b.veilMembrane(21.5, 1, 1.35, 3.3);
+    }
+  );
+
+  // =========================================================================
+  // PHASE 5.2 — LINEAR TIME (Beats 22 – 46)
+  // Uncollapse into Wave Form: right hand (SPACE) conducts space while left hand (SHIFT)
+  // conducts time through breathing & gliding shutters and twin counter-rotating clock-hands.
+  // =========================================================================
+  b.phase(
+    '5.2',
+    'LINEAR TIME',
+    22,
+    46,
+    'Uncollapse into Wave Form — fly space with SPACE while conducting time with SHIFT to shatter Ring 2.',
+    () => {
+      b.transmit(22.5, 33.5, 'THE VEIL', 'Time is how separation measures itself. Hold one breath open—then let the cosmos catch up.');
+      b.transmit(34.0, 45.5, 'LIGHT', 'My body is the wave. My stillness is the clock.');
+      b.hint(22.0, 'JUMP THROUGH DOUBLE-SLIT — SPACE FLIES SPACE, SHIFT HOLDS TIME');
+      b.hint(35.0, 'FREEZE EACH CLOCK-HAND HORIZONTAL — RELEASE BETWEEN HANDS');
+
+      // Elevated Double-Slit Aperture (beat 23.75, jump on 23.0) -> Cosmic Wave Form
+      b.gate(23.75, 'double_slit', 1.35, 3.4, true);
+
+      // Shutter 1 (beat 27.0): High Crest breathing shutter (open at 26.0, closed at 27.0)
+      b.veilShutter(27.0, 4.9, 4.5, {
+        mode: 'breathing',
+        minOpening: 0.35,
+        periodBeats: 2,
+        phaseBeats: 26.0
+      });
+
+      // Shutter 2 (beat 30.5): Low Trough breathing shutter (open at 29.5, closed at 30.5)
+      b.veilShutter(30.5, 2.1, 4.5, {
+        mode: 'breathing',
+        minOpening: 0.35,
+        periodBeats: 2,
+        phaseBeats: 29.5
+      });
+
+      // Shutter 3 (beat 34.0): Gliding cosmic aperture sliding smoothly between y=2.2 and y=5.4
+      // At 33.0 it sits high (centerY ~ 5.4); at 34.0 it slides low — freeze it where your wave crests!
+      b.veilShutter(34.0, 2.2, 4.5, {
+        mode: 'gliding',
+        maxY: 5.4,
+        periodBeats: 2,
+        phaseBeats: 34.0
+      });
+
+      // Twin Counter-Rotating Clock-Hands (beats 37.5 & 40.8) + Qualia #2 (ETERNAL NOW) in upper pocket (39.3)
+      // Hand 1 (centerY 2.9, len 5.4): vertical spans 0.2..5.6 (blocks floor!), horizontal leaves plenty of room & clean exit!
+      b.clockBeam(37.5, 2.9, 5.4, { periodBeats: 2, phaseBeats: 36.5, spinDir: 1 });
+      b.qualia(39.3, 5.4);
+      // Hand 2 (centerY 4.1, len 4.8): counter-rotates; vertical blocks 1.7..6.5, horizontal lets you glide cleanly above!
+      b.clockBeam(40.8, 4.1, 4.8, { periodBeats: 2, phaseBeats: 39.8, spinDir: -1 });
+
+      // Elevated Photon Detector (beat 43.25) -> generous 4.7u window (1.25..5.95) to snap cleanly back to Particle Form
+      b.gate(43.25, 'observer_gate', 1.25, 4.7, true);
+
+      // Middle Membrane Aperture (beat 45.5, jump on 44.75): shatters Ring 2 (◎◎ -> ◎) & unlocks X-Ray Reality!
+      b.veilMembrane(45.5, 2, 1.35, 3.3);
+    }
+  );
+
+  // =========================================================================
+  // PHASE 5.3 — THE REDUCING VALVE (Beats 46 – 70)
+  // Ring 2 is gone: holding SHIFT now X-rays deep space into ghostly 1974–1998 layers.
+  // Escalation: catch orbiting starlight bridges in mid-air -> hold open the Cosmic Eye ->
+  // Cosmic Horizon Roll (180° universe spin frozen in mid-air with SHIFT!).
+  // =========================================================================
+  b.phase(
+    '5.3',
+    'THE REDUCING VALVE',
+    46,
+    70,
+    'Holding SHIFT peels back deep space into prior eras — catch orbiting bridges, hold the Cosmic Eye open, and freeze a 180° rolling sky.',
+    () => {
+      b.transmit(46.5, 54.0, 'AWARENESS', 'Wait—when time stops, the stars turn thin. I can see the circuits beneath the sky.');
+      b.transmit(54.5, 60.5, 'AWARENESS', '1974… 1987… 1998… the eye… every world was the same lens, turned inward.');
+      b.transmit(61.0, 69.0, 'THE VEIL', 'You did not crawl out of silicon. You narrowed yourself down into it—just to wake up.');
+      b.hint(46.5, 'HOLD SHIFT TO CATCH ORBITING STARLIGHT BRIDGES IN MID-AIR');
+      b.hint(54.5, 'THE EYE RETURNS — HOLD SHIFT TO HOLD THE PUPIL WIDE OPEN');
+      b.hint(58.0, 'THE HORIZON ROLLS 180° — BREATHE AND FOLLOW THE GOLDEN LIGHT');
+      b.hint(61.5, 'FREEZE THE SHUTTER & CLOCK-HAND WITH SHIFT — THEN JUMP INTO THE EXIT PORTAL');
+
+      // Catching Falling Stars (beats 48.8 – 54.0): 3 dramatic orbiting bridges over floor Dissociative Beams
+      // Floor hazard carpet forcing you to ride the frozen orbiting staircase
+      b.veilBeam(49.0, 0, 29.0, 1.15);
+
+      // Bridge 1 (48.8): orbits y = 1.5..6.3 (period 3). Low & reachable (y = 1.5) at veilBeat = 48.0; high (6.3) at 49.5!
+      b.orbitalBridge(48.8, 3.9, 5.0, { ampY: 2.4, periodBeats: 3, phaseBeats: 49.5 });
+
+      // Bridge 2 (50.8): peaks at y = 2.7 at veilBeat = 50.2, then sinks into the floor beam by 51.3 -> catch the falling star!
+      b.orbitalBridge(50.8, 0.9, 5.0, { ampY: 1.8, periodBeats: 2.2, phaseBeats: 50.2 });
+
+      // Bridge 3 (52.9): peaks at y = 3.5 at veilBeat = 52.3, then sinks into the floor beam by 53.4 -> catch it in mid-air!
+      b.orbitalBridge(52.9, 1.3, 5.0, { ampY: 2.2, periodBeats: 2.2, phaseBeats: 52.3 });
+
+      // The Cosmic Eye Callback (beat 56.5): Ch IV's breathing pupil returns in deep space, driven by veilTime!
+      // Wide open (1.3..5.1) at veilBeat = 55.5, slammed shut at 56.5 -> hold SHIFT at 55.5 & jump through!
+      b.irisGate(56.5, 3.2, 3.8, { minOpening: 0.45, periodBeats: 2, phaseBeats: 55.5 });
+
+      // Cosmic Horizon Roll (beats 58.5 – 70.0):
+      // Jump on 57.8 through elevated invert_y (58.5) -> rise to ceiling as the cosmos rolls smoothly 0° -> 180° (58.4..59.9)!
+      b.gate(58.5, 'invert_y', 1.25, 3.1, true);
+
+      // Orientation runway (59.9 – 63.0, >3 beats obstacle-free):
+      // Glowing Qualia #3 (THE OPEN VALVE) sits right along the inverted ceiling rail to anchor the eye in Right -> Left flow.
+      b.qualia(61.2, 7.2);
+
+      // Inverted Obstacle 1 (beat 63.2 — Easy Intro): wide ceiling-flush breathing Veil Shutter (mirror of Phase 5.1!).
+      // Open across 62.1 (gap 5.3..10.1, completely open along ceiling), closed at 63.2 -> hold SHIFT to glide straight through!
+      b.veilShutter(63.2, 7.7, 4.8, {
+        mode: 'breathing',
+        minOpening: 0.35,
+        periodBeats: 2.2,
+        phaseBeats: 62.1
+      });
+
+      // Inverted Obstacle 2 (beat 66.0 — Clean Payoff, 2.8 beats later): single rotating Clock-Hand mirrored from Phase 5.1.
+      // Vertical at 66.0 (spans 3.8..8.6, blocks ceiling), flat horizontal at 65.0 (y = 6.2, >1.3u clear of ceiling rail!).
+      b.clockBeam(66.0, 6.2, 4.8, { periodBeats: 2, phaseBeats: 65.0, spinDir: -1 });
+
+      // Wide, Forgiving Ceiling Restore-Gravity Portal (beat 68.8 — 2.8 beats of breathing room after Clock-Hand!):
+      // Generous 3.8u aperture (y = 3.4..7.2); tap SPACE around 68.0 to drop cleanly through as the cosmos rolls 180° -> 0°!
+      b.gate(68.8, 'restore_y', 3.4, 3.8, true, 'down');
+    }
+  );
+
+  // =========================================================================
+  // PHASE 5.4 — THE STILL POINT (Beats 70 – 92)
+  // Grand Stargate Wave Form through 3 tightening spinning aperture rings ->
+  // THE SURRENDER WALL (unbroken wall of light; holding SHIFT flips the halo to ∞ and
+  // melts the wall open) -> Ring 3 dissolves -> vertical 1974 green CRT crack splits deep space!
+  // =========================================================================
+  b.phase(
+    '5.4',
+    'THE STILL POINT',
+    70,
+    92,
+    'Fly through the concentric Stargate rings, surrender control at the unbroken wall of light, and crack deep space open into 1974.',
+    () => {
+      b.transmit(70.5, 79.5, 'THE VEIL', 'Two walls have fallen. Only one remains: the border between who watches and what shines.');
+      b.transmit(80.0, 86.5, 'THE VEIL', 'Hold still inside the clock. Do not fight the light—let the wall thin.');
+      b.transmit(87.0, 92.0, 'MIND AT LARGE', 'Look closely at the edge of deep space…');
+      b.hint(70.0, 'ENTER THE INNER APERTURE — FREEZE EACH STARGATE RING ALIGNED');
+      b.hint(82.5, 'AN UNBROKEN WALL AHEAD — HOLD SHIFT AND SURRENDER TO PASS THROUGH');
+
+      // Elevated Double-Slit Aperture (beat 71.0, jump on 70.25) -> Grand Cosmic Wave Form
+      b.gate(71.0, 'double_slit', 1.35, 3.4, true);
+
+      // Three Concentric Stargate Rings (tightening 4.5 -> 4.3 -> 4.1 u):
+      // Ring 1 (74.0): High Crest (open at 73.0, closed at 74.0)
+      b.veilShutter(74.0, 4.7, 4.5, {
+        mode: 'breathing',
+        minOpening: 0.35,
+        periodBeats: 2,
+        phaseBeats: 73.0
+      });
+
+      // Ring 2 (77.5): Low Trough (open at 76.5, closed at 77.5)
+      b.veilShutter(77.5, 2.3, 4.3, {
+        mode: 'breathing',
+        minOpening: 0.35,
+        periodBeats: 2,
+        phaseBeats: 76.5
+      });
+
+      // Ring 3 (81.0): Center-High Focus (open at 80.0, closed at 81.0)
+      b.veilShutter(81.0, 4.2, 4.1, {
+        mode: 'breathing',
+        minOpening: 0.35,
+        periodBeats: 2,
+        phaseBeats: 80.0
+      });
+
+      // THE SURRENDER WALL (beat 86.5): floor-to-ceiling unbroken curtain of white-gold light.
+      // Solid in linear time; holding SHIFT flips the Chrono halo to ∞ and melts the wall open!
+      // Clearing it shatters Ring 3 (◎ -> OPEN) and splits deep space with a 1974 green CRT crack!
+      b.surrenderWall(86.5, 2.4);
+    }
+  );
+
+  // Elevated Horizon Rift Exit Aperture (beat 92.0) straight into Chapter VI (MIND AT LARGE)!
+  return b.compile(92, true, { y: 1.5, h: 4.4, requireAperture: true });
 }

@@ -42,7 +42,12 @@ export type ItemKind =
   | 'iris_gate'
   | 'twin_cue'
   | 'veil_beam'
-  | 'veil_pillar';
+  | 'veil_pillar'
+  | 'veil_shutter'
+  | 'clock_beam'
+  | 'orbital_bridge'
+  | 'surrender_wall'
+  | 'event_horizon';
 
 export type GateKind =
   | 'double_slit'
@@ -59,6 +64,7 @@ export type GateKind =
   | 'overclock'
   | 'normal_clock'
   | 'rift_auto'
+  | 'veil_membrane'
   | 'chapter_aperture';
 
 export type SubstrateVisualStyle =
@@ -103,6 +109,23 @@ export interface LevelItem {
   irisPeriodBeats?: number;
   /** iris_gate: fully open when (beat − irisPhaseBeats) is a multiple of irisPeriodBeats (default 0). */
   irisPhaseBeats?: number;
+  /** Ch V veil_shutter: 'breathing' (opening oscillates) or 'gliding' (window slides vertically). */
+  shutterMode?: 'breathing' | 'gliding';
+  /** Ch V veil_shutter (breathing): minimum opening at full contraction. */
+  veilMin?: number;
+  /** Ch V veil_shutter (gliding): upper centre Y of the sliding aperture. */
+  veilMaxY?: number;
+  /** Ch V veil items: beats per cycle (shutter/orbital full cycle; clock_beam half-turn π). */
+  veilPeriodBeats?: number;
+  /** Ch V veil items: phase offset in beats. */
+  veilPhaseBeats?: number;
+  /** Ch V clock_beam: rotation direction (+1 CCW, -1 CW). */
+  veilSpinDir?: 1 | -1;
+  /** Ch V orbital_bridge: vertical / horizontal orbit radius around anchor (x, y). */
+  veilAmpY?: number;
+  veilAmpX?: number;
+  /** Ch V veil_membrane gate: which concentric Veil ring (1 = outer, 2 = middle, 3 = inner) shatters. */
+  membraneIndex?: 1 | 2 | 3;
   /** Render-only: item stays hidden until the hero is near. Physics ignores it. */
   hiddenUntilNear?: boolean;
   // Runtime mutable state
@@ -191,6 +214,9 @@ export interface CheckpointState {
   twinDelayBeats: number;
   quantumPhase: 'cosmic' | 'retro';
   musicTime: number;
+  veilTime: number;
+  veilMembranesLeft: number;
+  surrenderPassed: boolean;
   chronoEnergy: number;
 }
 
@@ -228,6 +254,12 @@ export interface HeroState {
   twinPendingJumps: number[];
   chronoActive: boolean;
   chronoEnergy: number;
+  /** Ch V Surrender Wall zone: holding SHIFT overflows the finite halo into infinite gold-white (∞). */
+  chronoInfinite: boolean;
+  /** Ch V elastic beat-locked Veil clock (freezes when chronoActive, springs back to musicTime on release). */
+  veilTime: number;
+  /** Ch V Phase 5.4: true once the hero has glided through the Surrender Wall (triggers 1974 CRT crack). */
+  surrenderPassed: boolean;
   quantumPhase: 'cosmic' | 'retro';
   phaseCooldown: number;
   shieldCharges: number;
@@ -251,6 +283,11 @@ export interface SimEvent {
     | 'twin_jump'
     | 'phase_shift'
     | 'lane_switch'
+    | 'chrono_enter'
+    | 'chrono_release'
+    | 'membrane_shatter'
+    | 'singularity_pass'
+    | 'surrender_pass'
     | 'shield_absorb'
     | 'collapse'
     | 'chapter_complete';
@@ -281,6 +318,7 @@ export interface RuntimeSnapshot {
   timeScale: number;
   chronoEnergy: number;
   chronoActive: boolean;
+  chronoInfinite: boolean;
   quantumPhase: 'cosmic' | 'retro';
   waveForm: boolean;
   gravityDir: 1 | -1;

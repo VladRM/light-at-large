@@ -81,23 +81,76 @@ export class EventFx {
           break;
         case 'collapse': {
           const twin = ev.detail === 'twin';
-          this.collapseWho = twin ? 'twin' : 'hero';
-          if (twin) {
+          const singularity = ev.detail === 'singularity';
+          this.collapseWho = singularity ? 'singularity' : twin ? 'twin' : 'hero';
+          if (singularity) {
+            // Gargantua physically sucks the hero off the track into the Event Horizon — no instant floor explosion!
+            for (const v of this.visuals) {
+              if (v.singularity) {
+                v.singularity.triggerCapture(time);
+                const c = v.singularity.centre;
+                for (let k = 0; k < 18; k++) {
+                  particles.pullSpark(ev.x + 0.5, ev.y + 0.5, z, c.x, c.y, -1.8, k % 2 === 0 ? 0xff9238 : 0xff2842, 0.16, 0.55);
+                }
+              }
+            }
+            screen.addShake(0.32);
+            screen.kickFov(-3.5);
+          } else if (twin) {
             // The Echo Twin fractures exactly like the hero does, in rose-gold (ev.y = twin world bottom).
             particles.burst(ev.x + 0.5, ev.y + 0.5, z, 30, 0xff8fb8, 11.5, 0.22, 0.62);
             particles.burst(ev.x + 0.5, ev.y + 0.5, z, 10, 0xffd27a, 9.0, 0.18, 0.5);
             pulses.spawnWave(ev.x + 0.5, ev.y + 0.5, z, 0xff9ac0, 'collapse_ring', 0.34, 3.0, 0.4, 0.9);
+            screen.addShake(0.5);
+            screen.triggerFlash(0.4);
           } else {
             particles.burst(ev.x + 0.5, ev.y + 0.5, z, theme.collapse.count, theme.collapse.color, 11.5, 0.22, 0.62);
+            screen.addShake(0.5);
+            screen.triggerFlash(0.4);
           }
-          screen.addShake(0.5);
-          screen.triggerFlash(0.4);
           break;
         }
         case 'land':
         case 'capacitor':
         case 'lane_switch':
           // No render FX (audio / HUD only).
+          break;
+        case 'chrono_enter':
+          pulses.spawnWave(ev.x + 0.5, ev.y + 0.5, z, CYAN, 'ripple', 0.48, 0.4, 5.2, 0.72);
+          screen.kickFov(-2.5);
+          break;
+        case 'chrono_release':
+          pulses.spawnWave(ev.x + 0.5, ev.y + 0.5, z, 0xb8f8ff, 'collapse_ring', 0.3, 3.6, 0.5, 0.65);
+          screen.kickFov(3.8);
+          break;
+        case 'membrane_shatter': {
+          const idx = ev.detail ?? '1';
+          const col = idx === '1' ? 0xff5ca8 : idx === '2' ? 0x9b88ff : 0xfff5d6;
+          pulses.spawnWave(ev.x + 0.5, ev.y, z, col, 'ripple', 0.95, 0.5, 9.5, 0.95);
+          particles.burst(ev.x + 0.5, ev.y, z, 42, col, 13.5, 0.24, 0.95);
+          particles.burst(ev.x + 0.5, ev.y, z, 20, WHITE, 10.5, 0.18, 0.75);
+          screen.addShake(0.38);
+          screen.triggerFlash(0.55);
+          screen.kickFov(6.5);
+          break;
+        }
+        case 'singularity_pass':
+          for (const v of this.visuals) {
+            if (v.singularity && Math.abs(v.item.x + v.item.w * 0.5 - ev.x) < 0.05) v.singularity.triggerPass(time);
+          }
+          pulses.spawnWave(ev.x, ev.y, z, CYAN, 'ripple', 1.15, 0.6, 12.5, 0.95);
+          pulses.spawnWave(ev.x, ev.y, z, GOLD, 'ripple', 0.9, 0.4, 9.0, 0.78);
+          particles.burst(ev.x, ev.y, z, 48, 0x78f4ff, 13.5, 0.22, 0.95);
+          particles.burst(ev.x, ev.y, z, 24, 0xffd268, 10.5, 0.18, 0.8);
+          screen.triggerFlash(0.45);
+          screen.kickFov(7.5);
+          break;
+        case 'surrender_pass':
+          pulses.spawnWave(ev.x, ev.y, z, 0x44ff77, 'beam_flash', 0.75, 1.0, 1.0, 0.85);
+          particles.burst(ev.x, ev.y, z, 36, 0xfff5d6, 11.0, 0.22, 0.9);
+          particles.burst(ev.x, ev.y, z, 18, 0x44ff77, 9.0, 0.16, 0.8);
+          screen.triggerFlash(0.62);
+          screen.kickFov(5.0);
           break;
         case 'chapter_complete':
           // main.ts drives the exit fly-in (beginPortalExit / releasePortalExit).
@@ -151,6 +204,7 @@ export class EventFx {
       case 'overclock':
       case 'normal_clock':
       case 'rift_auto':
+      case 'veil_membrane':
       case 'chapter_aperture':
       case undefined:
         particles.burst(ev.x + 0.5, ev.y + 0.5, z, 22, CYAN, 9.0, 0.2, 0.55);

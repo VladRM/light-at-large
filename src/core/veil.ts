@@ -1,0 +1,183 @@
+import type { LevelItem } from './types';
+
+/** Collision forgiveness on each side of a `veil_shutter` aperture (world units). */
+export const SHUTTER_FORGIVENESS = 0.14;
+
+/** Forgiving half-thickness of a rotating `clock_beam` laser bar (world units). */
+export const CLOCK_BEAM_HALF_THICKNESS = 0.22;
+
+/** Generous ~4.85-beat continuous Photon Frame hold capacity at 140 BPM (~2.08 s). */
+export const CHRONO_DRAIN_RATE = 0.48;
+
+/** Crisp ~1.6-beat recharge on release (~0.69 s). */
+export const CHRONO_RECHARGE_RATE = 1.45;
+
+/** Minimum energy required to enter Photon Frame (prevents flicker at 0). */
+export const CHRONO_MIN_ACTIVATION = 0.06;
+
+/** Elastic catch-up parameters when releasing SHIFT (veilTime springs back to musicTime). */
+export const VEIL_CATCHUP_MIN_SPEED = 4.5;
+export const VEIL_CATCHUP_GAIN = 10.5;
+
+/** Chapter V Phase 5.3 Cosmic Horizon Roll beat anchors (in beats). */
+export const CH5_ROLL_IN_START = 58.4;
+export const CH5_ROLL_IN_END = 59.9;
+export const CH5_ROLL_OUT_START = 68.7;
+export const CH5_ROLL_OUT_END = 70.0;
+
+function smooth01(t: number): number {
+  const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
+  return c * c * (3 - 2 * c);
+}
+
+export interface ShutterState {
+  centerY: number;
+  opening: number;
+  gapBottom: number;
+  gapTop: number;
+}
+
+/**
+ * Current opening of a `veil_shutter` driven by `veilTime`.
+ *
+ * - `'breathing'`: centred on `item.y`, opening smoothly oscillates between `veilMin` (default 0.35)
+ *   and `item.h` (max opening), peaking at `veilBeat ≡ phase (mod period)`.
+ * - `'gliding'`: fixed opening `item.h`, centre glides smoothly between `item.y` (at `veilBeat ≡ phase`)
+ *   and `veilMaxY` (half a period later).
+ *
+ * Physics, renderer, and HitboxOverlay must all call this single source of truth.
+ */
+export function getShutterState(item: LevelItem, veilTime: number, bpm: number): ShutterState {
+  const period = item.veilPeriodBeats && item.veilPeriodBeats > 0 ? item.veilPeriodBeats : 2;
+  const phase = item.veilPhaseBeats ?? 0;
+  const beat = veilTime / (60 / bpm);
+  const t = (beat - phase) / period;
+  const u = t - Math.floor(t);
+
+  if (item.shutterMode === 'gliding') {
+    const lo = item.y;
+    const hi = item.veilMaxY ?? item.y + 3.2;
+    const k = 0.5 * (1 - Math.cos(2 * Math.PI * u));
+    const centerY = lo + (hi - lo) * k;
+    const opening = item.h;
+    return {
+      centerY,
+      opening,
+      gapBottom: centerY - opening * 0.5,
+      gapTop: centerY + opening * 0.5
+    };
+  }
+
+  const maxOpen = item.h;
+  const minOpen = Math.min(maxOpen, item.veilMin ?? 0.35);
+  const k = 0.5 * (1 + Math.cos(2 * Math.PI * u));
+  const opening = minOpen + (maxOpen - minOpen) * k * k;
+  const centerY = item.y;
+  return {
+    centerY,
+    opening,
+    gapBottom: centerY - opening * 0.5,
+    gapTop: centerY + opening * 0.5
+  };
+}
+
+export interface ClockBeamSegment {
+  cx: number;
+  cy: number;
+  angle: number;
+  halfLen: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/**
+ * Current angle and endpoints of a rotating `clock_beam` driven by `veilTime`.
+ *
+ * `veilPeriodBeats` is the beats per half-turn (π radians). At `veilBeat ≡ phase (mod period)`,
+ * the beam is horizontal (`angle = 0`, safest to clear); half a period later it stands vertical (`π/2`).
+ */
+export function getClockBeamSegment(item: LevelItem, veilTime: number, bpm: number): ClockBeamSegment {
+  const period = item.veilPeriodBeats && item.veilPeriodBeats > 0 ? item.veilPeriodBeats : 2;
+  const phase = item.veilPhaseBeats ?? 0;
+  const spinDir = item.veilSpinDir ?? 1;
+  const beat = veilTime / (60 / bpm);
+  const angle = ((beat - phase) / period) * Math.PI * spinDir;
+  const cx = item.x + item.w * 0.5;
+  const cy = item.y;
+  const halfLen = item.h * 0.5;
+  const dx = Math.cos(angle) * halfLen;
+  const dy = Math.sin(angle) * halfLen;
+  return {
+    cx,
+    cy,
+    angle,
+    halfLen,
+    x0: cx - dx,
+    y0: cy - dy,
+    x1: cx + dx,
+    y1: cy + dy
+  };
+}
+
+export interface OrbitalPos {
+  /** Bottom-left x of the solid platform box. */
+  x: number;
+  /** Bottom-left y of the solid platform box. */
+  y: number;
+  /** Orbital phase angle (radians). */
+  angle: number;
+}
+
+/**
+ * Current world position of an `orbital_bridge` driven by `veilTime`.
+ *
+ * At `veilBeat ≡ phase (mod period)`, `angle = 0` so `y = item.y + ampY` (peak height) and `x = item.x`.
+ * Half a period later, `y = item.y - ampY` (trough).
+ */
+export function getOrbitalPos(item: LevelItem, veilTime: number, bpm: number): OrbitalPos {
+  const period = item.veilPeriodBeats && item.veilPeriodBeats > 0 ? item.veilPeriodBeats : 3;
+  const phase = item.veilPhaseBeats ?? 0;
+  const beat = veilTime / (60 / bpm);
+  const angle = ((beat - phase) / period) * Math.PI * 2;
+  const ampY = item.veilAmpY ?? 1.8;
+  const ampX = item.veilAmpX ?? 0;
+  return {
+    x: item.x + Math.sin(angle) * ampX,
+    y: item.y + Math.cos(angle) * ampY,
+    angle
+  };
+}
+
+/**
+ * Chapter V Phase 5.3 Cosmic Horizon Roll angle (radians, 0 = upright, π = inverted), driven by `veilTime`.
+ *
+ * - Rolls 0 -> π across CH5_ROLL_IN_START..CH5_ROLL_IN_END during the invert_y lift.
+ * - Locks dead steady at π while inverted so the player can cleanly read Right -> Left flow.
+ * - Rolls π -> 0 across CH5_ROLL_OUT_START..CH5_ROLL_OUT_END back onto Phase 5.4's runway.
+ * - Safety envelope: fades cleanly to 0 if hero has already passed into Phase 5.4 (`heroBeat >= 70.2`).
+ */
+export function getHorizonRollAngle(veilTime: number, heroBeat: number, bpm: number): number {
+  if (heroBeat < CH5_ROLL_IN_START - 0.5 || heroBeat > 71.5) return 0;
+  const veilBeat = veilTime / (60 / bpm);
+  if (veilBeat <= CH5_ROLL_IN_START) return 0;
+
+  let roll: number;
+  if (veilBeat < CH5_ROLL_IN_END) {
+    roll = Math.PI * smooth01((veilBeat - CH5_ROLL_IN_START) / (CH5_ROLL_IN_END - CH5_ROLL_IN_START));
+  } else if (veilBeat <= CH5_ROLL_OUT_START) {
+    roll = Math.PI;
+  } else if (veilBeat < CH5_ROLL_OUT_END) {
+    const back = smooth01((veilBeat - CH5_ROLL_OUT_START) / (CH5_ROLL_OUT_END - CH5_ROLL_OUT_START));
+    roll = Math.PI * (1 - back);
+  } else {
+    roll = 0;
+  }
+
+  // Smooth safety settle if player held SHIFT all the way into Phase 5.4's Stargate entrance
+  if (heroBeat > 70.2) {
+    roll *= 1 - smooth01((heroBeat - 70.2) / 1.1);
+  }
+  return roll;
+}

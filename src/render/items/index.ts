@@ -9,7 +9,14 @@ import { relay } from './relay';
 import { substrate } from './substrate';
 import { twinCue } from './twinCue';
 import type { ItemVisualModule } from './types';
-import { veil } from './veil';
+import {
+  clockBeamVisual,
+  eventHorizonVisual,
+  orbitalBridgeVisual,
+  surrenderWallVisual,
+  veil,
+  veilShutterVisual
+} from './veil';
 
 /**
  * Item kind -> its visual module (build + per-frame update). Adding a kind to ItemKind without an entry here
@@ -26,7 +33,12 @@ export const ITEM_VISUALS = {
   iris_gate: iris,
   twin_cue: twinCue,
   veil_beam: veil,
-  veil_pillar: veil
+  veil_pillar: veil,
+  veil_shutter: veilShutterVisual,
+  clock_beam: clockBeamVisual,
+  orbital_bridge: orbitalBridgeVisual,
+  surrender_wall: surrenderWallVisual,
+  event_horizon: eventHorizonVisual
 } satisfies { [K in ItemKind]: ItemVisualModule<K> };
 
 /** The module of a kind, widened for dispatch on a runtime `item.kind`. */

@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { ChapterFeatures, EraId, HeroState, ItemKind, LevelItem } from '../../core/types';
 import type { EraTextureSet } from '../EraTextures';
 import type { RetinaAperture } from '../RetinaAperture';
+import type { VeilSingularity } from '../VeilSingularity';
 import type { EraPalette } from '../theme';
 
 /** A material whose opacity the renderer drives (hiddenUntilNear fades, bus-B dimming, quantum phase). */
@@ -42,6 +43,7 @@ export interface BuiltItem {
   mesh: THREE.Object3D;
   solidMat?: SolidMat;
   iris?: RetinaAperture;
+  singularity?: VeilSingularity;
   cue?: CueFx;
   /** Gates: where/how the hero passes through it (portal-pass FX + chapter-exit fly-in target). */
   portal?: PortalInfo;
@@ -89,9 +91,21 @@ export interface ItemFrameOutputs {
   /** Strongest Ch IV aperture camera focus of the frame, and its centre. */
   irisFocus: number;
   readonly irisFocusPos: THREE.Vector3;
-  /** Strongest Ch IV aperture crossing flare of the frame, and its centre. */
+  /** Strongest Ch IV / Ch V aperture crossing flare of the frame, its centre, and optional tint. */
   irisFlare: number;
   readonly irisFlarePos: THREE.Vector3;
+  irisFlareTint?: THREE.Color;
+  /** Ch V Gargantua Event Horizon camera dive, screen-space lensing, hero tug/escape & Deep-Space -> Veil reveal. */
+  singularityFocus: number;
+  singularityLens: number;
+  singularityPull: number;
+  singularityEscape: number;
+  singularityDive: number;
+  singularityDivePhase: number;
+  singularityReveal: number;
+  singularityAstrolabe: number;
+  hasSingularity: boolean;
+  readonly singularityPos: THREE.Vector3;
 }
 
 /**

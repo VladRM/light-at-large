@@ -20,13 +20,16 @@ import {
   heroHurtbox,
   irisPupilBox,
   isItemActive,
+  orbitalBridgeBox,
   outsideBroadphase,
   qualiaPickupBox,
   RELAY_REACH,
   solidBox,
   spikeHitbox,
-  veilHitbox
+  veilHitbox,
+  veilShutterApertureBox
 } from '../core/hitboxes';
+import { CLOCK_BEAM_HALF_THICKNESS, getClockBeamSegment } from '../core/veil';
 import { assertNever } from '../core/util';
 
 const C = {
@@ -247,8 +250,33 @@ export class HitboxOverlay {
         }
         case 'iris_gate':
           F.box({ minX: item.x, maxX: item.x + item.w, minY: FLOOR_Y, maxY: WORLD_TOP_Y }, z, col(C.iris));
-          B.box(irisPupilBox(item, iy, musicTime, chapter.meta.bpm), z, col(C.iris));
+          B.box(irisPupilBox(item, iy, chapter.features.veil ? hero.veilTime : musicTime, chapter.meta.bpm), z, col(C.iris));
           break;
+        case 'veil_shutter':
+          F.box({ minX: item.x, maxX: item.x + item.w, minY: FLOOR_Y, maxY: WORLD_TOP_Y }, z, col(C.veil));
+          B.box(veilShutterApertureBox(item, hero.veilTime, chapter.meta.bpm), z, col(C.iris));
+          break;
+        case 'clock_beam': {
+          const seg = getClockBeamSegment(item, hero.veilTime, chapter.meta.bpm);
+          const nx = -Math.sin(seg.angle) * CLOCK_BEAM_HALF_THICKNESS;
+          const ny = Math.cos(seg.angle) * CLOCK_BEAM_HALF_THICKNESS;
+          const c = col(C.veil);
+          B.seg(seg.x0 + nx, seg.y0 + ny, seg.x1 + nx, seg.y1 + ny, z, c);
+          B.seg(seg.x1 + nx, seg.y1 + ny, seg.x1 - nx, seg.y1 - ny, z, c);
+          B.seg(seg.x1 - nx, seg.y1 - ny, seg.x0 - nx, seg.y0 - ny, z, c);
+          B.seg(seg.x0 - nx, seg.y0 - ny, seg.x0 + nx, seg.y0 + ny, z, c);
+          B.cross(seg.cx, seg.cy, 0.14, z, c);
+          break;
+        }
+        case 'orbital_bridge':
+          B.box(orbitalBridgeBox(item, hero.veilTime, chapter.meta.bpm), z, col(C.solid));
+          break;
+        case 'surrender_wall':
+        case 'event_horizon': {
+          const wallBox: Aabb = { minX: item.x + 0.15, maxX: item.x + item.w - 0.15, minY: FLOOR_Y, maxY: WORLD_TOP_Y };
+          (hero.chronoActive ? F : M).box(wallBox, z, hero.chronoActive ? C.gate : C.lethal);
+          break;
+        }
         case 'corridor_obstacle': {
           // Physics tests the hurtbox bottom against the obstacle top, per lane.
           const top = corridorObstacleTop(item, iy);
