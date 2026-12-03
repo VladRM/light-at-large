@@ -153,7 +153,8 @@ export function getOrbitalPos(item: LevelItem, veilTime: number, bpm: number): O
 /**
  * Chapter V Phase 5.3 Cosmic Horizon Roll angle (radians, 0 = upright, π = inverted), driven by `veilTime`.
  *
- * - Rolls 0 -> π across CH5_ROLL_IN_START..CH5_ROLL_IN_END during the invert_y lift.
+ * - Rolls 0 -> π across CH5_ROLL_IN_START..CH5_ROLL_IN_END during the invert_y lift through the Cosmic Eye's pupil
+ *   (the Eye at beat 58.5 is the invert_y portal; SHIFT held through it delays the roll until release).
  * - Locks dead steady at π while inverted so the player can cleanly read Right -> Left flow.
  * - Rolls π -> 0 across CH5_ROLL_OUT_START..CH5_ROLL_OUT_END back onto Phase 5.4's runway.
  * - Safety envelope: fades cleanly to 0 if hero has already passed into Phase 5.4 (`heroBeat >= 70.2`).

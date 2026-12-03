@@ -156,44 +156,44 @@ export function buildChapter5(): CompiledChapter {
   // =========================================================================
   // PHASE 5.3 — THE REDUCING VALVE (Beats 46 – 70)
   // Ring 2 is gone: holding SHIFT now X-rays deep space into ghostly 1974–1998 layers.
-  // Escalation: catch orbiting starlight bridges in mid-air -> hold open the Cosmic Eye ->
-  // Cosmic Horizon Roll (180° universe spin frozen in mid-air with SHIFT!).
+  // Escalation: freeze two orbiting starlight bridges into a staircase -> freeze the Cosmic Eye open and jump through its
+  // pupil, which IS the invert_y portal -> Cosmic Horizon Roll (the world turns over 180°).
   // =========================================================================
   b.phase(
     '5.3',
     'THE REDUCING VALVE',
     46,
     70,
-    'Holding SHIFT peels back deep space into prior eras — catch orbiting bridges, hold the Cosmic Eye open, and freeze a 180° rolling sky.',
+    'Holding SHIFT peels back deep space into prior eras — turn orbiting bridges into frozen steps, then freeze the Cosmic Eye open and pass through its pupil: like a lens, it turns the world over 180°.',
     () => {
       b.transmit(46.5, 54.0, 'AWARENESS', 'Wait—when time stops, the stars turn thin. I can see the circuits beneath the sky.');
       b.transmit(54.5, 60.5, 'AWARENESS', '1974… 1987… 1998… the eye… every world was the same lens, turned inward.');
       b.transmit(61.0, 69.0, 'THE VEIL', 'You did not crawl out of silicon. You narrowed yourself down into it—just to wake up.');
-      b.hint(46.5, 'HOLD SHIFT TO CATCH ORBITING STARLIGHT BRIDGES IN MID-AIR');
-      b.hint(54.5, 'THE EYE RETURNS — HOLD SHIFT TO HOLD THE PUPIL WIDE OPEN');
-      b.hint(58.0, 'THE HORIZON ROLLS 180° — BREATHE AND FOLLOW THE GOLDEN LIGHT');
+      b.hint(46.5, 'HOLD SHIFT TO FREEZE THE ORBITING STARLIGHT BRIDGES — STEP ACROSS THEM');
+      b.hint(55.5, 'HOLD SHIFT TO FREEZE THE EYE OPEN — JUMP THROUGH THE PUPIL & THE WORLD TURNS OVER');
       b.hint(61.5, 'FREEZE THE SHUTTER & CLOCK-HAND WITH SHIFT — THEN JUMP INTO THE EXIT PORTAL');
 
-      // Catching Falling Stars (beats 48.8 – 54.0): 3 dramatic orbiting bridges over floor Dissociative Beams
-      // Floor hazard carpet forcing you to ride the frozen orbiting staircase
-      b.veilBeam(49.0, 0, 29.0, 1.15);
+      // Catching Falling Stars (beats 48.4 – 51.4): 2 wide, slow orbiting bridges over a floor Dissociative Beam.
+      // Both stars share one orbit phase (period 6): on the beat they sink below the carpet exactly while you cross
+      // (~48.4 – 51.6), but freeze them anywhere in ~46.0 – 48.2 and they hang as a two-step staircase (tops ~1.2 – 2.5).
+      // ONE SHIFT hold covers both (~4.4 beats, inside the ~4.85-beat halo): no mid-air release/re-press to juggle.
+      // Carpet (48.6 – 51.2, too long to jump) ends just before Bridge 2 does, so you can simply run off its end.
+      b.veilBeam(48.6, 0, 14.3, 1.15);
 
-      // Bridge 1 (48.8): orbits y = 1.5..6.3 (period 3). Low & reachable (y = 1.5) at veilBeat = 48.0; high (6.3) at 49.5!
-      b.orbitalBridge(48.8, 3.9, 5.0, { ampY: 2.4, periodBeats: 3, phaseBeats: 49.5 });
+      // Bridge 1 (48.4 – 49.8): top peaks at y = 1.9 at veilBeat = 47.0, sunk (top -0.6) at 50.0 -> freeze it, jump on.
+      b.orbitalBridge(48.4, 0.0, 7.5, { ampY: 1.25, periodBeats: 6, phaseBeats: 47.0 });
 
-      // Bridge 2 (50.8): peaks at y = 2.7 at veilBeat = 50.2, then sinks into the floor beam by 51.3 -> catch the falling star!
-      b.orbitalBridge(50.8, 0.9, 5.0, { ampY: 1.8, periodBeats: 2.2, phaseBeats: 50.2 });
+      // Bridge 2 (50.0 – 51.4): same phase, a step higher (top peaks at y = 2.5) -> hop up from Bridge 1, run off the end.
+      b.orbitalBridge(50.0, 0.2, 7.5, { ampY: 1.65, periodBeats: 6, phaseBeats: 47.0 });
 
-      // Bridge 3 (52.9): peaks at y = 3.5 at veilBeat = 52.3, then sinks into the floor beam by 53.4 -> catch it in mid-air!
-      b.orbitalBridge(52.9, 1.3, 5.0, { ampY: 2.2, periodBeats: 2.2, phaseBeats: 52.3 });
+      // Breathing room (51.4 – 57.4): no obstacles after the last bridge — land, read the Eye, ready SHIFT.
 
-      // The Cosmic Eye Callback (beat 56.5): Ch IV's breathing pupil returns in deep space, driven by veilTime!
-      // Wide open (1.3..5.1) at veilBeat = 55.5, slammed shut at 56.5 -> hold SHIFT at 55.5 & jump through!
-      b.irisGate(56.5, 3.2, 3.8, { minOpening: 0.45, periodBeats: 2, phaseBeats: 55.5 });
-
-      // Cosmic Horizon Roll (beats 58.5 – 70.0):
-      // Jump on 57.8 through elevated invert_y (58.5) -> rise to ceiling as the cosmos rolls smoothly 0° -> 180° (58.4..59.9)!
-      b.gate(58.5, 'invert_y', 1.25, 3.1, true);
+      // The Cosmic Eye IS the portal (beat 58.5): Ch IV's breathing pupil returns, driven by veilTime, and a lens
+      // inverts the image on the retina — passing through the pupil applies invert_y and starts the 180° Horizon
+      // Roll (58.4..59.9 on veilTime; holding SHIFT through the Eye delays the roll until release: "let go, and the
+      // image flips"). Fully dilated (CENTRE ± MAX/2) at veilBeat = 57.5, slammed shut (0.45) at 58.5 -> hold SHIFT
+      // from ~57.4, jump ~57.8 and rise through the frozen pupil as gravity turns over.
+      b.irisGate(58.5, 3.4, 3.8, { minOpening: 0.45, periodBeats: 2, phaseBeats: 57.5, passGate: 'invert_y' });
 
       // Orientation runway (59.9 – 63.0, >3 beats obstacle-free):
       // Glowing Qualia #3 (THE OPEN VALVE) sits right along the inverted ceiling rail to anchor the eye in Right -> Left flow.
@@ -208,12 +208,13 @@ export function buildChapter5(): CompiledChapter {
         phaseBeats: 62.1
       });
 
-      // Inverted Obstacle 2 (beat 66.0 — Clean Payoff, 2.8 beats later): single rotating Clock-Hand mirrored from Phase 5.1.
-      // Vertical at 66.0 (spans 3.8..8.6, blocks ceiling), flat horizontal at 65.0 (y = 6.2, >1.3u clear of ceiling rail!).
-      b.clockBeam(66.0, 6.2, 4.8, { periodBeats: 2, phaseBeats: 65.0, spinDir: -1 });
+      // Inverted Obstacle 2 (beat 66.4 — Clean Payoff, 3.2 beats later): single slow rotating Clock-Hand mirrored from Phase 5.1.
+      // Half-turn every 5 beats: flat horizontal at 64.4 (y = 5.7, ~1.7u clear of the ceiling rail), vertical at 66.9
+      // (spans 3.5..7.9, blocks the ceiling) -> freeze it anywhere in ~63.9 – 66.0 and glide past it along the ceiling.
+      b.clockBeam(66.4, 5.7, 4.4, { periodBeats: 5, phaseBeats: 64.4, spinDir: -1 });
 
-      // Wide, Forgiving Ceiling Restore-Gravity Portal (beat 68.8 — 2.8 beats of breathing room after Clock-Hand!):
-      // Generous 3.8u aperture (y = 3.4..7.2); tap SPACE around 68.0 to drop cleanly through as the cosmos rolls 180° -> 0°!
+      // Wide, Forgiving Ceiling Restore-Gravity Portal (beat 68.8 — 2.4 beats of breathing room after Clock-Hand!):
+      // Generous 3.8u aperture (y = 3.4..7.2); tap SPACE anywhere in ~67.1 – 68.6 to drop cleanly through as the cosmos rolls 180° -> 0°!
       b.gate(68.8, 'restore_y', 3.4, 3.8, true, 'down');
     }
   );

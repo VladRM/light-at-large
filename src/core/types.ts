@@ -88,6 +88,8 @@ export interface LevelItem {
   dir?: 'up' | 'down';
   capacitorKind?: 'boost' | 'high' | 'polarity';
   relayKind?: 'excite' | 'dash' | 'polarity';
+  /** gate: what passing it does. iris_gate (optional): the gate effect applied once when the hero enters the
+   *  membrane inside the pupil — the Eye itself is the portal (Ch V Cosmic Eye -> 'invert_y'). */
   gateKind?: GateKind;
   busLayer?: BusLayer;
   realityMask?: RealityPhase;

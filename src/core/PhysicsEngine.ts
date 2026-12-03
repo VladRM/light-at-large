@@ -844,12 +844,25 @@ export class PhysicsEngine {
           // Floor-to-ceiling membrane; the hero's box must fit the breathing pupil while overlapping it.
           // In Ch V (The Veil), the Cosmic Eye breathes on veilTime so holding SHIFT holds the Eye open!
           const irisTime = chapter.features.veil ? h.veilTime : this.musicTime;
+          const pupil = irisPupilBox(item, iy, irisTime, chapter.meta.bpm);
           if (hRight > item.x && hLeft < item.x + item.w) {
-            const pupil = irisPupilBox(item, iy, irisTime, chapter.meta.bpm);
             if (pBottom < pupil.minY || pTop > pupil.maxY) {
               this.handleCollapse(events, 'hero', item);
               return;
             }
+          }
+          // The Eye as portal (irisGate `passGate`, e.g. Ch V's Cosmic Eye -> invert_y): the first frame the body
+          // enters the membrane inside the pupil, apply the gate once (same effect + 'gate' event as a portal).
+          if (
+            item.gateKind &&
+            !item.triggered &&
+            pRight > item.x &&
+            pLeft < item.x + item.w &&
+            pBottom >= pupil.minY &&
+            pTop <= pupil.maxY
+          ) {
+            item.triggered = true;
+            this.applyGate(item, events);
           }
           // The hero's whole box has just cleared the membrane: the light is through the pupil (once per crossing).
           const exitX = item.x + item.w;

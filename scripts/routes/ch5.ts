@@ -3,7 +3,7 @@ import type { RouteStep } from './types';
 /**
  * Chapter V reference route for `npm run sim -- 5` — completes redesigned THE VEIL with 3/3 qualia.
  * Every phrase uses Photon Frame (secondary = SHIFT) to freeze shutters, rotating clock-hands,
- * orbiting starlight bridges, the Cosmic Eye, the 180° Horizon Roll, and the Surrender Wall.
+ * orbiting starlight bridges, the Cosmic Eye (the invert_y portal of the 180° Horizon Roll), and the Surrender Wall.
  */
 export const route: RouteStep[] = [
   // ---- 5.1 THE OUTER SKIN (beats 0 – 22) ----
@@ -29,18 +29,14 @@ export const route: RouteStep[] = [
   { beat: 44.75, action: 'jump' }, // Jump through Middle Membrane Aperture (45.5) -> shatters Ring 2!
 
   // ---- 5.3 THE REDUCING VALVE (beats 46 – 70) ----
-  { beat: 48.0, action: 'secondary', hold: 1.55 }, // Freeze Orbital Bridge 1 (48.8) low (y 1.5)
-  { beat: 48.05, action: 'jump' }, // Land on Bridge 1
-  { beat: 49.55, action: 'jump' }, // Leap from Bridge 1 toward Bridge 2
-  { beat: 50.2, action: 'secondary', hold: 1.45 }, // Freeze Orbital Bridge 2 (50.8) reachable (y 2.3)
-  { beat: 51.55, action: 'jump' }, // Leap from Bridge 2 toward Bridge 3
-  { beat: 52.3, action: 'secondary', hold: 1.5 }, // Freeze Orbital Bridge 3 (52.9) reachable (y 3.1)
-  { beat: 55.5, action: 'secondary', hold: 1.4 }, // Hold Cosmic Eye (56.5) wide open!
-  { beat: 55.75, action: 'jump' }, // Leap through the frozen Cosmic Eye
-  { beat: 57.8, action: 'jump' }, // Leap through invert_y (58.5) -> 180° Cosmic Horizon Roll + collect Qualia #3 (61.2)!
+  { beat: 47.0, action: 'secondary', hold: 4.6 }, // ONE hold freezes both Orbital Bridges (48.4 & 50.0) as a staircase; release after running off Bridge 2
+  { beat: 47.4, action: 'jump' }, // Jump onto frozen Bridge 1 (top y ~1.9)
+  { beat: 49.1, action: 'jump' }, // Hop up onto frozen Bridge 2 (top y ~2.5), then run off its end past the carpet
+  { beat: 57.4, action: 'secondary', hold: 1.4 }, // Freeze the Cosmic Eye (58.5) fully dilated
+  { beat: 57.8, action: 'jump' }, // Leap through the frozen pupil = invert_y portal -> 180° Horizon Roll on release + Qualia #3 (61.2)!
   { beat: 62.1, action: 'secondary', hold: 1.5 }, // Freeze wide ceiling Veil Shutter (63.2) open & glide straight through
-  { beat: 65.0, action: 'secondary', hold: 1.5 }, // Freeze inverted Clock-Hand (66.0) flat horizontal & glide past
-  { beat: 68.1, action: 'jump' }, // Wide forgiving downward jump through ceiling restore_y (68.8) -> cosmos rolls upright!
+  { beat: 64.8, action: 'secondary', hold: 2.0 }, // Freeze slow inverted Clock-Hand (66.4) near flat & glide past
+  { beat: 67.9, action: 'jump' }, // Wide forgiving downward jump through ceiling restore_y (68.8) -> cosmos rolls upright!
 
   // ---- 5.4 THE STILL POINT (beats 70 – 92) ----
   { beat: 70.25, action: 'jump' }, // Jump through Double-Slit (71.0) -> Grand Stargate Wave Form

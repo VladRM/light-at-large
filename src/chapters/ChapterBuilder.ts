@@ -358,12 +358,20 @@ export class ChapterBuilder {
    * centred at `centerY` whose opening breathes between `minOpening` and `maxOpening`
    * (see getIrisOpening). Fully open when (beat − phaseBeats) is a multiple of periodBeats.
    * Because x and time are locked, the hero arrives at bx(beat) exactly on `beat`.
+   * `passGate` (optional) turns the eye into a portal: that gate effect (see PhysicsEngine.applyGate) fires once,
+   * the first frame the hero's body enters the membrane inside the pupil (stored as `gateKind`).
    */
   public irisGate(
     beat: number,
     centerY: number,
     maxOpening: number,
-    opts: { minOpening?: number; periodBeats?: number; phaseBeats?: number; hiddenUntilNear?: boolean } = {}
+    opts: {
+      minOpening?: number;
+      periodBeats?: number;
+      phaseBeats?: number;
+      passGate?: GateKind;
+      hiddenUntilNear?: boolean;
+    } = {}
   ): this {
     this.items.push({
       id: this.nextId++,
@@ -376,6 +384,7 @@ export class ChapterBuilder {
       irisMinOpening: opts.minOpening ?? 0.5,
       irisPeriodBeats: opts.periodBeats ?? 1,
       irisPhaseBeats: opts.phaseBeats ?? 0,
+      gateKind: opts.passGate,
       busLayer: 'both',
       realityMask: 'any',
       hiddenUntilNear: opts.hiddenUntilNear
@@ -594,7 +603,8 @@ export function deriveChapterFeatures(
   items: readonly LevelItem[],
   hasVeil: boolean
 ): ChapterFeatures {
-  const gates = items.filter((i) => i.kind === 'gate');
+  // Gates, plus iris gates that double as a portal (irisGate `passGate`): both apply their gateKind on pass.
+  const gates = items.filter((i) => i.kind === 'gate' || (i.kind === 'iris_gate' && i.gateKind !== undefined));
   const hasGate = (k: GateKind): boolean => gates.some((g) => g.gateKind === k);
   const hasKind = (k: ItemKind): boolean => items.some((i) => i.kind === k);
 
@@ -674,13 +684,18 @@ export function isOneShotItemKind(kind: ItemKind): boolean {
   }
 }
 
+/** Per-item one-shot test: one-shot kinds, plus iris gates that carry a pass gate (`gateKind`). */
+export function isOneShotItem(item: Pick<LevelItem, 'kind' | 'gateKind'>): boolean {
+  return isOneShotItemKind(item.kind) || (item.kind === 'iris_gate' && item.gateKind !== undefined);
+}
+
 /** How far behind a checkpoint's x a one-shot item must lie to count as already consumed. */
 export const CHECKPOINT_CONSUMED_MARGIN = 0.5;
 
 /**
  * Single source of truth for per-attempt item runtime state (`triggered`, `collected`).
  * Clears every flag (qualia become collectable again); with `checkpoint`, additionally marks the
- * one-shot items (isOneShotItemKind) lying more than CHECKPOINT_CONSUMED_MARGIN behind its x as
+ * one-shot items (isOneShotItem) lying more than CHECKPOINT_CONSUMED_MARGIN behind its x as
  * triggered, so a practice-mode resume does not replay gates / relays / capacitors / twin cues.
  */
 export function resetChapterRuntimeState(
@@ -690,7 +705,7 @@ export function resetChapterRuntimeState(
   for (const item of chapter.items) {
     item.triggered = false;
     item.collected = false;
-    if (checkpoint && item.x < checkpoint.x - CHECKPOINT_CONSUMED_MARGIN && isOneShotItemKind(item.kind)) {
+    if (checkpoint && item.x < checkpoint.x - CHECKPOINT_CONSUMED_MARGIN && isOneShotItem(item)) {
       item.triggered = true;
     }
   }

@@ -211,7 +211,9 @@ export class HitboxOverlay {
       const iy = getItemY(item, musicTime);
       const twin = item.mirror === 'bottom';
       // Twin-space items only collide while the mirror is up.
-      const active = isItemActive(item, hero) && !item.triggered && (!twin || hero.mirrorActive);
+      // An iris gate's `triggered` only marks its pass gate as spent; the membrane itself stays lethal.
+      const consumed = item.triggered === true && item.kind !== 'iris_gate';
+      const active = isItemActive(item, hero) && !consumed && (!twin || hero.mirrorActive);
       const B = active ? M : F;
       const z = itemZ(item);
       const col = (c: THREE.Color): THREE.Color => (active ? c : C.inactive);
