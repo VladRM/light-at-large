@@ -22,6 +22,9 @@ uniform float uQuantumRetro;
 uniform float uSymEra;
 uniform float uSymBlend;
 uniform float uEpilogue;
+uniform float uEpilogueOpening;
+uniform vec2 uEpilogueFocus;
+uniform vec2 uEpilogueResolution;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -184,77 +187,58 @@ vec3 renderEra5Cosmos(vec2 uv) {
   return col;
 }
 
-vec3 renderEpilogueCosmicEye(vec2 uv) {
-  // Monumental Breathing Cosmic Eye Nebula framing the single 1974 phosphor pixel inside its starry pupil!
-  // (Visible sky plane spans uv.x ~ 0.345..0.655, uv.y ~ 0.35..0.65; pixel sits dead-center at (0.5, 0.5375).)
-  vec3 col = mix(vec3(0.005, 0.008, 0.022), vec3(0.012, 0.016, 0.042), smoothstep(0.34, 0.66, uv.y));
+// Woven interference fringes. The phase extends through the edges of the frame.
+float epilogueFringes(vec2 p, float t) {
+  float phaseA = 35.0 * p.y + 2.4 * sin(p.x * 4.2 + p.y * 1.8 - t) - 0.8 * t;
+  float phaseB = 31.0 * p.y + 2.7 * sin(p.x * 3.3 - p.y * 1.2 + t * 0.63 + 1.2) + 0.5 * t;
+  float crest = 0.5 + 0.25 * sin(phaseA) + 0.25 * sin(phaseB);
+  return crest * crest * crest;
+}
 
-  // Crisp multi-scale deep starfield
-  vec2 sg1 = floor(uv * vec2(720.0, 405.0));
-  float st1 = hash(sg1);
-  if (st1 > 0.9945) {
-    float tw = 0.55 + 0.45 * sin(uTime * 2.2 + st1 * 110.0);
-    col += vec3(0.86, 0.94, 1.0) * tw * 0.92;
-  }
-  vec2 sg2 = floor(uv * vec2(320.0, 180.0));
-  float st2 = hash(sg2 + 19.7);
-  if (st2 > 0.9965) {
-    float tw = 0.6 + 0.4 * sin(uTime * 1.5 + st2 * 60.0);
-    col += vec3(0.55, 0.92, 1.0) * tw * 0.65;
-  }
+vec3 renderEpilogueField() {
+  vec2 uv = gl_FragCoord.xy / uEpilogueResolution;
+  float aspect = uEpilogueResolution.x / uEpilogueResolution.y;
+  vec2 d = (uv - uEpilogueFocus) * vec2(aspect, 1.0);
+  float t = uTime * 0.41;
+  float open = uEpilogueOpening;
 
-  // Aspect-normalized coordinates centered on the Cosmic Eye's pupil (upper-center, cleanly above Epilogue card)
-  vec2 center = vec2(0.5, 0.582);
-  vec2 d = (uv - center) * vec2(1.777, 1.0);
-  // Subtle almond eye-opening contour (wide, majestic, ethereal)
+  vec3 col = vec3(0.009, 0.016, 0.030);
+  vec2 p = vec2(d.x, d.y - 0.23 * d.x);
+  float bend = 0.10 * sin(p.x * 2.9 + 1.2) - 0.093;
+  bend += 0.06 * sin(p.x * 2.1) * sin(t * 0.68);
+  float band = p.y - bend;
+  float breadth = mix(0.19, 0.42, open);
+  float mist = exp(-pow(abs(band) / breadth, 1.7));
+  float falloff = exp(-abs(d.x) * mix(0.92, 0.32, open));
+  float currents = epilogueFringes(vec2(p.x, band), t);
+  float undertow = epilogueFringes(vec2(p.x + 0.7, p.y * 0.72 + 0.21), -t * 0.55);
+  float grain = noise(p * vec2(2.4, 6.0) + vec2(t * 0.11, 0.0));
+  vec3 teal = vec3(0.16, 0.50, 0.46);
+  vec3 blue = vec3(0.24, 0.36, 0.62);
+  vec3 tint = mix(blue, teal, smoothstep(0.23, 0.77, grain));
+
+  // The field is already present while reading. Acknowledging the story makes the fainter fringes visible.
+  col += tint * mist * falloff * (0.18 + currents * mix(0.66, 0.96, open));
+  col += vec3(0.28, 0.32, 0.56) * undertow * falloff
+    * exp(-abs(p.y + 0.25) * 2.6) * mix(0.15, 0.36, open);
+  col += vec3(0.43, 0.65, 0.49) * pow(currents, 3.0) * mist * falloff * (0.14 + 0.16 * grain);
+
+  vec2 stars = uv * vec2(aspect, 1.0) * 78.0;
+  vec2 cell = floor(stars);
+  float seed = hash(cell);
+  vec2 offset = vec2(hash(cell + 17.0), hash(cell - 8.0)) * 0.66 + 0.17;
+  float star = 1.0 - smoothstep(0.03, 0.115, length(fract(stars) - offset));
+  col += vec3(0.60, 0.82, 0.90) * star * smoothstep(0.92, 1.0, seed) * (0.16 + 0.19 * mist);
+
   float r = length(d);
-  float eyeR = length(vec2(d.x * 0.88, d.y * 1.08));
-  float ang = atan(d.y, d.x);
-
-  // Swirling cosmic nebula iris fibers (radial fbm filaments + slow celestial breathing)
-  float breath = 1.0 + 0.03 * sin(uTime * 0.65);
-  float er = eyeR / breath;
-  float fiberNoise = fbm(vec2(ang * 3.8 + uTime * 0.045, er * 42.0 - uTime * 0.08));
-  float streak = fbm(vec2(ang * 9.5 - uTime * 0.03, er * 24.0));
-  float fineFibers = 0.55 + 0.45 * sin(ang * 32.0 + fiberNoise * 7.5 + uTime * 0.12);
-
-  // Iris band: dark starry pupil (er < 0.036), golden-cyan iris (0.04..0.112), soft nebula halo (0.10..0.22)
-  float pupilMask = smoothstep(0.028, 0.050, er);
-  float irisBand = pupilMask * smoothstep(0.132, 0.072, er);
-  float outerNebula = smoothstep(0.05, 0.115, er) * smoothstep(0.24, 0.10, er);
-
-  vec3 irisGold = vec3(0.95, 0.68, 0.28);
-  vec3 irisCyan = vec3(0.16, 0.78, 0.98);
-  vec3 irisRose = vec3(0.76, 0.26, 0.56);
-  vec3 irisGreen = vec3(0.22, 0.92, 0.46);
-
-  // Inner golden-emerald caustic rim around the dark pupil (echoing 1974 phosphor & 2024 retina!)
-  float pupilRim = exp(-pow((er - 0.042) / 0.0072, 2.0));
-  float outerRim = exp(-pow((er - 0.108) / 0.013, 2.0));
-
-  vec3 irisCol = mix(irisCyan, irisGold, smoothstep(0.32, 0.72, fiberNoise));
-  irisCol = mix(irisCol, irisRose, smoothstep(0.095, 0.155, er) * 0.55);
-  col += irisCol * irisBand * (0.28 + 0.52 * fineFibers * streak);
-  col += mix(irisGold, irisGreen, 0.35 + 0.25 * sin(ang * 2.0 + uTime * 0.4)) * pupilRim * (0.68 + 0.22 * fineFibers);
-  col += mix(irisCyan, irisRose, 0.5) * outerRim * 0.28;
-
-  // Vast horizontal galaxy dust wings sweeping outward from the Cosmic Eye
-  float wingY = exp(-abs(d.y) * 26.0);
-  float wingNoise = fbm(vec2(d.x * 16.0 - uTime * 0.03, d.y * 28.0 + 3.1));
-  float wingGlow = wingY * smoothstep(0.05, 0.14, abs(d.x)) * smoothstep(0.34, 0.14, abs(d.x));
-  col += mix(irisCyan, irisGold, wingNoise) * wingGlow * (0.24 + 0.32 * wingNoise);
-  col += mix(vec3(0.12, 0.24, 0.55), irisRose * 0.6, streak) * outerNebula * fiberNoise * 0.22;
-
-  // Whisper-soft emerald aura right inside the pupil behind the 1974 phosphor pixel
-  col += irisGreen * exp(-r * 34.0) * 0.24;
+  col += vec3(0.17, 0.42, 0.23) * exp(-r * 16.0) * 0.44;
+  col += vec3(0.45, 1.0, 0.64) * exp(-r * 78.0) * 0.60;
   return col;
 }
 
 void main() {
   if (uEpilogue > 0.5) {
-    // Full-Circle Monumental Epilogue: Breathing Cosmic Eye Nebula gazing out of infinity!
-    vec3 col = renderEpilogueCosmicEye(vUv);
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(renderEpilogueField(), 1.0);
     return;
   }
 

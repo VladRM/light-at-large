@@ -102,7 +102,7 @@ export class InputManager {
     } else if (code === 'KeyR') {
       if (!repeat) this.restart = true;
     } else if (code === 'Escape') {
-      if (!repeat) this.menu = true;
+      if (!repeat && !e.repeat) this.menu = true;
     }
   };
 

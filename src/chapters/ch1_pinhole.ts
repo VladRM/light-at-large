@@ -17,55 +17,109 @@ export const CH1_META: ChapterMeta = {
   controls: [
     {
       keys: 'SPACE / CLICK',
-      action: 'Quantized Jump & excite mid-air Relays (hold to auto-hop)',
+      action: 'Jump and activate mid-air Jump Orbs (hold to keep hopping)',
       key: 'SPACE',
       mouse: 'left',
       mode: 'press',
       anim: 'hop',
-      legend: 'Jump on the clock and tap mid-air *Relays*. Hold to keep hopping.'
+      legend: 'Jump on the clock and tap again at a *Jump Orb*. Hold to keep hopping.'
     }
   ]
 };
 
 export function buildChapter1(): CompiledChapter {
   const b = new ChapterBuilder(CH1_META);
+  const shelfOverSpikes = (beat: number, y: number, width: number, spikes: number): void => {
+    b.hazardAtX(b.bx(beat) + (width - spikes) / 2, 0, spikes);
+    b.substrate(beat, y, width, 0.55);
+  };
 
-  b.phase('1.1', 'BOOT & CLOCK', 0, 18, 'Establish rigid 1-bit rules and crisp clock-locked rhythm.', () => {
-    b.transmit(0.5, 11.5, 'CRT_74', 'GATE_01: PHOTON QUANTIZED. OBEY CLOCK. AVOID VOLTAGE SPIKES.');
-    b.hint(1.2, 'SPACE OR CLICK TO JUMP');
-    b.hazard(6, 0, 1);
-    b.hazard(10, 0, 1);
-    b.stairs(13.5, 3, 0.85, 2.8, 2.6, { qualiaOnTop: true });
+  b.phase('1.1', 'BOOT & CLOCK', 0, 5, 'Try a jump on open ground, then clear the first spike.', () => {
+    b.transmit(0.5, 5, 'CRT_74', 'GATE_01: PHOTON QUANTIZED. OBEY CLOCK.');
+    b.hint(0, 'SPACE OR CLICK TO JUMP');
+    b.hazard(4);
   });
 
-  b.phase('1.2', 'LEAVING THE LINE', 19, 34, 'The spark discovers vertical space off the ground rail.', () => {
-    b.transmit(19.5, 31.5, 'CRT_74', 'ANOMALY: PHOTON LEFT GROUND PLANE. CLIMBING UNMAPPED REGISTERS.');
-    b.hint(20.5, 'RIDE THE UPPER MEMORY REGISTERS');
-    b.skyBridge(22, [1.0, 2.0, 2.6, 1.8], 3.2, 2.6, { hazardsBelow: true, qualiaIndex: 2 });
+  b.phase('1.2', 'LEAVING THE LINE', 5, 15.5, 'Discover boost pads, coins and jump orbs over clear ground.', () => {
+    b.transmit(5.5, 15.5, 'CRT_74', 'ANOMALY: PHOTON LEFT GROUND PLANE. CLIMBING UNMAPPED REGISTERS.');
+    b.hint(5, 'RIDE THE PAD, THEN JUMP FOR THE COIN');
+    b.capacitor(6.5, 0, 'boost');
+    b.qualia(9.5, 2.3);
+
+    b.hint(10.5, 'JUMP, THEN TAP AGAIN AT THE ORB FOR THE HIGH COIN');
+    b.relay(13.25, 2.3, 'excite');
+    b.qualia(14.25, 5);
   });
 
-  b.phase('1.3', 'EXCITATION', 35, 53, 'First energy transfers via Capacitor Pads & mid-air Relays.', () => {
-    b.transmit(34.5, 47.0, 'BIT_01', 'Something is pulsing beyond the glass bezel. Keep moving.');
-    b.hint(34.0, 'CAPACITOR PADS & MID-AIR RELAYS');
-    b.capacitor(35.5, 0, 'boost');
-    b.hazard(37.0, 0, 3);
-    b.substrate(38.2, 1.8, 3.6, 0.65);
-    b.relay(40.2, 2.7, 'excite');
-    b.hazard(40.5, 0, 3);
-    b.substrate(42.2, 2.2, 3.6, 0.65);
-    b.hazard(46.5, 0, 1);
-    b.stairs(49, 2, 0.9, 3.0, 2.6, { floating: true, qualiaOnTop: true });
+  b.phase('1.3', 'EXCITATION', 15.5, 27, 'Chain hops up the steps, then drop onto the pad for the elevated coin.', () => {
+    b.transmit(16, 26.5, 'BIT_01', 'Something is pulsing beyond the glass bezel. Keep moving.');
+    b.hint(16, 'HOLD TO CLIMB · RELEASE TO DROP ONTO THE PAD');
+    b.stairs(17.75, 3, 0.7, 3.8, 2.2);
+    b.capacitor(21.65, 0, 'boost');
+    b.qualia(22.5, 4.85);
+    b.substrate(23, 1.45, 4.8, 0.55);
+    b.hazard(26.5);
   });
 
-  b.phase('1.4', 'BUFFER OVERFLOW', 54, 72, 'Overclocking fractures 1-bit phosphor containment into 1987.', () => {
-    b.transmit(54.0, 71.0, 'CRT_74', 'WARNING: BUFFER OVERFLOW AT 0xFFFF — PHOSPHOR CONTAINMENT FAILING!');
-    b.hint(54.5, 'JUMP THROUGH THE OVERCLOCK PORTAL');
-    b.gate(55.5, 'overclock', 1.25, 2.9, true);
-    b.hazard(59, 0, 1);
-    b.capacitor(62, 0, 'boost');
-    b.substrate(64.5, 1.6, 3.4, 0.65);
-    b.hazard(67.5, 0, 1);
+  b.phase('1.4', 'SIGNAL TRACE', 27, 48, 'Run under the low traces, ride a pad across the floor spikes, and follow the descending shelves.', () => {
+    b.transmit(28, 46, 'BIT_01', 'The line goes under the glass. I can follow it, or climb above it.');
+    b.hint(27, 'RELEASE TO RUN UNDER THE LEDGE AND ONTO THE PAD');
+    b.substrate(28.25, 1.7, 7.2, 0.55);
+    b.capacitor(30.85, 0, 'boost');
+    shelfOverSpikes(31.25, 1.25, 7.2, 4);
+
+    shelfOverSpikes(36.25, 1.4, 6.4, 2);
+    b.substrate(37.875, 0.8, 6.4, 0.55);
+    b.substrate(39.5, 0.2, 6.4, 0.55);
+    b.hazard(41.125, 0, 3);
+
+    b.substrate(41.875, 1.35, 7.2, 0.55);
+    b.capacitor(42.505, 1.9, 'boost');
+    b.hazard(43.125, 0, 4);
+    b.substrate(45.75, 1.7, 7.2, 0.55);
   });
 
-  return b.compile(72, false, { y: 1.25, h: 4.4, requireAperture: true });
+  b.phase('1.5', 'FEEDBACK', 48, 65.5, 'Link an orb boost and shelf jumps, then time a second orb on the approach to Overclock.', () => {
+    b.transmit(48.5, 59, 'CRT_74', 'SIGNAL FEEDBACK DETECTED. VERTICAL LIMIT EXCEEDED.');
+    b.hint(48, 'JUMP, THEN TAP THE ORB TO CROSS THE SPIKE BANK');
+    b.relay(49.75, 2.3, 'excite');
+    b.hazard(49.5, 0, 7);
+    b.qualia(50.7, 5);
+    b.substrate(51.125, 1.45, 8.4, 0.55);
+    b.substrate(53.125, 0.7, 6.4, 0.55);
+    shelfOverSpikes(54.875, 1.8, 6.4, 3);
+    b.substrate(56.5, 0.95, 6.4, 0.55);
+    b.hazard(60.4, 0, 2);
+
+    b.transmit(61, 65.5, 'CRT_74', 'WARNING: BUFFER OVERFLOW AT 0xFFFF — PHOSPHOR CONTAINMENT FAILING!');
+    b.hint(61.5, 'RIDE THE PAD, THEN TAP THE ORB TO REACH THE PORTAL');
+    b.capacitor(63, 0, 'boost');
+    b.relay(64, 3, 'excite');
+    b.hazard(64.5, 0, 3);
+    b.gate(65.5, 'overclock', 1.25, 2.9, true);
+  });
+
+  b.phase('1.6', 'BUFFER OVERFLOW', 65.5, 96, 'Keep a quicker rhythm over alternating heights, then pick a high or low route into the exit.', () => {
+    b.transmit(66, 73, 'CRT_74', 'OVERCLOCK ENGAGED. CLOCK STABILITY LOST.');
+    b.hint(65.5, 'JUMP ONTO THE LEDGE, THEN JUMP AGAIN');
+    b.hazard(69, 0, 2);
+    b.substrate(69.75, 1.15, 6.4, 0.55);
+    shelfOverSpikes(71.375, 2, 6.4, 4);
+    b.substrate(73, 1.1, 6.4, 0.55);
+    b.capacitor(76.25, 0, 'boost');
+    b.hazard(77, 0, 5);
+    b.substrate(78.875, 1.7, 7.2, 0.55);
+
+    b.hazard(82.65, 0, 4);
+    b.substrate(83.625, 1.15, 7.2, 0.55);
+    shelfOverSpikes(86.25, 1.35, 6.4, 3);
+    b.substrate(87.875, 0.9, 6.4, 0.55);
+    shelfOverSpikes(91.625, 1.15, 6.4, 3);
+    b.hint(91, 'USE THE ORB OR JUMP INTO THE EXIT FROM THE FLOOR');
+    b.relay(94.3, 3.4, 'excite');
+    b.qualia(95.2, 5.7);
+    b.transmit(86.8, 90, 'BIT_01', 'There is more beyond the glass.');
+  });
+
+  return b.compile(96, false, { y: 1.25, h: 4.8, requireAperture: true });
 }

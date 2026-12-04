@@ -397,7 +397,7 @@ void main() {
     col += prismCol * ringBand * 1.15 + vec3(1.0, 0.99, 0.96) * ringCore * 1.45;
   }
 
-  // Ch VI Grand Finale Stage 3: Fleeting 1974 CRT Monitor Glass Bezel Reflection dissolving into the Cosmic Eye!
+  // The fleeting 1974 CRT bezel dissolves into the epilogue's field of light.
   if (fCrtReveal > 0.003) {
     vec2 cuv = crtCurve(vUv, 0.32 * fCrtReveal);
     float scan = 0.82 + 0.18 * sin(cuv.y * 150.0 * 6.28318);

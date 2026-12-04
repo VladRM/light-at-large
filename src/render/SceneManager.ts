@@ -43,6 +43,9 @@ const NO_FEATURES: ChapterFeatures = {
   quantumPhase: false
 };
 
+// Side-scrolling cameras look ahead of the hero. Keep enough horizontal view on narrow screens.
+const MIN_VIEW_ASPECT = 1.2;
+
 /**
  * The renderer facade: owns the THREE renderer / scene / camera / post pipeline, the sky, lights, environment and
  * the chapter's item visuals, and wires the subsystems (HeroVisual, TwinRenderer, PulseFx, PortalFx, EventFx,
@@ -71,11 +74,13 @@ export class SceneManager {
   private twin: TwinRenderer;
   private portalFx: PortalFx;
   private eventFx: EventFx;
+  private hasSeenWaveForm = false;
   private camRig: CameraRig;
 
-  // Epilogue Full-Circle 1974 Crystalline Phosphor Pixel + 5 miniature era orbital rings in Cosmic Eye Nebula!
+  // The original phosphor pixel, held in view through both pages of the epilogue.
   private epiloguePixel: THREE.Group;
-  private epilogueRings: THREE.Mesh[] = [];
+  private epilogueOpening = 0;
+  private epilogueReducedMotion = false;
   // Best-run Ghost
   private ghostMesh: THREE.Mesh;
 
@@ -92,6 +97,7 @@ export class SceneManager {
 
   // What this frame's item updates report back (Ch IV aperture & Ch V Gargantua Event Horizon).
   private itemOut: ItemFrameContext['out'] = {
+    astrolabeOpacity: 1,
     irisFocus: 0,
     irisFocusPos: new THREE.Vector3(),
     irisFlare: 0,
@@ -128,25 +134,24 @@ export class SceneManager {
 
   public riftSplitX = 0.5;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
       powerPreference: 'high-performance'
     });
+    const w = Math.max(1, canvas.clientWidth);
+    const h = Math.max(1, canvas.clientHeight);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.renderer.setPixelRatio(dpr);
-    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.renderer.setSize(w, h, false);
     this.renderer.autoClear = false;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(
-      42,
-      Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight),
-      0.1,
-      240
-    );
-    this.post = new PostPipeline(this.renderer, window.innerWidth * dpr, window.innerHeight * dpr);
+    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 240);
+    this.camera.zoom = Math.min(1, this.camera.aspect / MIN_VIEW_ASPECT);
+    this.camera.updateProjectionMatrix();
+    this.post = new PostPipeline(this.renderer, w * dpr, h * dpr);
 
     this.skyMat = new THREE.ShaderMaterial({
       vertexShader: SKY_VERTEX,
@@ -162,7 +167,10 @@ export class SceneManager {
         uQuantumRetro: { value: 0 },
         uSymEra: { value: 5 },
         uSymBlend: { value: 0 },
-        uEpilogue: { value: 0 }
+        uEpilogue: { value: 0 },
+        uEpilogueOpening: { value: 0 },
+        uEpilogueFocus: { value: new THREE.Vector2(0.5, 0.5) },
+        uEpilogueResolution: { value: new THREE.Vector2(canvas.width, canvas.height) }
       },
       depthWrite: false
     });
@@ -197,7 +205,6 @@ export class SceneManager {
     this.hero = new HeroVisual(this.scene, this.waveRibbon, this.particles, this.pulses, this.screen);
     this.twin = new TwinRenderer(this.scene);
 
-    // Full-Circle Epilogue: Crystalline 1974 Phosphor Voxel orbited by 5 gossamer atomic era rings!
     this.epiloguePixel = new THREE.Group();
     const epCore = new THREE.Mesh(
       new THREE.BoxGeometry(0.92, 0.92, 0.92),
@@ -224,27 +231,6 @@ export class SceneManager {
     );
     this.epiloguePixel.add(epCore, epInner, epShell, epWire);
 
-    const epRingSpecs = [
-      { r: 1.38, tube: 0.022, col: 0x44ff77, op: 0.55 }, // 1974
-      { r: 1.72, tube: 0.018, col: 0xffd24c, op: 0.36 }, // 1987
-      { r: 2.08, tube: 0.017, col: 0x38e8ff, op: 0.32 }, // 1998
-      { r: 2.46, tube: 0.016, col: 0xff70aa, op: 0.28 }, // 2024
-      { r: 2.86, tube: 0.015, col: 0xb094ff, op: 0.24 }  // 2038
-    ];
-    for (const s of epRingSpecs) {
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(s.r, s.tube, 8, 56),
-        new THREE.MeshBasicMaterial({
-          color: s.col,
-          transparent: true,
-          opacity: s.op,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending
-        })
-      );
-      this.epilogueRings.push(ring);
-      this.epiloguePixel.add(ring);
-    }
     this.epiloguePixel.visible = false;
     this.scene.add(this.epiloguePixel);
 
@@ -283,13 +269,22 @@ export class SceneManager {
 
   public set reducedMotion(on: boolean) {
     this.portalFx.reducedMotion = on;
+    this.epilogueReducedMotion = on;
   }
 
   public resize(): void {
-    const w = Math.max(1, window.innerWidth);
-    const h = Math.max(1, window.innerHeight);
+    const w = Math.max(1, this.canvas.clientWidth);
+    const h = Math.max(1, this.canvas.clientHeight);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (
+      this.canvas.width === Math.floor(w * dpr) &&
+      this.canvas.height === Math.floor(h * dpr) &&
+      this.renderer.getPixelRatio() === dpr
+    ) {
+      return;
+    }
     this.camera.aspect = w / h;
+    this.camera.zoom = Math.min(1, this.camera.aspect / MIN_VIEW_ASPECT);
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
@@ -317,7 +312,10 @@ export class SceneManager {
   public heroScreenPosition(): { x: number; y: number } | null {
     const v = this.projTmp.copy(this.hero.worldPosition).project(this.camera);
     if (!Number.isFinite(v.x) || !Number.isFinite(v.y) || v.z < -1 || v.z > 1) return null;
-    return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (0.5 - v.y * 0.5) * window.innerHeight };
+    return {
+      x: this.canvas.offsetLeft + (v.x * 0.5 + 0.5) * this.canvas.clientWidth,
+      y: this.canvas.offsetTop + (0.5 - v.y * 0.5) * this.canvas.clientHeight
+    };
   }
 
   public triggerFlash(amount = 0.85): void {
@@ -521,7 +519,7 @@ export class SceneManager {
 
   public render(f: FrameContext): void {
     const fu = f.finaleProgress;
-    // Stage 3 of the Ch VI Grand Finale (fu >= 0.55) seamlessly becomes the live Cosmic Eye Epilogue (zero cut!)
+    // The finale's last stage and the epilogue share one live scene.
     const inEpilogueWorld = f.epilogue || (fu !== undefined && fu >= 0.55);
     this.epiloguePixel.visible = inEpilogueWorld;
     this.chapterGroup.visible = !inEpilogueWorld;
@@ -535,6 +533,7 @@ export class SceneManager {
     }
 
     const { dt, time, hero, visualEra, spectrum, progress } = f;
+    this.epilogueOpening = 0;
     this.skyMat.uniforms.uEpilogue.value = 0.0;
     this.lastTime = time;
     if (hero.alive) this.eventFx.collapseWho = null;
@@ -643,7 +642,8 @@ export class SceneManager {
       f.veilMembranesLeft,
       hero.chronoActive,
       this.features.veil && progress > 0.04,
-      astrolabeReveal
+      astrolabeReveal,
+      this.itemOut.astrolabeOpacity
     );
     // Ch VI Grand Finale envelopes during Stages 1 & 2 (fu in [0, 0.55))
     let fAlign = 0;
@@ -785,38 +785,39 @@ export class SceneManager {
 
     this.camRig.epilogue(pullback);
 
-    // Radiant crystalline 1974 phosphor voxel floating dead-center inside the Cosmic Eye's dark starry pupil!
-    const bob = Math.sin(time * 1.25) * 0.09 * pullback;
-    this.epiloguePixel.position.set(0, 2.48 + bob, 0);
-    this.epiloguePixel.rotation.y = time * 0.28;
-    this.epiloguePixel.rotation.x = Math.sin(time * 0.45) * 0.14;
-    const pulse = (0.36 + 0.44 * pullback) * (1.0 + Math.sin(time * 2.0) * 0.045);
-    this.epiloguePixel.scale.setScalar(pulse);
-
-    // 5 gossamer miniature atomic orbital rings (1974..2038) precessing serenely around the single pixel!
-    for (let i = 0; i < this.epilogueRings.length; i++) {
-      const r = this.epilogueRings[i];
-      r.rotation.x = 0.55 + i * 0.48 + time * (0.12 + i * 0.025) * (i % 2 === 0 ? 1 : -1);
-      r.rotation.y = i * 0.62 + time * (0.16 - i * 0.018);
-      r.scale.setScalar(0.25 + 0.75 * pullback);
-    }
+    const motionTime = this.epilogueReducedMotion ? 0 : time;
+    const restingY = 2.48;
+    const bob = 0.065 * Math.sin(motionTime * 0.9) * pullback;
+    this.epiloguePixel.position.set(0, restingY + bob, 0);
+    this.epiloguePixel.rotation.set(
+      0.16 + 0.09 * Math.sin(motionTime * 0.65) * pullback,
+      -0.3 + 0.16 * Math.sin(motionTime * 0.48) * pullback,
+      0
+    );
+    this.epiloguePixel.scale.setScalar(0.34);
+    const target = f.epilogueAcknowledged ? 1 : 0;
+    this.epilogueOpening = this.epilogueReducedMotion
+      ? target
+      : THREE.MathUtils.damp(this.epilogueOpening, target, 2.2, dt);
 
     const camDir = this.camDir;
     this.camera.getWorldDirection(camDir);
     this.skyMesh.position.copy(this.camera.position).addScaledVector(camDir, 90);
     this.skyMesh.quaternion.copy(this.camera.quaternion);
-    this.skyMesh.scale.set(2.2, 2.2, 1);
+    this.skyMesh.scale.set(Math.max(2.2, this.camera.aspect * 0.48), 2.2, 1);
 
-    this.skyMat.uniforms.uTime.value = time;
-    this.skyMat.uniforms.uVeilTime.value = time;
-    this.skyMat.uniforms.uVeilReveal.value = 1.0;
-    this.skyMat.uniforms.uVeilXray.value = 0.0;
-    this.skyMat.uniforms.uEpilogue.value = 1.0;
-    this.skyMat.uniforms.uBass.value = 0.2;
+    this.camera.updateMatrixWorld();
+    const focus = this.projTmp.set(0, restingY, 0).project(this.camera);
+    const sky = this.skyMat.uniforms;
+    sky.uTime.value = motionTime;
+    sky.uEpilogue.value = 1;
+    sky.uEpilogueOpening.value = this.epilogueOpening;
+    (sky.uEpilogueFocus.value as THREE.Vector2).set(focus.x * 0.5 + 0.5, focus.y * 0.5 + 0.5);
+    (sky.uEpilogueResolution.value as THREE.Vector2).set(this.canvas.width, this.canvas.height);
 
     this.env.update(visualEra, this.features, 0, time, spectrum, false, false, true);
     this.post.render(this.scene, this.camera, {
-      time,
+      time: motionTime,
       era: 5,
       bass: 0.18,
       progress: 1,
@@ -844,6 +845,7 @@ export class SceneManager {
       ? 0.14 * this.camRig.mirrorBlend
       : 1 - 0.85 * this.camRig.mirrorBlend;
     const beats = musicTime / this.secPerBeat;
+    this.itemOut.astrolabeOpacity = 1;
     this.itemOut.irisFocus = 0;
     this.itemOut.irisFlare = 0;
     this.itemOut.irisFlareTint = undefined;
@@ -856,11 +858,14 @@ export class SceneManager {
     this.itemOut.singularityReveal = 1;
     this.itemOut.singularityAstrolabe = 1;
     this.itemOut.hasSingularity = false;
+    this.hasSeenWaveForm ||= hero.waveForm;
     const exitVisual = this.portalFx.visual;
     const frame: ItemFrameContext = {
       dt: f.dt,
       time,
       musicTime,
+      reducedMotion: this.reducedMotion,
+      slitTrailOpacity: this.hasSeenWaveForm ? 0.64 : 0.84,
       hero,
       visualEra: f.visualEra,
       features: this.features,

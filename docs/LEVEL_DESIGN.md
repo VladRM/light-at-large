@@ -24,8 +24,10 @@
 ---
 
 ## Chapter I — `THE PINHOLE` (`1974 · Phosphor CRT`) *(Approved Baseline)*
-- **Story Role**: Establishes naive materialism (rigid binary `0`/`1`, hard glass line, zero rotation) and the hero's first act of curiosity: leaving the ground line and overflowing `0xFFFF`.
-- **Phases**: `1.1 Boot & Clock` → `1.2 Leaving the Line` → `1.3 Excitation` → `1.4 Buffer Overflow`.
+- Runs roughly 45 seconds over 96 authored beats at 120 BPM. The Overclock portal raises the running speed by 24%.
+- **Boot & Clock → Leaving the Line → Excitation** introduces jumping over a single spike, riding a boost pad, collecting coins, tapping a Jump Orb in mid-air, and holding and releasing jump on the stairs.
+- **Signal Trace → Feedback** combines low passages, descending shelves, and a raised boost pad. A jump and orb tap cross the long spike bank before a pad and orb launch the player through Overclock.
+- **Buffer Overflow** opens with two quick jumps between ledges. After another boost and a low passage, staggered shelves lead to a choice at the exit. A floor jump clears the portal, and the higher orb route adds a fifth coin.
 
 ---
 
@@ -59,13 +61,13 @@
   4. **Beat `40.5` — Return Via (`trace_a` Gate + Emerald Z-Axis Conduit)**: Lifts the hero back to the top copper layer, directly facing the Double-Slit Chamber!
 
 ### Phase 2.3 — `THE DOUBLE-SLIT EXPERIMENT` · Beats `42 – 69`
-- **Narrative Intent**: The thematic centerpiece of Chapter II. Facing a barrier with two narrow glowing slits, the hero crosses through—and **uncollapses into a flowing dual-strand sinusoidal Wave of Light** (`WaveRibbon`), weaving brisk high-amplitude constructive bands of a literal **Quantum Interference Pattern** until a golden **Photon Detector** observes it and collapses it back into a Particle!
+- **Narrative Intent**: The thematic centerpiece of Chapter II. Passing between two luminous crescents, the hero **uncollapses into a flowing dual-strand sinusoidal Wave of Light** (`WaveRibbon`), weaving brisk high-amplitude constructive bands of a literal **Quantum Interference Pattern** until a golden **Photon Detector** observes it and collapses it back into a Particle!
 - **Telemetry**:
-  - Beat `42.5`: `[LAB_87] DOUBLE-SLIT APERTURE CROSSED. ERROR: WAVEFORM UNCOLLAPSED.`
+  - At beat `44.75`, `[LAB_87] DOUBLE-SLIT APERTURE CROSSED. ERROR: WAVEFORM UNCOLLAPSED.`
   - Beat `54.0`: `[SIGNAL] I am not a point. I am a ripple moving through every path at once.`
   - Beat `66.5`: `[DETECTOR] MEASUREMENT TAKEN. WAVE COLLAPSED BACK TO PARTICLE.`
 - **Item-by-Item Breakdown**:
-  1. **Beat `43.0` — The Double-Slit Aperture (`double_slit` Gate, elevated `y = 1.35..4.85`)**: Elevated twin glowing vertical slits mounted above a solid dark optical pedestal—player must jump cleanly through the slits to uncollapse into dual-strand **`WaveRibbon`**!
+  1. At beat `43.0`, jump through the **Double-Slit Aperture** (`double_slit`, `y = 1.35..4.85`). Twin crescents frame the opening above the pedestal. A dotted particle trail enters from the left and splits into two wave strands on the right, previewing the transformation into **`WaveRibbon`**.
   2. **Beats `45.8 – 64.5` — Six Tight `3.0 – 3.1 u` Sinusoidal Interference Fringes (`interference_fringe`)**:
      - `beat 45.8`: **Fringe 1 (Low Trough)** — Constructive opening at `y = 1.1..4.2` (`3.1 u`).
      - `beat 48.6`: **Fringe 2 (High Crest)** — Constructive opening at `y = 4.2..7.3` (`3.1 u`, bold upward sweep!).

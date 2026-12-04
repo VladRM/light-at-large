@@ -1,79 +1,7 @@
 import * as THREE from 'three';
-import { GOLD } from '../../theme';
 import type { LevelItem } from '../../../core/types';
 import { itemLayout } from '../common';
 import type { BuiltItem, ItemBuildContext } from '../types';
-
-/** Ch II double_slit gate: the twin-slit optical apparatus (group origin on the floor). */
-export function buildDoubleSlitGate(item: LevelItem, ctx: ItemBuildContext, col: number): BuiltItem {
-  const { cx, zPos } = itemLayout(item, ctx.era);
-  const grp = new THREE.Group();
-  // Iconic Double-Slit optical apparatus: elevated twin luminous vertical slits above a solid pedestal when requireAperture is set!
-  const baseH = item.requireAperture ? item.y : 0;
-  const slitTall = item.requireAperture ? item.h : 6.2;
-  const slitCenterY = baseH + slitTall * 0.5;
-  const baffleMat = new THREE.MeshStandardMaterial({
-    color: 0x0c222c,
-    emissive: 0x123846,
-    emissiveIntensity: 0.55,
-    roughness: 0.4,
-    metalness: 0.4
-  });
-  const slitGlowMat = new THREE.MeshBasicMaterial({ color: col });
-  const slitWashMat = new THREE.MeshBasicMaterial({
-    color: col,
-    transparent: true,
-    opacity: 0.22,
-    side: THREE.DoubleSide
-  });
-  const railMat = new THREE.MeshBasicMaterial({ color: GOLD });
-
-  if (baseH > 0.1) {
-    const pedGeom = new THREE.BoxGeometry(1.22, baseH, 0.84);
-    const ped = new THREE.Mesh(
-      pedGeom,
-      new THREE.MeshStandardMaterial({
-        color: 0x0a1720,
-        emissive: 0x261a14,
-        emissiveIntensity: 0.45,
-        roughness: 0.5,
-        metalness: 0.4
-      })
-    );
-    ped.position.y = baseH * 0.5;
-    const pedWire = new THREE.LineSegments(
-      new THREE.EdgesGeometry(pedGeom),
-      new THREE.LineBasicMaterial({ color: GOLD })
-    );
-    pedWire.position.y = baseH * 0.5;
-    grp.add(ped, pedWire);
-  }
-
-  // Outer baffle columns + central divider creating two distinct vertical slits
-  for (const ox of [-0.52, 0.0, 0.52]) {
-    const w = ox === 0 ? 0.18 : 0.22;
-    const colMesh = new THREE.Mesh(new THREE.BoxGeometry(w, slitTall, 0.68), baffleMat);
-    colMesh.position.set(ox, slitCenterY, 0);
-    grp.add(colMesh);
-  }
-  // Two glowing cyan-gold vertical slits between the baffles
-  for (const sx of [-0.26, 0.26]) {
-    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.14, slitTall - 0.36, 0.18), slitGlowMat);
-    slit.position.set(sx, slitCenterY, 0);
-    grp.add(slit);
-  }
-  // Top & bottom optical aperture frame rails
-  for (const ry of [baseH + 0.1, baseH + slitTall - 0.1]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.2, 0.86), railMat);
-    rail.position.y = ry;
-    grp.add(rail);
-  }
-  const wash = new THREE.Mesh(new THREE.PlaneGeometry(1.2, slitTall), slitWashMat);
-  wash.position.y = slitCenterY;
-  grp.add(wash);
-  grp.position.set(cx, 0, zPos);
-  return { mesh: grp };
-}
 
 /** Ch II observer_gate: the golden photon detector framing its measurement window (origin on the floor). */
 export function buildObserverGate(item: LevelItem, ctx: ItemBuildContext, col: number): BuiltItem {

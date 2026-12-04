@@ -3,7 +3,8 @@ import type { LevelItem } from '../../../core/types';
 import type { BuiltItem, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from '../types';
 import { buildCorridorArchGate } from './corridorArch';
 import { buildDoorwayGate } from './doorway';
-import { buildDoubleSlitGate, buildObserverGate } from './measurement';
+import { buildDoubleSlitGate } from './doubleSlit';
+import { buildObserverGate } from './measurement';
 import { gateColor, portalInfo } from './portal';
 
 /** The gate's geometry, by family. */
@@ -21,12 +22,21 @@ function buildGate(item: LevelItem & { kind: 'gate' }, ctx: ItemBuildContext): B
   built.mesh.traverse((o) => {
     if (o.userData.isDoorway) doorways.push(o);
   });
-  return { ...built, portal: portalInfo(item, ctx.era, ctx.features, built.mesh), doorways };
+  return { ...built, portal: built.portal ?? portalInfo(item, ctx.era, ctx.features, built.mesh), doorways };
 }
 
 function updateGate(v: ItemVisual, f: ItemFrameContext): void {
   const it = v.item;
   const { dt, time, hero, fade, beatPhase } = f;
+  if (v.slitFlow) {
+    v.slitFlow.uniforms.uTime.value = f.reducedMotion ? 0 : f.musicTime;
+    v.slitFlow.uniforms.uFade.value = fade * f.slitTrailOpacity;
+    if (f.features.veil) {
+      const distance = Math.abs(it.x - hero.x);
+      const backdrop = THREE.MathUtils.smoothstep(distance, 7, 17);
+      f.out.astrolabeOpacity = Math.min(f.out.astrolabeOpacity, 0.10 + 0.90 * backdrop);
+    }
+  }
   for (const child of v.mesh.children) {
     if (child.userData.isSpinRing) {
       child.rotation.z = time * 1.4;

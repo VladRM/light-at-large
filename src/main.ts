@@ -87,8 +87,9 @@ const TIMINGS: Record<'full' | 'reduced', Timings> = {
     grandFinale: 3.4
   }
 };
-/** Short ambience fade when leaving the chapter flow (finale, epilogue, URL seek). */
+/** Short ambience fade when leaving the chapter flow (finale, URL seek). */
 const AMBIENCE_QUICK_FADE = 0.6;
+const EPILOGUE_AMBIENCE_FADE = 2.4;
 
 /** Feeds a headless reference route (scripts/routes/ch<N>.ts) into the live game: URL seek + dev autoplay. */
 interface RouteInput {
@@ -268,10 +269,14 @@ class LightAtLargeApp {
     this.hud.setTitleVisible(true);
     this.hud.setAdvancedVisible(false, false);
 
+    new ResizeObserver(() => this.scene.resize()).observe(this.canvas);
     window.addEventListener('resize', () => this.scene.resize());
     const unlockAudio = () => {
       this.synth.unlock();
       if (this.ui.name === 'title') this.synth.startInterludeMusic(1, 3);
+      if (this.ui.name === 'epilogue' && !this.synth.isInterludeMusicPlaying()) {
+        this.synth.startInterludeMusic(1, EPILOGUE_AMBIENCE_FADE);
+      }
     };
     window.addEventListener('pointerdown', unlockAudio);
     window.addEventListener('keydown', unlockAudio);
@@ -365,6 +370,7 @@ class LightAtLargeApp {
         const ambienceEra = s.target.kind === 'interlude' ? s.target.era : s.era;
         this.synth.startInterludeMusic(ambienceEra, T.ambienceFadeIn, T.ambienceDelay);
         this.hud.setHudVisible(false);
+        this.scene.resize();
         // The world collapses into the point where the hero vanished (projected through the live camera).
         s.exitDur =
           this.hud.passage.showClosure(s.era, s.record, {
@@ -374,9 +380,10 @@ class LightAtLargeApp {
         break;
       }
       case 'epilogue':
-        this.synth.stopInterludeMusic(AMBIENCE_QUICK_FADE);
+        // Bring back the Chapter I version of the interlude as the phosphor pixel returns.
+        this.synth.startInterludeMusic(1, EPILOGUE_AMBIENCE_FADE);
         this.hud.setHudVisible(false);
-        this.hud.showEpilogue(s.attempts); // idempotent if the closure hand-off already revealed it
+        this.hud.showEpilogue(s.attempts, this.playMode === 'walk');
         break;
       default:
         assertNever(s, 'enterState');
@@ -393,7 +400,9 @@ class LightAtLargeApp {
         break;
       case 'seeking':
       case 'complete':
+        break;
       case 'epilogue':
+        if (inp.primaryPressed) this.hud.acknowledgeEpilogue();
         break;
       case 'interlude':
         // Strictly wait for explicit human input (Space / Enter / Click) — never auto-start!
@@ -498,12 +507,12 @@ class LightAtLargeApp {
   private openAdvanced(): void {
     // Esc / menu during the chapter ending skips straight to its target screen.
     if (this.ui.name === 'finale') {
-      this.transition({ name: 'epilogue', attempts: this.totalWalkAttempts }, { instant: true });
+      this.enterEpilogue(true);
     }
     if (this.ui.name === 'finishing') this.beginClosure(true);
     if (this.ui.name === 'closure') this.landOnClosureTarget(this.ui, true);
     this.advancedOpen = true;
-    this.hud.setAdvancedVisible(true, this.canResume());
+    this.hud.setAdvancedVisible(true, this.canResume(), this.currentEra);
   }
 
   private closeAdvanced(): void {
@@ -688,7 +697,7 @@ class LightAtLargeApp {
    * Chapter VI Grand Finale ("The Observer Wakes Up"): zero-cut live 8.6 s cinematic.
    * Stage 1 (0..2.1s): 42u Nested-Era Cathedral aligns + Prismatic Supernova Shockwave + Sub-Bass Drop.
    * Stage 2 (2.1..4.7s): Reverse Big Bang Implosion into a razor-sharp pinpoint + Dead Silence + lone 1974 Ping.
-   * Stage 3 (4.7..8.6s): Reverse Zoom out of pinpoint through fleeting 1974 CRT glass into the Cosmic Eye Nebula
+   * Stage 3 (4.7..8.6s): Pull back from the pinpoint through 1974 CRT glass into the field of light
    *                      + Cathedral D-Major 9th choir resolution, flowing seamlessly into the live Epilogue!
    */
   private beginGrandFinale(initialProgress = 0): void {
@@ -749,8 +758,13 @@ class LightAtLargeApp {
     }
 
     if (u >= 1) {
-      this.transition({ name: 'epilogue', attempts: this.totalWalkAttempts });
+      this.enterEpilogue();
     }
+  }
+
+  private enterEpilogue(instant = false): void {
+    const attempts = this.playMode === 'walk' ? this.totalWalkAttempts : this.attempt;
+    this.transition({ name: 'epilogue', attempts }, { instant });
   }
 
   // ---- chapter ending: fly-in → closure → target ----------------------------
@@ -918,7 +932,7 @@ class LightAtLargeApp {
     this.clearInput();
   }
 
-  /** Prepare the closure's target (build the next chapter / show the epilogue). The state stays 'closure'. */
+  /** Swap in the target scene while the passage reopens. The state stays 'closure'. */
   private revealClosureTarget(s: StateOf<'closure'>): void {
     s.swapped = true;
     this.checkpoints = [];
@@ -931,9 +945,6 @@ class LightAtLargeApp {
         this.hud.setHudVisible(false);
         break;
       case 'epilogue':
-        this.hud.setHudVisible(false);
-        this.hud.showEpilogue(this.totalWalkAttempts);
-        break;
       case 'advanced':
         break;
       default:
@@ -951,7 +962,7 @@ class LightAtLargeApp {
         this.transition({ name: 'interlude', era: target.era, elapsed: 0, beginT: null, beginDur: 0 }, { instant });
         break;
       case 'epilogue':
-        this.transition({ name: 'epilogue', attempts: this.totalWalkAttempts }, { instant });
+        this.enterEpilogue(instant);
         break;
       case 'advanced':
         // Single chapter done: the hero is finished, so this is not 'playing' (nothing to resume).
@@ -1023,7 +1034,9 @@ class LightAtLargeApp {
       progress,
       veilMembranesLeft: this.physics.veilMembranesLeft,
       ghost,
-      epilogue: this.ui.name === 'epilogue',
+      epilogue: this.ui.name === 'epilogue' ||
+        (this.ui.name === 'closure' && this.ui.swapped && this.ui.target.kind === 'epilogue'),
+      epilogueAcknowledged: this.ui.name === 'epilogue' && this.hud.epilogueAcknowledged,
       finaleProgress: this.ui.name === 'finale' ? Math.min(1, this.ui.t / this.ui.dur) : undefined
     });
 

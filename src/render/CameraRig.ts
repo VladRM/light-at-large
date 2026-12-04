@@ -108,16 +108,19 @@ export class CameraRig {
     this.camera.lookAt(this.camLook);
   }
 
-  /** Epilogue: a majestic framing onto the crystalline 1974 pixel inside the Cosmic Eye's pupil. */
+  /** Pull back from the pinpoint and leave a quiet area for the epilogue text. */
   public epilogue(pullback = 1): void {
     const p = smooth01(pullback);
     this.camera.up.set(0, 1, 0);
-    // Pull back exponentially out of the blinding pinpoint (z 2.4 -> 12.2) into the serene Cosmic Eye framing
     const z = 2.6 + 10.6 * (1 - Math.pow(1 - p, 2.4));
-    const y = 2.48 * (1 - p) + 0.0 * p;
-    this.camera.position.set(0, y, z);
-    this.camera.lookAt(0, y, 0);
     this.camera.fov = 58 - 16 * p;
+    const halfHeight = z * Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5)) / this.camera.zoom;
+    // Match the epilogue's portrait layout, which places the text below the pixel.
+    const portrait = this.camera.aspect < 1;
+    const x = portrait ? 0 : -0.48 * p * halfHeight * this.camera.aspect;
+    const y = 2.48 - (portrait ? 0.64 : 0.04) * p * halfHeight;
+    this.camera.position.set(x, y, z);
+    this.camera.lookAt(x, y, 0);
     this.camera.updateProjectionMatrix();
   }
 

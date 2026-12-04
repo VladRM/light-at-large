@@ -1,5 +1,5 @@
 import type { ChapterMeta, CompiledChapter } from '../core/types';
-import { ChapterBuilder } from './ChapterBuilder';
+import { ChapterBuilder, type ItemOpts } from './ChapterBuilder';
 
 export const CH2_META: ChapterMeta = {
   id: 2,
@@ -39,6 +39,12 @@ export const CH2_META: ChapterMeta = {
 
 export function buildChapter2(): CompiledChapter {
   const b = new ChapterBuilder(CH2_META);
+  const spanOverHazards = (beat: number, y: number, width: number, count: number, opts: ItemOpts = {}): void => {
+    const x = b.bx(beat);
+    b.substrateAtX(x, y, width, 0.65, opts);
+    // Hazard tiles are one unit wide. Center the entire bank under the span.
+    b.hazardAtX(x + (width - count) / 2, 0, count, { busLayer: opts.busLayer });
+  };
 
   // Phase 2.1 — CLOCKED LOGIC (0V / 5V) · Beats 0 – 22
   b.phase(
@@ -56,10 +62,8 @@ export function buildChapter2(): CompiledChapter {
       b.hazard(6.0, 0, 2);
 
       // 2. Step up the voltage ladder: floating HIGH trace -> higher pulsing clock register
-      b.substrate(7.9, 1.0, 3.2, 0.65);
-      b.hazard(8.1, 0, 2);
-      b.substrate(9.5, 1.8, 3.4, 0.65, { bobAmp: 0.2, bobFreq: 3.2, bobPhase: 0 });
-      b.hazard(9.7, 0, 2);
+      spanOverHazards(7.9, 1.0, 3.2, 2);
+      spanOverHazards(9.5, 1.8, 3.4, 2, { bobAmp: 0.2, bobFreq: 3.2, bobPhase: 0 });
 
       // 3. Mid-Air Clock Relay vaults over a 3-resistor thermal trench onto a 5V drop-pad feeding the Capacitor
       b.hazard(11.6, 0, 3);
@@ -69,13 +73,12 @@ export function buildChapter2(): CompiledChapter {
       // 4. Charge Capacitor launches off the clock onto an Elevated Data Register holding Qualia #1 (8-BIT DATA PACKET)
       b.capacitor(14.5, 0, 'boost');
       b.substrate(15.8, 2.0, 3.8, 0.65);
-      b.qualia(16.15, 2.95);
+      b.qualiaAtX(b.bx(15.8) + (3.8 - 1) / 2, 2.95);
 
       // 5. Mid-Air Logic Relay bridges across a heated 3-resistor valley onto an elevated pre-gate register
       b.hazard(18.6, 0, 3);
       b.relay(19.0, 2.3, 'excite');
-      b.hazard(20.4, 0, 2);
-      b.substrate(20.5, 1.2, 3.4, 0.65);
+      spanOverHazards(20.5, 1.2, 3.4, 2);
     }
   );
 
@@ -98,30 +101,27 @@ export function buildChapter2(): CompiledChapter {
       b.substrate(30.2, 0, 2.2, 6.2, { busLayer: 'a', visualStyle: 'transistor_lock' });
       b.substrate(36.5, 0, 2.2, 6.2, { busLayer: 'a', visualStyle: 'transistor_lock' });
 
-      // Parallel Trace B Rhythm Bridge with substrate short-circuits underneath every elevated span
-      b.substrate(24.5, 1.0, 3.4, 0.65, {
+      // Parallel Trace B Rhythm Bridge with substrate short-circuits underneath its bobbing span
+      spanOverHazards(24.5, 1.0, 3.4, 2, {
         busLayer: 'b',
         bobAmp: 0.24,
         bobFreq: 3.2,
         bobPhase: 0
       });
-      b.hazard(24.9, 0, 2, { busLayer: 'b' });
 
       // Trace B Logic Relay lifts over substrate arcs onto Register #2 behind Foreground Lock #2 (Qualia #2: HIDDEN BUS SIGNAL)
       b.hazard(27.5, 0, 2, { busLayer: 'b' });
       b.relay(27.6, 2.2, 'excite', { busLayer: 'b' });
-      b.substrate(28.9, 2.0, 4.2, 0.65, { busLayer: 'b' });
-      b.hazard(29.6, 0, 2, { busLayer: 'b' });
-      b.qualia(29.35, 2.95, { busLayer: 'b' });
+      spanOverHazards(28.9, 2.0, 4.2, 2, { busLayer: 'b' });
+      b.qualiaAtX(b.bx(28.9) + (4.2 - 1) / 2, 2.95, { busLayer: 'b' });
 
       // Stepped mid-air Trace B bus hop above substrate heat
-      b.substrate(30.8, 1.4, 3.2, 0.65, {
+      spanOverHazards(30.8, 1.4, 3.2, 2, {
         busLayer: 'b',
         bobAmp: 0.22,
         bobFreq: 3.2,
         bobPhase: 1.5
       });
-      b.hazard(31.2, 0, 2, { busLayer: 'b' });
 
       // Trace B High Capacitor launches over a 3-wide short-circuit bank onto the final Trace B landing behind Lock #3
       b.capacitor(33.8, 0, 'high', { busLayer: 'b' });
@@ -144,12 +144,12 @@ export function buildChapter2(): CompiledChapter {
     69,
     'Crossing the Double-Slit Aperture uncollapses the particle into a sinusoidal Light Wave weaving tight interference fringes.',
     () => {
-      b.transmit(42.5, 53.5, 'LAB_87', 'DOUBLE-SLIT APERTURE CROSSED. ERROR: WAVEFORM UNCOLLAPSED.');
+      b.transmit(44.75, 53.5, 'LAB_87', 'DOUBLE-SLIT APERTURE CROSSED. ERROR: WAVEFORM UNCOLLAPSED.');
       b.transmit(54.0, 66.0, 'SIGNAL', 'I am not a point. I am a ripple moving through every path at once.');
       b.transmit(66.5, 70.5, 'DETECTOR', 'MEASUREMENT TAKEN. WAVE COLLAPSED BACK TO PARTICLE.');
-      b.hint(42.5, 'JUMP THROUGH THE DOUBLE-SLIT — HOLD SPACE / CLICK TO CREST');
+      b.hint(41, 'JUMP THROUGH THE DOUBLE-SLIT — HOLD SPACE / CLICK TO CREST');
 
-      // The Double-Slit Aperture (elevated twin slits above solid pedestal): jump through to uncollapse into WaveRibbon!
+      // Jump through the open Double Slit above the pedestal to enter Wave Form.
       b.gate(43.0, 'double_slit', 1.35, 3.5, true);
 
       // Six tighter 3.0–3.1u Sinusoidal Interference Fringes with bold crest/trough swings
@@ -159,7 +159,7 @@ export function buildChapter2(): CompiledChapter {
 
       // Central Interference Node (Dual-Path Split!) + Qualia #3 (WAVE HARMONIC) tucked at the upper constructive peak
       b.substrate(54.4, 2.9, 1.8, 1.8, { visualStyle: 'destructive_node' });
-      b.qualia(54.5, 5.95);
+      b.qualiaAtX(b.bx(54.4) + (1.8 - 1) / 2, 5.95);
 
       b.waveChannel(57.4, 4.1, 3.0, 1.5, { visualStyle: 'interference_fringe' }); // Fringe 4: High Crest (4.1..7.1)
       b.waveChannel(60.2, 1.0, 3.0, 1.5, { visualStyle: 'interference_fringe' }); // Fringe 5: Deep Trough (1.0..4.0)
@@ -189,14 +189,15 @@ export function buildChapter2(): CompiledChapter {
       b.hazard(73.8, 0, 3);
       b.relay(74.5, 2.3, 'dash');
 
-      // Ascending 3-step floating copper Z-Risers with overclock surges beneath every gap
-      b.skyBridge(76.3, [1.8, 2.6, 3.4], 4.0, 4.4, { visualStyle: 'z_riser', hazardsBelow: true });
+      // Ascending copper Z-Risers with overclock surges beneath the two upper spans
+      b.substrate(76.3, 1.8, 4.0, 0.65, { visualStyle: 'z_riser' });
+      spanOverHazards(78.0, 2.6, 4.0, 2, { visualStyle: 'z_riser' });
+      spanOverHazards(79.7, 3.4, 4.0, 2, { visualStyle: 'z_riser' });
 
       // Final Overclock Apex Relay -> High Apex Z-Riser soaring into the elevated 3D Emergence Aperture
       b.hazard(81.6, 0, 3);
       b.relay(81.9, 4.1, 'excite');
-      b.hazard(83.8, 0, 3);
-      b.substrate(83.8, 4.0, 4.4, 0.65, { visualStyle: 'z_riser' });
+      spanOverHazards(83.8, 4.0, 4.4, 3, { visualStyle: 'z_riser' });
     }
   );
 

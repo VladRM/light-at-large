@@ -23,8 +23,9 @@ export interface FrameContext {
   readonly veilMembranesLeft: number;
   /** Best-run ghost at the hero's x (null = none). */
   readonly ghost: GhostSample | null;
-  /** Full-circle epilogue: only the phosphor pixel in the cosmos is drawn. */
+  /** The epilogue scene replaces the chapter world. */
   readonly epilogue: boolean;
+  readonly epilogueAcknowledged: boolean;
   /** Ch VI Grand Finale normalized progress (0..1) while the 8.6 s live cinematic runs, else undefined. */
   readonly finaleProgress?: number;
 }

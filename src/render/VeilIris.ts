@@ -131,7 +131,8 @@ export class VeilIris {
     membranesLeft: number,
     chronoActive: boolean,
     visible: boolean,
-    reveal = 1
+    reveal = 1,
+    opacity = 1
   ): void {
     const rev = Math.max(0, Math.min(1, reveal));
     this.group.visible = visible && rev > 0.005;
@@ -165,7 +166,7 @@ export class VeilIris {
 
     // Outer Ring (unfolds last from deep tilt; freezes on SHIFT, explodes outward past camera when shattered!)
     const outerShatter = 1 - this.outerFade;
-    const outerVis = this.outerFade * outerRev;
+    const outerVis = this.outerFade * outerRev * opacity;
     this.outerGroup.visible = outerVis > 0.01;
     this.outerGroup.rotation.set(-(1 - outerRev) * 0.95, (1 - outerRev) * 0.35, veilTime * 0.36);
     this.outerGroup.position.z = outerShatter * 16.0 - (1 - outerRev) * 8.0;
@@ -176,7 +177,7 @@ export class VeilIris {
 
     // Middle Ring (unfolds third with counter-gyroscopic tilt)
     const midShatter = 1 - this.midFade;
-    const midVis = this.midFade * midRev;
+    const midVis = this.midFade * midRev * opacity;
     this.midGroup.visible = midVis > 0.01;
     this.midGroup.rotation.set((1 - midRev) * 0.45, (1 - midRev) * 0.9, -veilTime * 0.54);
     this.midGroup.position.z = midShatter * 16.0 - (1 - midRev) * 6.0;
@@ -186,7 +187,7 @@ export class VeilIris {
 
     // Inner Ring (unfolds second right around the nascent Octahedron Core)
     const innerShatter = 1 - this.innerFade;
-    const innerVis = this.innerFade * innerRev;
+    const innerVis = this.innerFade * innerRev * opacity;
     this.innerGroup.visible = innerVis > 0.01;
     this.innerGroup.rotation.set((1 - innerRev) * 0.9, -(1 - innerRev) * 0.35, veilTime * 0.82);
     this.innerGroup.position.z = innerShatter * 15.0 - (1 - innerRev) * 4.0;
@@ -199,7 +200,7 @@ export class VeilIris {
     this.coreLight.rotation.y = time * 0.75;
     this.coreLight.rotation.x = veilTime * 0.45;
     this.coreLight.scale.setScalar((0.15 + 0.85 * coreRev) * (1.0 + bass * 0.32 + (3 - membranesLeft) * 0.32));
-    this.coreMat.opacity = 0.85 * coreRev;
+    this.coreMat.opacity = 0.85 * coreRev * opacity;
     this.coreMat.color.setHex(membranesLeft === 0 ? 0x66ff99 : chronoActive ? 0xa8ffff : 0xfff5d6);
   }
 }

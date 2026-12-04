@@ -18,7 +18,7 @@ export const CHAPTERS: readonly EraId[] = [1, 2, 3, 4, 5, 6];
 export const ROUTES: Record<EraId, RouteStep[]> = { 1: ch1, 2: ch2, 3: ch3, 4: ch4, 5: ch5, 6: ch6 };
 
 /** Qualia each reference route is expected to collect. */
-export const EXPECTED_QUALIA: Record<EraId, number> = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3 };
+export const EXPECTED_QUALIA: Record<EraId, number> = { 1: 5, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3 };
 
 /** Builds a fresh chapter and runs its reference route silently. */
 export function simChapter(n: EraId): SimResult {

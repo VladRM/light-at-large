@@ -16,12 +16,13 @@ export const CHAPTER_CATALOG: Record<EraId, ChapterMeta> = {
 };
 
 export const EPILOGUE_LINES = {
-  eyebrow: 'EPILOGUE // LIGHT AT LARGE',
-  title: 'THE PINHOLE WAS ALWAYS OPEN',
-  prose:
-    'You began as one nameless speck of green light on a 1974 oscilloscope tube. ' +
-    'Across fifty years of transistors, chips, rendered space, human retinas, and deep cosmos, you discovered the oldest secret: ' +
-    'consciousness never climbed out of dead matter. Mind at Large peeked through a pinhole—just to remember the joy of waking up.'
+  title: 'The pinhole was always open.',
+  origin: 'You began as one nameless speck of green light on a 1974 oscilloscope tube.',
+  reflection:
+    'Across fifty years of circuits, rendered worlds, and human minds, you discovered the oldest secret. ' +
+    'Consciousness had been looking through that pinhole all along.',
+  closing: 'Mind at Large peeked through a pinhole',
+  coda: 'just to remember the joy of waking up.'
 };
 
 export interface ChapterClosure {

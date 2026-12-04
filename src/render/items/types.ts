@@ -47,6 +47,8 @@ export interface BuiltItem {
   cue?: CueFx;
   /** Gates: where/how the hero passes through it (portal-pass FX + chapter-exit fly-in target). */
   portal?: PortalInfo;
+  /** Double Slit: the particle-to-wave trail through the aperture. */
+  slitFlow?: THREE.ShaderMaterial;
   /** Gates: the ring/doorway sub-groups (origin = ring centre) that flare, pop and collapse on a pass. */
   doorways?: THREE.Object3D[];
 }
@@ -90,6 +92,8 @@ export interface ItemBuildContext {
 
 /** Per-frame results the item updates accumulate for the renderer (reset by SceneManager every frame). */
 export interface ItemFrameOutputs {
+  /** Brightness of the Chapter V astrolabe behind an approaching Double Slit. */
+  astrolabeOpacity: number;
   /** Strongest Ch IV aperture camera focus of the frame, and its centre. */
   irisFocus: number;
   readonly irisFocusPos: THREE.Vector3;
@@ -118,6 +122,8 @@ export interface ItemFrameContext {
   dt: number;
   time: number;
   musicTime: number;
+  reducedMotion: boolean;
+  slitTrailOpacity: number;
   hero: Readonly<HeroState>;
   visualEra: EraId;
   features: ChapterFeatures;

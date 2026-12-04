@@ -29,9 +29,9 @@ export function portalInfo(item: LevelItem, era: EraId, features: ChapterFeature
   let sx = 0.78;
   let color = gateColor(item, era);
   let twinColor: number | undefined;
-  if (k === 'double_slit' || k === 'observer_gate') {
-    const bottom = item.requireAperture ? item.y : k === 'double_slit' ? 0 : 0.45;
-    const top = item.requireAperture ? item.y + item.h : k === 'double_slit' ? 6.2 : 5.95;
+  if (k === 'observer_gate') {
+    const bottom = item.requireAperture ? item.y : 0.45;
+    const top = item.requireAperture ? item.y + item.h : 5.95;
     y = (bottom + top) * 0.5;
     r = (top - bottom) * 0.46;
     sx = 0.6;
