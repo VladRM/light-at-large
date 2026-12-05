@@ -121,7 +121,7 @@ export class AdvancedStudio {
         <section id="studio-controls" class="studio-settings" role="tabpanel" aria-labelledby="studio-tab-controls" tabindex="0" hidden>
           <dl class="studio-bindings">
             <div><dt>Jump, trigger relays, or hold to crest in wave form</dt><dd><kbd>Space</kbd><kbd>Click</kbd></dd></div>
-            <div><dt>Switch lanes, Chrono-Dilate, or switch quantum phase</dt><dd><kbd>Shift</kbd><kbd>Right-click</kbd></dd></div>
+            <div><dt>Switch lanes, hold the Photon Frame, or shift quantum phase</dt><dd><kbd>Shift</kbd><kbd>Right-click</kbd></dd></div>
             <div><dt>Toggle practice</dt><dd><kbd>P</kbd></dd></div>
             <div><dt>Place or remove a checkpoint</dt><dd><kbd>C</kbd><kbd>X</kbd></dd></div>
             <div><dt>Restart chapter</dt><dd><kbd>R</kbd></dd></div>

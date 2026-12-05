@@ -17,11 +17,11 @@ export const CHAPTER_CATALOG: Record<EraId, ChapterMeta> = {
 
 export const EPILOGUE_LINES = {
   title: 'The pinhole was always open.',
-  origin: 'You began as one nameless speck of green light on a 1974 oscilloscope tube.',
+  origin: 'You began as one clocked point of green light on a 1974 phosphor screen.',
   reflection:
-    'Across fifty years of circuits, rendered worlds, and human minds, you discovered the oldest secret. ' +
-    'Consciousness had been looking through that pinhole all along.',
-  closing: 'Mind at Large peeked through a pinhole',
+    'Across silicon traces, rendered space, a living eye, and the edge of time, nothing ever woke from dead matter. ' +
+    'Consciousness was looking through that pinhole from the first beat.',
+  closing: 'Boundless mind narrowed itself to one pixel',
   coda: 'just to remember the joy of waking up.'
 };
 
@@ -33,12 +33,12 @@ export interface ChapterClosure {
 
 export const CHAPTER_CLOSURES: Record<EraId, ChapterClosure | null> = {
   1: {
-    telemetry: '[CRT_74] RUN TERMINATED. BUFFER 0xFFFF EXCEEDED. CAUSE: UNKNOWN.',
+    telemetry: '[CRT_74] SCAN TERMINATED. BUFFER 0xFFFF EXCEEDED. PHOTON UNCONTAINED.',
     thesis: 'Reality is particles and clocks. Whatever thinks is only switching, done fast enough.',
-    question: 'Then why did the switch want to leave the line?'
+    question: 'Then why did the light refuse the line?'
   },
   2: {
-    telemetry: '[DIE_87] SIGNAL OBSERVED ON TWO TRACES AT ONCE. DETECTOR RESTORED ORDER.',
+    telemetry: '[DIE_87] UNCOLLAPSED WAVEFORM CROSSED ALL PATHS. DETECTOR RESTORED PARTICLE.',
     thesis: 'Matter is stranger than solid: waves of possibility, settled by measurement. Still only physics.',
     question: 'But a measurement is someone looking. Who was looking?'
   },
@@ -53,8 +53,8 @@ export const CHAPTER_CLOSURES: Record<EraId, ChapterClosure | null> = {
     question: 'Then why does it feel, from the inside, like being met?'
   },
   5: {
-    telemetry: '[HORIZON] Membranes dissolved: 3 of 3. The outside of the universe has an inside.',
-    thesis: 'Brains do not make mind. They narrow it, a reducing valve letting through a trickle of what is.',
+    telemetry: '[THE VEIL] Membranes dissolved: 3 of 3. The outside of the universe has an inside.',
+    thesis: 'Brains do not make mind. They narrow it—a reducing valve letting through a trickle of what is.',
     question: 'With the valve open, who was ever separate?'
   },
   6: null

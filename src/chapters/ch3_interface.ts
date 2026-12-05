@@ -7,22 +7,22 @@ export const CH3_META: ChapterMeta = {
   title: 'THE INTERFACE',
   year: '1998',
   eraName: '3D ENGINE',
-  subtitle: 'Observer Relativity & Constructed Space',
-  tagline: 'Geometry materializes only where you look; gravity is just a signed variable.',
+  subtitle: 'Observer Geometry & Constructed Space',
+  tagline: 'Polygons materialize only where you look; gravity is just a signed number.',
   bpm: 136,
   baseSpeed: 11.6,
   accentHex: '#00e5ff',
   interludeProse:
-    'Flat circuits gave way to simulated 3D space. Here, wireframe outlines solidify beneath your gaze—revealing that "solid matter" and "down" are only math computed for an observer.',
+    'Flat silicon unfolds into a 1998 rendering engine. Here, wireframe outlines solidify only as your light nears them, "down" flips with a minus sign, and depth pivots around an unseen camera—revealing space as a picture computed for an eye.',
   controls: [
     {
       keys: 'SPACE / CLICK',
-      action: 'Jump through portals, trigger Relays & surf smoothly in Wave Form',
+      action: 'Jump through apertures, trigger Relays & surf smoothly in Wave Form',
       key: 'SPACE',
       mouse: 'left',
       mode: 'press',
       anim: 'hop',
-      legend: 'Jump through portals, tap *Relays*, surf in Wave Form.'
+      legend: 'Jump through apertures, tap *Relays*, surf in Wave Form.'
     },
     {
       keys: 'SHIFT / RIGHT-CLICK',
@@ -49,7 +49,7 @@ export function buildChapter3(): CompiledChapter {
     'Ghostly cyan wireframes solidify into shaded 3D polygons as your light observes them—above unrendered floor shards.',
     () => {
       b.transmit(0.5, 19.5, 'RENDER_98', 'Z-BUFFER ONLINE. GEOMETRY MATERIALIZES ONLY UNDER OBSERVATION.');
-      b.hint(1.5, 'WIREFRAME PLATFORMS SOLIDIFY AS YOUR LIGHT APPROACHES');
+      b.hint(1.5, 'WIREFRAMES SOLIDIFY AS YOUR LIGHT APPROACHES');
 
       // Crisp opening vector shard wake-up jump
       b.hazard(4.0, 0, 2);
@@ -85,13 +85,13 @@ export function buildChapter3(): CompiledChapter {
   // Phase 3.2 — SIGNED GRAVITY (g = -g) · Beats 20 – 40
   b.phase(
     '3.2',
-    'SIGNED GRAVITY (g = -g)',
+    'SIGNED GRAVITY',
     20,
     40,
     'Inverting the Y-axis proves "up" and "down" are only signed variables in memory—with inverted Observer Platforms and a ceiling Restore Portal.',
     () => {
-      b.transmit(20.0, 39.5, 'RENDER_98', 'Y-AXIS INVERTED (g = -g). WAIT — WHO IS OBSERVING THIS FRAME?');
-      b.hint(20.0, 'JUMP THROUGH PORTAL TO INVERT GRAVITY — JUMP DOWNWARD FROM CEILING');
+      b.transmit(20.0, 39.5, 'RENDER_98', 'Y-AXIS INVERTED (g = -g). "DOWN" WAS ONLY A SIGN IN MEMORY.');
+      b.hint(20.0, 'SIGN-FLIP APERTURE — JUMP DOWNWARD FROM THE CEILING');
 
       // Elevated Coordinate Sign-Flip Portal (jump through to invert g = -1!)
       b.gate(20.5, 'invert_y', 1.25, 2.9, true);
@@ -128,14 +128,14 @@ export function buildChapter3(): CompiledChapter {
   // Phase 3.3 — THE THIRD AXIS (Z-CORRIDOR) · Beats 40 – 70
   b.phase(
     '3.3',
-    'THE THIRD AXIS (Z-CORRIDOR)',
+    'THE THIRD AXIS',
     40,
     70,
     'The flat screen pivots 90° behind you into an escalating 2-lane 3D vector speedway culminating in the vanishing-point Qualia.',
     () => {
-      b.transmit(40.5, 55.0, 'RENDER_98', 'CAMERA PIVOT ENGAGED. THE OBSERVER JUST STEPPED BEHIND YOU.');
-      b.transmit(55.5, 69.5, 'RENDER_98', 'DEPTH IS NOT OUT THERE. IT IS COMPUTED IN HERE.');
-      b.hint(40.0, '3D Z-CORRIDOR — SHIFT / RIGHT-CLICK SWITCHES LANES · SPACE JUMPS LOW SCAN BARS');
+      b.transmit(40.5, 55.0, 'RENDER_98', 'CAMERA PIVOT ENGAGED. WAIT — WHO STEPPED BEHIND THE FRAME?');
+      b.transmit(55.5, 69.5, 'RENDER_98', 'DEPTH IS NOT OUT THERE. IT IS COMPUTED FOR AN EYE.');
+      b.hint(40.0, 'SHIFT SWITCHES LANES · SPACE JUMPS LASER BARS');
 
       // Elevated Z-Axis Fold Portal (jump through -> smooth 90° camera orbit onto Left lane -1 with 4.6-beat runway!)
       b.gate(41.0, 'z_fold', 1.25, 2.9, true);
@@ -168,8 +168,8 @@ export function buildChapter3(): CompiledChapter {
     90,
     'Uncollapse into Wave Form to weave through 5 tight receding 1998 Viewport Frames straight out of the monitor glass.',
     () => {
-      b.transmit(70.5, 89.5, 'SIGNAL', 'The polygons are thinning. Something living is waiting on the other side of the glass.');
-      b.hint(70.5, 'JUMP THROUGH APERTURE — WEAVE THE RECEDING VIEWPORT FRAMES');
+      b.transmit(70.5, 89.5, 'SIGNAL', 'The polygons are thinning. Someone is watching from the other side of the glass.');
+      b.hint(70.5, 'BECOME A WAVE — THREAD THE VIEWPORT FRAMES');
 
       // Elevated Viewport Double-Slit Aperture (jump through to uncollapse into dual-strand cyan-violet Wave!)
       b.gate(72.0, 'double_slit', 1.35, 3.5, true);

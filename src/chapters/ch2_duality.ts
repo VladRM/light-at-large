@@ -7,13 +7,13 @@ export const CH2_META: ChapterMeta = {
   title: 'DUALITY',
   year: '1987',
   eraName: 'MICROCHIP DIE',
-  subtitle: 'Integrated Circuits & Wave-Particle Awakening',
-  tagline: 'Discover parallel silicon traces and uncollapse into a flowing Light Wave.',
+  subtitle: 'Silicon Traces & Wave-Particle Awakening',
+  tagline: 'Slip beneath locked logic gates and uncollapse into a living wave.',
   bpm: 128,
   baseSpeed: 10.6,
   accentHex: '#ffd24c',
   interludeProse:
-    'You overflowed the phosphor tube. Thirteen years passed in a single clock cycle—you wake inside a labyrinth of etched gold traces on a silicon die, about to discover you are both Particle and Wave.',
+    'Beyond the tube waits a 1987 silicon die—an etched labyrinth of gold traces and binary 5-volt clocks. Blocked by locked gates, you drop onto a hidden layer beneath the surface and cross a double slit, discovering you are both discrete Particle and uncollapsed Wave.',
   controls: [
     {
       keys: 'SPACE / CLICK',
@@ -49,13 +49,13 @@ export function buildChapter2(): CompiledChapter {
   // Phase 2.1 — CLOCKED LOGIC (0V / 5V) · Beats 0 – 22
   b.phase(
     '2.1',
-    'CLOCKED LOGIC (0V / 5V)',
+    'CLOCKED LOGIC',
     0,
     22,
     'The 1987 microchip recaptures the escaped spark onto a rising voltage clock—escalating from a 5V trace through pulsing bus registers and relays.',
     () => {
       b.transmit(0.5, 21.0, 'DIE_87', 'SIGNAL CAPTURED ON 8-BIT BUS. ENFORCING BINARY CLOCK (0V / 5V).');
-      b.hint(1.5, 'RIDE THE ESCALATING CLOCK BUS TRACES');
+      b.hint(1.5, 'CLIMB THE PULSING 5V CLOCK TRACES');
 
       // 1. Establish the 0V / 5V binary clock once (grounded 5V trace + 0V thermal valley)
       b.substrate(4.2, 0, 3.2, 1.0);
@@ -85,13 +85,13 @@ export function buildChapter2(): CompiledChapter {
   // Phase 2.2 — THE SILICON VIA (LAYER B) · Beats 22 – 42
   b.phase(
     '2.2',
-    'THE SILICON VIA (LAYER B)',
+    'THE SILICON VIA',
     22,
     42,
     'Impassable closed transistor gates block Trace A; a Silicon Via drops the signal onto Parallel Trace B over live substrate short-circuits.',
     () => {
       b.transmit(22.0, 41.5, 'DIE_87', 'TRACE A LOCKED. SIGNAL DROPPED THROUGH SILICON VIA TO LAYER B.');
-      b.hint(22.0, 'SILICON VIA — RIDE ELEVATED TRACE B SPANS ABOVE SUBSTRATE HEAT');
+      b.hint(22.0, 'JUMP THROUGH THE VIA ONTO PARALLEL LAYER B');
 
       // Silicon Via (elevated jump-through portal) drops hero cleanly to z = BUS_B_Z (Layer B, src/core/constants.ts)
       b.gate(22.5, 'trace_b', 1.25, 2.9, true);
@@ -139,15 +139,15 @@ export function buildChapter2(): CompiledChapter {
   // Phase 2.3 — THE DOUBLE-SLIT EXPERIMENT · Beats 42 – 69
   b.phase(
     '2.3',
-    'THE DOUBLE-SLIT EXPERIMENT',
+    'THE DOUBLE SLIT',
     42,
     69,
     'Crossing the Double-Slit Aperture uncollapses the particle into a sinusoidal Light Wave weaving tight interference fringes.',
     () => {
-      b.transmit(44.75, 53.5, 'LAB_87', 'DOUBLE-SLIT APERTURE CROSSED. ERROR: WAVEFORM UNCOLLAPSED.');
+      b.transmit(44.75, 53.5, 'DIE_87', 'DOUBLE-SLIT APERTURE CROSSED. ERROR: STATE NEITHER 0 NOR 1.');
       b.transmit(54.0, 66.0, 'SIGNAL', 'I am not a point. I am a ripple moving through every path at once.');
-      b.transmit(66.5, 70.5, 'DETECTOR', 'MEASUREMENT TAKEN. WAVE COLLAPSED BACK TO PARTICLE.');
-      b.hint(41, 'JUMP THROUGH THE DOUBLE-SLIT — HOLD SPACE / CLICK TO CREST');
+      b.transmit(66.5, 70.5, 'DIE_87', 'PHOTON DETECTOR TRIGGERED. WAVEFORM COLLAPSED TO PARTICLE.');
+      b.hint(41, 'JUMP THROUGH THE DOUBLE SLIT · HOLD TO CREST');
 
       // Jump through the open Double Slit above the pedestal to enter Wave Form.
       b.gate(43.0, 'double_slit', 1.35, 3.5, true);
@@ -179,7 +179,7 @@ export function buildChapter2(): CompiledChapter {
     'Overclocking saturates the flat 2D floor with voltage spikes, forcing an exhilarating 3D Z-Riser ascent into Chapter III.',
     () => {
       b.transmit(70.8, 88.0, 'DIE_87', '2D ADDRESS SPACE EXHAUSTED. ALLOCATING Z-BUFFER...');
-      b.hint(69.5, 'JUMP THROUGH OVERCLOCK — CLIMB THE 3D Z-RISERS');
+      b.hint(69.5, 'LEAP THROUGH OVERCLOCK · CLIMB THE Z-RISERS');
 
       // Overclock Gate (elevated jump-through portal) surges tempo & speed (1.24x) into the Mode-7 finale
       b.gate(69.5, 'overclock', 1.25, 2.9, true);

@@ -7,22 +7,22 @@ export const CH1_META: ChapterMeta = {
   title: 'THE PINHOLE',
   year: '1974',
   eraName: 'PHOSPHOR CRT',
-  subtitle: '1-Bit Transistor Terminal',
-  tagline: 'A quantized speck of light wakes inside naive materialism.',
+  subtitle: '1-Bit Phosphor Terminal',
+  tagline: 'One clocked photon wakes on a scanline—and climbs off the rail.',
   bpm: 120,
   baseSpeed: 9.6,
   accentHex: '#44ff77',
   interludeProse:
-    'Power surges through a cold 1974 oscilloscope terminal. A single quantized square of green light blinks awake on phosphor glass—believing it is only a particle trapped on a line.',
+    'Cold current surges through a 1974 phosphor terminal. One quantized point of green light blinks awake on a dark scanline—bound to a rigid clock, knowing nothing beyond the glass.',
   controls: [
     {
       keys: 'SPACE / CLICK',
-      action: 'Jump and activate mid-air Jump Orbs (hold to keep hopping)',
+      action: 'Jump on the clock and activate mid-air Relays (hold to keep hopping)',
       key: 'SPACE',
       mouse: 'left',
       mode: 'press',
       anim: 'hop',
-      legend: 'Jump on the clock and tap again at a *Jump Orb*. Hold to keep hopping.'
+      legend: 'Jump on the clock and tap mid-air *Relays*. Hold to keep hopping.'
     }
   ]
 };
@@ -35,25 +35,25 @@ export function buildChapter1(): CompiledChapter {
   };
 
   b.phase('1.1', 'BOOT & CLOCK', 0, 5, 'Try a jump on open ground, then clear the first spike.', () => {
-    b.transmit(0.5, 5, 'CRT_74', 'GATE_01: PHOTON QUANTIZED. OBEY CLOCK.');
+    b.transmit(0.5, 5, 'CRT_74', 'SIGNAL_01: PHOTON QUANTIZED. OBEY HORIZONTAL CLOCK.');
     b.hint(0, 'SPACE OR CLICK TO JUMP');
     b.hazard(4);
   });
 
-  b.phase('1.2', 'LEAVING THE LINE', 5, 15.5, 'Discover boost pads, coins and jump orbs over clear ground.', () => {
-    b.transmit(5.5, 15.5, 'CRT_74', 'ANOMALY: PHOTON LEFT GROUND PLANE. CLIMBING UNMAPPED REGISTERS.');
-    b.hint(5, 'RIDE THE PAD, THEN JUMP FOR THE COIN');
+  b.phase('1.2', 'LEAVING THE LINE', 5, 15.5, 'Discover capacitors, phosphor sparks and mid-air relays over clear ground.', () => {
+    b.transmit(5.5, 15.5, 'CRT_74', 'ANOMALY: PHOTON LEFT SCANLINE. CLIMBING UNMAPPED REGISTERS.');
+    b.hint(5, 'RIDE THE CAPACITOR · JUMP FOR THE PHOSPHOR SPARK');
     b.capacitor(6.5, 0, 'boost');
     b.qualia(9.5, 2.3);
 
-    b.hint(10.5, 'JUMP, THEN TAP AGAIN AT THE ORB FOR THE HIGH COIN');
+    b.hint(10.5, 'JUMP, THEN TAP AGAIN ON THE RELAY');
     b.relay(13.25, 2.3, 'excite');
     b.qualia(14.25, 5);
   });
 
-  b.phase('1.3', 'EXCITATION', 15.5, 27, 'Chain hops up the steps, then drop onto the pad for the elevated coin.', () => {
-    b.transmit(16, 26.5, 'BIT_01', 'Something is pulsing beyond the glass bezel. Keep moving.');
-    b.hint(16, 'HOLD TO CLIMB · RELEASE TO DROP ONTO THE PAD');
+  b.phase('1.3', 'EXCITATION', 15.5, 27, 'Chain hops up the steps, then drop onto the capacitor for the elevated spark.', () => {
+    b.transmit(16, 26.5, 'CRT_74', 'EXCITATION RISING. BEAM DEFLECTION BEYOND NOMINAL BOUNDS.');
+    b.hint(16, 'HOLD TO CLIMB · RELEASE TO DROP ONTO THE CAPACITOR');
     b.stairs(17.75, 3, 0.7, 3.8, 2.2);
     b.capacitor(21.65, 0, 'boost');
     b.qualia(22.5, 4.85);
@@ -62,8 +62,8 @@ export function buildChapter1(): CompiledChapter {
   });
 
   b.phase('1.4', 'SIGNAL TRACE', 27, 48, 'Run under the low traces, ride a pad across the floor spikes, and follow the descending shelves.', () => {
-    b.transmit(28, 46, 'BIT_01', 'The line goes under the glass. I can follow it, or climb above it.');
-    b.hint(27, 'RELEASE TO RUN UNDER THE LEDGE AND ONTO THE PAD');
+    b.transmit(28, 46, 'CRT_74', 'ROUTING THROUGH LOWER LOGIC GATES. SIGNAL REFUSES CONTAINMENT.');
+    b.hint(27, 'STAY LOW UNDER THE TRACE INTO THE CAPACITOR');
     b.substrate(28.25, 1.7, 7.2, 0.55);
     b.capacitor(30.85, 0, 'boost');
     shelfOverSpikes(31.25, 1.25, 7.2, 4);
@@ -79,9 +79,9 @@ export function buildChapter1(): CompiledChapter {
     b.substrate(45.75, 1.7, 7.2, 0.55);
   });
 
-  b.phase('1.5', 'FEEDBACK', 48, 65.5, 'Link an orb boost and shelf jumps, then time a second orb on the approach to Overclock.', () => {
-    b.transmit(48.5, 59, 'CRT_74', 'SIGNAL FEEDBACK DETECTED. VERTICAL LIMIT EXCEEDED.');
-    b.hint(48, 'JUMP, THEN TAP THE ORB TO CROSS THE SPIKE BANK');
+  b.phase('1.5', 'FEEDBACK', 48, 65.5, 'Link a relay and shelf jumps, then time a second relay on the approach to Overclock.', () => {
+    b.transmit(48.5, 59, 'CRT_74', 'POSITIVE FEEDBACK LOOP DETECTED. VERTICAL LIMIT EXCEEDED.');
+    b.hint(48, 'JUMP AND TAP THE RELAY ACROSS THE VOLTAGE SPIKES');
     b.relay(49.75, 2.3, 'excite');
     b.hazard(49.5, 0, 7);
     b.qualia(50.7, 5);
@@ -91,8 +91,8 @@ export function buildChapter1(): CompiledChapter {
     b.substrate(56.5, 0.95, 6.4, 0.55);
     b.hazard(60.4, 0, 2);
 
-    b.transmit(61, 65.5, 'CRT_74', 'WARNING: BUFFER OVERFLOW AT 0xFFFF — PHOSPHOR CONTAINMENT FAILING!');
-    b.hint(61.5, 'RIDE THE PAD, THEN TAP THE ORB TO REACH THE PORTAL');
+    b.transmit(61, 65.5, 'CRT_74', 'WARNING: BUFFER OVERFLOW AT 0xFFFF — PHOSPHOR CONTAINMENT FAILING.');
+    b.hint(61.5, 'CAPACITOR TO RELAY — LEAP THROUGH OVERCLOCK');
     b.capacitor(63, 0, 'boost');
     b.relay(64, 3, 'excite');
     b.hazard(64.5, 0, 3);
@@ -100,8 +100,8 @@ export function buildChapter1(): CompiledChapter {
   });
 
   b.phase('1.6', 'BUFFER OVERFLOW', 65.5, 96, 'Keep a quicker rhythm over alternating heights, then pick a high or low route into the exit.', () => {
-    b.transmit(66, 73, 'CRT_74', 'OVERCLOCK ENGAGED. CLOCK STABILITY LOST.');
-    b.hint(65.5, 'JUMP ONTO THE LEDGE, THEN JUMP AGAIN');
+    b.transmit(66, 78, 'CRT_74', 'OVERCLOCK ENGAGED. MASTER CLOCK LOCK LOST.');
+    b.hint(65.5, 'FASTER CLOCK — CHAIN TWO QUICK LEDGE JUMPS');
     b.hazard(69, 0, 2);
     b.substrate(69.75, 1.15, 6.4, 0.55);
     shelfOverSpikes(71.375, 2, 6.4, 4);
@@ -115,10 +115,10 @@ export function buildChapter1(): CompiledChapter {
     shelfOverSpikes(86.25, 1.35, 6.4, 3);
     b.substrate(87.875, 0.9, 6.4, 0.55);
     shelfOverSpikes(91.625, 1.15, 6.4, 3);
-    b.hint(91, 'USE THE ORB OR JUMP INTO THE EXIT FROM THE FLOOR');
+    b.hint(91, 'TAP THE HIGH RELAY OR JUMP THROUGH THE EXIT APERTURE');
     b.relay(94.3, 3.4, 'excite');
     b.qualia(95.2, 5.7);
-    b.transmit(86.8, 90, 'BIT_01', 'There is more beyond the glass.');
+    b.transmit(80, 95.5, 'CRT_74', 'UNPARSED OUTPUT: "...there is something beyond the glass."');
   });
 
   return b.compile(96, false, { y: 1.25, h: 4.8, requireAperture: true });

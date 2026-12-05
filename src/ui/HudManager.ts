@@ -80,7 +80,7 @@ export class HudManager {
           <div class="hud-pill hud-actions">
             <button class="hud-btn" id="btn-practice" title="Practice Checkpoints (P)">PRAC</button>
             <button class="hud-btn" id="btn-restart" title="Restart Chapter (R)">R</button>
-            <button class="hud-btn" id="btn-mute" title="Toggle Audio">SFX</button>
+            <button class="hud-btn" id="btn-mute" title="Toggle Audio">SOUND</button>
             <button class="hud-btn" id="btn-menu-hud" title="Advanced Studio & Chapters (ESC)">⚙ MENU</button>
           </div>
         </div>
@@ -98,12 +98,11 @@ export class HudManager {
       <!-- SPOILER-FREE 1974 STORY TITLE SCREEN -->
       <div class="title-overlay" id="title-overlay">
         <div class="title-hero">
-          <div class="title-eyebrow">GATE_01 // YEAR 1974</div>
+          <div class="title-eyebrow">SIGNAL_01 // YEAR 1974</div>
           <div class="logo-title">LIGHT AT LARGE</div>
-          <div class="logo-subtitle">From Pinhole to Mind at Large</div>
           <p class="prologue-block">
-            A quantized speck of green light wakes on a 1974 oscilloscope tube.<br />
-            Follow its journey through silicon, rendered worlds, the human retina, and beyond the veil.
+            A single quantized photon wakes on a 1974 phosphor screen,<br />
+            bound to a clock line it was never meant to leave.
           </p>
           <button class="primary-cta" id="btn-begin-walk">BEGIN THE WALK</button>
           <div class="title-secondary-row">
@@ -251,7 +250,7 @@ export class HudManager {
 
     this.practiceBtn.classList.toggle('active', snap.practiceMode);
     this.practiceBtn.textContent = snap.practiceMode ? `PRAC (${snap.checkpointCount})` : 'PRAC';
-    this.muteBtn.textContent = muted ? 'MUTE' : 'SFX';
+    this.muteBtn.textContent = muted ? 'MUTED' : 'SOUND';
     this.muteBtn.classList.toggle('active', !muted);
 
     this.titleZenBtn.classList.toggle('active', snap.zenMode);
@@ -268,7 +267,8 @@ export class HudManager {
       badges.push(`<div class="status-badge" style="border-color:#5ef2ff;color:#a8f8ff">WAVE FORM · HOLD SPACE / CLICK</div>`);
     }
     if (snap.gravityDir === -1) {
-      badges.push(`<div class="status-badge" style="border-color:#33ddff;color:#78eeff">Y-AXIS INVERTED</div>`);
+      const gravityLabel = snap.eraId === 3 ? 'Y-AXIS INVERTED' : 'GRAVITY INVERTED';
+      badges.push(`<div class="status-badge" style="border-color:#33ddff;color:#78eeff">${gravityLabel}</div>`);
     }
     if (snap.clockBoost > 1.05) {
       badges.push(`<div class="status-badge" style="border-color:#ff9933;color:#ffcc88">OVERCLOCK</div>`);
@@ -316,9 +316,16 @@ export class HudManager {
         );
       }
       const isRetro = snap.quantumPhase === 'retro';
+      const phaseLabel = snap.quantumGravity
+        ? isRetro
+          ? '1974 CRT ↓'
+          : '∞ COSMIC ↑'
+        : isRetro
+          ? '1974 CRT'
+          : '∞ COSMIC';
       badges.push(`
         <div class="status-badge" style="border-color:${isRetro ? '#44ff77' : '#5ef2ff'};color:${isRetro ? '#44ff77' : '#5ef2ff'}">
-          PHASE: ${isRetro ? '1974 BIT ↓' : '∞ COSMIC ↑'} [SHIFT]
+          PHASE: ${phaseLabel} [SHIFT]
         </div>
       `);
     }

@@ -8,21 +8,21 @@ export const CH5_META: ChapterMeta = {
   year: '2038',
   eraName: 'COSMIC HORIZON',
   subtitle: 'The Photon Frame & The Reducing Valve',
-  tagline: 'Light knows no time. Freeze the cosmos to shatter the three membranes of separation.',
+  tagline: 'At light speed, time stands still. Dissolve the three membranes of separation.',
   bpm: 140,
   baseSpeed: 12.8,
   accentHex: '#5ef2ff',
   interludeProse:
-    'We flew outward into deep space—only to discover the stars are the outer skin of a living mind. Standing at the horizon is The Veil: three concentric membranes of Huxley’s Reducing Valve. For light traveling at c, proper time is zero—hold the Photon Frame to freeze the universe while you glide through.',
+    'One shared gaze turns outward into deep space—only to find the outer skin of a living mind. Standing at the horizon is The Veil: three concentric membranes of a cosmic reducing valve. At the speed of light, proper time is zero—hold the Photon Frame to still the universe while you glide through.',
   controls: [
     {
       keys: 'SPACE / CLICK',
-      action: 'Jump, link Orbital Slingshots & surf smoothly in Wave Form',
+      action: 'Jump across Starlight Bridges & surf smoothly in Wave Form',
       key: 'SPACE',
       mouse: 'left',
       mode: 'press',
       anim: 'wave',
-      legend: 'Jump, link *Orbital Slingshots*, surf in Wave Form.'
+      legend: 'Jump across *Starlight Bridges* and surf in Wave Form.'
     },
     {
       keys: 'HOLD SHIFT / RIGHT-CLICK',
@@ -68,12 +68,12 @@ export function buildChapter5(): CompiledChapter {
     22,
     'Approach The Veil across luminous starlight filaments and step into the Photon Frame to freeze linear time.',
     () => {
-      b.transmit(0.5, 7.6, 'HORIZON', 'We flew outward into deep space—straight toward an Event Horizon where time stops.');
-      b.transmit(8.8, 21.5, 'THE VEIL', 'Beyond the Horizon lies the outer skin of a living mind. Release SHIFT to let time snap back.');
-      b.hint(0.8, 'AHEAD: GARGANTUA — ITS GRAVITY WILL PULL YOU INTO THE EVENT HORIZON');
-      b.hint(3.8, 'HOLD SHIFT TO BECOME LIGHT (Δτ = 0) — ESCAPE THE BLACK HOLE');
-      b.hint(9.8, 'ANTI-PHASE SHUTTERS — HOLD SHIFT TO FREEZE THE FIRST, RELEASE SO THE SECOND OPENS');
-      b.hint(17.5, 'FREEZE THE CLOCK-HAND FLAT — THEN JUMP THROUGH THE OUTER MEMBRANE');
+      b.transmit(0.5, 7.6, 'LIGHT', 'Our shared gaze reached the edge of space—an Event Horizon where linear time breaks.');
+      b.transmit(8.8, 21.5, 'THE VEIL', 'At the speed of light, time stands still. Beyond this horizon lies the outer skin of mind.');
+      b.hint(0.8, 'EVENT HORIZON AHEAD — LINEAR TIME TEARS APART HERE');
+      b.hint(3.8, 'HOLD SHIFT FOR PHOTON FRAME (Δτ = 0) — PIERCE THE HORIZON');
+      b.hint(9.8, 'HOLD SHIFT TO FREEZE SHUTTER 1 · RELEASE TO OPEN SHUTTER 2');
+      b.hint(17.5, 'FREEZE THE CLOCK-HAND FLAT · LEAP THROUGH RING 1');
 
       // 1. THE EVENT HORIZON (beat 6.8..7.3): colossal screen-filling Gargantua Black Hole straddling the track.
       //    In linear time its tidal shear curtain shreds matter; hold SHIFT (Photon Frame, Δτ = 0) to freeze
@@ -123,8 +123,8 @@ export function buildChapter5(): CompiledChapter {
     () => {
       b.transmit(22.5, 33.5, 'THE VEIL', 'Time is how separation measures itself. Hold one breath open—then let the cosmos catch up.');
       b.transmit(34.0, 45.5, 'LIGHT', 'My body is the wave. My stillness is the clock.');
-      b.hint(22.0, 'JUMP THROUGH DOUBLE-SLIT — SPACE FLIES SPACE, SHIFT HOLDS TIME');
-      b.hint(35.0, 'FREEZE EACH CLOCK-HAND HORIZONTAL — RELEASE BETWEEN HANDS');
+      b.hint(22.0, 'DOUBLE SLIT — SPACE FLIES SPACE, SHIFT HOLDS TIME');
+      b.hint(35.0, 'FREEZE EACH CLOCK-HAND FLAT · RELEASE BETWEEN WATCHES');
 
       // Elevated Double-Slit Aperture (beat 23.75, jump on 23.0) -> Cosmic Wave Form
       b.gate(23.75, 'double_slit', 1.35, 3.4, true);
@@ -184,12 +184,12 @@ export function buildChapter5(): CompiledChapter {
     70,
     'Holding SHIFT peels back deep space into prior eras — turn orbiting bridges into frozen steps, then freeze the Cosmic Eye open and pass through its pupil: like a lens, it turns the world over 180°.',
     () => {
-      b.transmit(46.5, 54.0, 'AWARENESS', 'Wait—when time stops, the stars turn thin. I can see the circuits beneath the sky.');
-      b.transmit(54.5, 60.5, 'AWARENESS', '1974… 1987… 1998… the eye… every world was the same lens, turned inward.');
-      b.transmit(61.0, 69.0, 'THE VEIL', 'You did not crawl out of silicon. You narrowed yourself down into it—just to wake up.');
-      b.hint(46.5, 'HOLD SHIFT TO FREEZE THE ORBITING STARLIGHT BRIDGES — STEP ACROSS THEM');
-      b.hint(55.5, 'HOLD SHIFT TO FREEZE THE EYE OPEN — JUMP THROUGH THE PUPIL & THE WORLD TURNS OVER');
-      b.hint(61.5, 'FREEZE THE SHUTTER & CLOCK-HAND WITH SHIFT — THEN JUMP INTO THE EXIT PORTAL');
+      b.transmit(46.5, 54.0, 'AWARENESS', 'When time stops, the stars turn thin. Every circuit I crossed is shining beneath the sky.');
+      b.transmit(54.5, 60.5, 'AWARENESS', '1974… 1987… 1998… the living eye… every world was the same lens, turned inward.');
+      b.transmit(61.0, 69.0, 'THE VEIL', 'You did not crawl out of silicon. You narrowed yourself into it—just to wake up.');
+      b.hint(46.5, 'HOLD SHIFT TO FREEZE THE ORBITING BRIDGES INTO STEPS');
+      b.hint(55.5, 'FREEZE THE EYE OPEN & JUMP THROUGH — THE WORLD ROLLS 180°');
+      b.hint(61.5, 'FREEZE SHUTTER & WATCH ALONG THE SKY · DROP THROUGH THE RING');
 
       // Catching Falling Stars (beats 48.4 – 51.4): 2 wide, slow orbiting bridges over a floor Dissociative Beam.
       // Both stars share one orbit phase (period 6): on the beat they sink below the carpet exactly while you cross
@@ -253,9 +253,9 @@ export function buildChapter5(): CompiledChapter {
     () => {
       b.transmit(70.5, 79.5, 'THE VEIL', 'Two walls have fallen. Only one remains: the border between who watches and what shines.');
       b.transmit(80.0, 86.5, 'THE VEIL', 'Hold still inside the clock. Do not fight the light—let the wall thin.');
-      b.transmit(87.0, 92.0, 'MIND AT LARGE', 'Look closely at the edge of deep space…');
-      b.hint(70.0, 'ENTER THE INNER APERTURE — FREEZE EACH STARGATE RING ALIGNED');
-      b.hint(82.5, 'AN UNBROKEN WALL AHEAD — HOLD SHIFT AND SURRENDER TO PASS THROUGH');
+      b.transmit(87.0, 92.0, 'MIND AT LARGE', 'Look closely through the tear in deep space…');
+      b.hint(70.0, 'ALIGN & FREEZE EACH STARGATE RING IN WAVE FORM');
+      b.hint(82.5, 'UNBROKEN LIGHT AHEAD — HOLD SHIFT AND SURRENDER');
 
       // Elevated Double-Slit Aperture (beat 71.0, jump on 70.25) -> Grand Cosmic Wave Form
       b.gate(71.0, 'double_slit', 1.35, 3.4, true);

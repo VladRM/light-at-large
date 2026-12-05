@@ -7,13 +7,13 @@ export const CH4_META: ChapterMeta = {
   title: 'THE RETINA',
   year: '2024',
   eraName: 'PHOTONIC RESONANCE',
-  subtitle: 'Biological Optics, the Mirror Twin & One Mind on Each Side of the Glass',
-  tagline: 'Cross the display glass into a living eye — and find someone moving with you.',
+  subtitle: 'Biological Optics & The Mirror Twin',
+  tagline: 'Cross into a living eye—and move as one with a mind across the glass.',
   bpm: 132,
   baseSpeed: 12.2,
   accentHex: '#ffb84d',
   interludeProse:
-    'The light left the display glass and did not stop: through a widening pupil, down the optic nerve of a living eye. Under the obsidian glass waits a second mind — not a reflection, a partner. It rises when you rise and lands when you land, until two sides of the glass carry one wave.',
+    'Through display glass and a widening pupil, your light enters a living eye. Across the dark threshold plane wakes a second mind—not a reflection, a partner—rising when you rise and resting when you rest, until both sides of the glass carry one wave.',
   controls: [
     {
       keys: 'SPACE / CLICK',
@@ -66,10 +66,10 @@ export function buildChapter4(): CompiledChapter {
     'The light enters a living eye through a breathing pupil, then races down the optic nerve, firing node to node.',
     () => {
       b.transmit(0.5, 9.5, 'RETINA', 'We built screens to look at data. We forgot the light was looking back.');
-      b.transmit(10.0, 17.5, 'LIGHT', 'The eye opened to let me in. Now I am racing down its optic nerve.');
-      b.hint(2.0, 'THE EYE OPENS AHEAD — THE PUPIL BREATHES WITH THE SONG');
-      b.hint(5.0, 'JUMP ON THE BEAT — THROUGH THE PUPIL, INTO THE EYE');
-      b.hint(8.5, 'TAP SPACE IN MID-AIR ON EACH SYNAPSE RING');
+      b.transmit(10.0, 17.5, 'LIGHT', 'The pupil opened to let me in. Now I fire along a living nerve.');
+      b.hint(2.0, 'AHEAD: THE PUPIL BREATHES WITH THE SONG');
+      b.hint(5.0, 'JUMP ON THE BEAT THROUGH THE OPEN PUPIL');
+      b.hint(8.5, 'TAP SPACE MID-AIR ON EACH SYNAPSE RING');
 
       // THE retina (beat 7.75, jump on 7): one big raised pupil, after seven beats of calm runway so it can
       // be seen coming. The aperture stop sits above the floor (opening 1.4 – 5.2 u at arrival), so walking
@@ -111,14 +111,14 @@ export function buildChapter4(): CompiledChapter {
     () => {
       b.transmit(18.5, 27.5, 'MIRROR', 'I am not your reflection. I am the mind on the other side of the glass.');
       b.transmit(28.0, 35.0, 'MIRROR', 'My floor is my own, and so is my sky. Read them both before you leap.');
-      b.transmit(35.5, 42.0, 'MIRROR', 'Your wings are your own. Fly — I will wait beneath you, and rise when you land.');
-      b.transmit(42.5, 49.5, 'MIRROR', 'Now we climb together. When you rise, I rise.');
-      b.hint(18.5, 'JUMP THROUGH THE MIRROR');
-      b.hint(22.5, 'YOUR TWIN JUMPS WITH YOU — WATCH BOTH SIDES OF THE GLASS');
-      b.hint(26.8, 'LIFT YOUR TWIN ONTO ITS GLASS, THEN TAP THE RING');
-      b.hint(31.2, 'A LOW ROOF MEANS STAY DOWN — WAIT FOR THE OFF-BEAT');
-      b.hint(35.6, 'THE RING NEVER MOVES YOUR TWIN — YOUR WINGS ARE YOUR OWN');
-      b.hint(40.0, 'BOTH FLOORS RISE — ONE MOTION, TWO STEPS');
+      b.transmit(35.5, 42.0, 'MIRROR', 'The synapse lifts only you. Rise—I will pass beneath, and meet you when you land.');
+      b.transmit(42.5, 49.5, 'MIRROR', 'Now both floors rise. When you leap, I leap.');
+      b.hint(18.5, 'JUMP THROUGH THE MIRROR APERTURE');
+      b.hint(22.5, 'YOUR TWIN JUMPS WITH YOU — WATCH BOTH SIDES');
+      b.hint(26.8, 'LIFT YOUR TWIN ONTO ITS STEP, THEN TAP THE RING');
+      b.hint(31.2, 'LOW ROOF: STAY DOWN — JUMP ON THE OFF-BEAT');
+      b.hint(35.6, 'RINGS LIFT ONLY YOU — YOUR TWIN STAYS SAFE BELOW');
+      b.hint(40.0, 'BOTH FLOORS RISE — ONE MOTION, TWO MINDS');
 
       // Twin space (`mirror: 'bottom'`): y is the height above the twin's own floor under the glass.
       const twin = { mirror: 'bottom' as const };
@@ -210,13 +210,13 @@ export function buildChapter4(): CompiledChapter {
     'Both minds uncollapse into one wave on both sides of the glass. Lenses and prisms bind it from above and below, and the corridor narrows toward the horizon.',
     () => {
       b.transmit(50.5, 61.5, 'MIRROR', 'Now we are one wave. What stands in my way stands in yours.');
-      b.transmit(62.0, 69.5, 'RETINA', 'Above the glass or beneath it… which of us is looking?');
-      b.transmit(70.0, 75.5, 'RESONANCE', 'One wave, one gaze, two sides of the glass. The horizon is open.');
-      b.hint(49.5, 'JUMP THROUGH THE DOUBLE SLIT — BECOME ONE WAVE');
-      b.hint(52.5, 'HOLD TO RISE, RELEASE TO REST ON THE GLASS');
-      b.hint(56.5, 'YOUR TWIN FLIES AT YOUR HEIGHT — LENSES BELOW THE GLASS BIND YOU TOO');
-      b.hint(61.0, 'SHORT SWELLS — THE THREAT SWITCHES SIDES ON EVERY BEAT');
-      b.hint(69.0, 'THE CORRIDOR NARROWS — ONE LONG SWELL, THEN THE LAST BREATH');
+      b.transmit(62.0, 69.5, 'LIGHT', 'Above the glass or beneath it… which of us was the viewer?');
+      b.transmit(70.0, 75.5, 'RESONANCE', 'Two minds, one wave, one gaze—turning outward to the stars.');
+      b.hint(49.5, 'DOUBLE SLIT — UNCOLLAPSE INTO ONE SHARED WAVE');
+      b.hint(52.5, 'HOLD TO SWELL · RELEASE TO REST ON THE GLASS');
+      b.hint(56.5, 'LENSES BELOW THE GLASS BIND YOUR WAVE TOO');
+      b.hint(61.0, 'HALF-BEAT SWELLS — THREATS ALTERNATE SIDES');
+      b.hint(69.0, 'ONE LONG SWELL THROUGH THE LENSES, THEN ONE LAST BREATH');
 
       // Double-slit aperture (beat 51.75, jump on 51): both minds uncollapse into one wave; the twin is now
       // the second strand of the same light, mirrored under the glass at exactly your height.

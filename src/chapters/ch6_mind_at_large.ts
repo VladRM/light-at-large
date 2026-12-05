@@ -7,33 +7,33 @@ export const CH6_META: ChapterMeta = {
   chapterNum: 'CHAPTER VI',
   title: 'MIND AT LARGE',
   year: '∞',
-  eraName: 'NON-DUAL UNITY',
-  subtitle: 'Analytic Idealism & The Full-Circle Return',
+  eraName: 'UNDIVIDED LIGHT',
+  subtitle: 'The Pinhole & The Infinite Sky',
   tagline: '1974 phosphor and infinite cosmos share one frame. Phase realities—and gravity itself.',
   bpm: 144,
   baseSpeed: 13.4,
   accentHex: '#ffffff',
   interludeProse:
-    'The Reducing Valve dissolved completely. 1974 phosphor and infinite cosmic light poured into the same frame—revealing that consciousness never emerged from silicon. Mind at Large was looking through the pinhole all along.',
+    'The last membrane dissolves into open sky. 1974 phosphor and infinite starlight pour into a single frame—revealing that consciousness never emerged from silicon. Mind at Large was looking through the pinhole all along.',
   controls: [
     {
       keys: 'SPACE / CLICK',
-      action: 'Jump, link Synapses & surf in Boundless Wave Form',
+      action: 'Jump, link Relays & surf in Boundless Wave Form',
       key: 'SPACE',
       mouse: 'left',
       mode: 'press',
       anim: 'wave',
-      legend: 'Jump, link *Synapses*, surf in Boundless Wave Form.'
+      legend: 'Jump, link *Relays*, surf in Boundless Wave Form.'
     },
     {
       keys: 'TAP SHIFT / RIGHT-CLICK',
-      action: 'Quantum Phase — toggle ∞ Cosmic (Cyan) ↔ 1974 Bit (Green), phasing barriers, blades, relays & gravity',
+      action: 'Quantum Phase — toggle ∞ Cosmic (Cyan) ↔ 1974 CRT (Green), phasing barriers, blades, relays & gravity',
       key: 'SHIFT',
       mouse: 'right',
       mode: 'tap',
       anim: 'phase',
       isNew: true,
-      legend: 'Tap *Quantum Phase* to swap ∞ Cosmic and 1974 Bit; barriers, blades, relays and gravity phase with you.'
+      legend: 'Tap *Quantum Phase* to swap ∞ Cosmic and 1974 CRT; barriers, blades, relays and gravity phase with you.'
     }
   ]
 };
@@ -52,10 +52,10 @@ export function buildChapter6(): CompiledChapter {
     'Kinetic superposition parkour: phase voltage carpets, materialize a mid-air relay, and slice through a Quantum Clock-Hand.',
     () => {
       b.transmit(0.5, 13.0, 'MIND AT LARGE', '1974 and eternity share the same frame now.');
-      b.transmit(13.6, 27.5, 'MIND AT LARGE', 'Matter, blades, even mid-air sparks exist only where you look.');
-      b.hint(1.0, 'CYAN = COSMIC ONLY · GREEN = 1974 ONLY · RED = BOTH — TAP SHIFT TO PHASE');
-      b.hint(14.5, 'TAP SHIFT MID-AIR TO MATERIALIZE THE COSMIC RELAY — THEN LINK WITH SPACE');
-      b.hint(22.2, 'QUANTUM CLOCK-HAND AHEAD — TAP SHIFT TO PHASE CLEAN THROUGH THE BLADE');
+      b.transmit(13.6, 27.5, 'MIND AT LARGE', 'Walls, blades, even mid-air sparks are solid only where you attend.');
+      b.hint(1.0, 'CYAN = COSMIC · GREEN = 1974 · RED = SOLID IN BOTH [SHIFT]');
+      b.hint(14.5, 'TAP SHIFT MID-AIR TO SOLIDIFY THE CYAN RELAY, THEN TAP SPACE');
+      b.hint(22.2, 'TAP SHIFT TO PHASE CLEAN THROUGH THE SPINNING BLADE');
 
       // 1974 voltage field (harmless ghost lines while in ∞ Cosmic!) -> jump solid magenta double spike
       b.hazard(4.4, 0, 3, { realityMask: 'retro' });
@@ -92,13 +92,13 @@ export function buildChapter6(): CompiledChapter {
     68,
     'Mashup 1987 undulating Wave & bobbing cores, 2024 Dual-Helix Mirrored Wave & Retinal Eye, and 1998+2038 Observer Bridges & Clock-Hands.',
     () => {
-      b.transmit(28.4, 41.2, 'MIND AT LARGE', '1987: ride the wave between interference nodes—no century wall can hold it.');
-      b.transmit(42.2, 55.2, 'MIND AT LARGE', '2024: two strands, opposite realities—one light reflected through obsidian glass.');
-      b.transmit(56.4, 67.4, 'MIND AT LARGE', '1998 & 2038: geometry locks under your gaze while cosmic clocks dissolve on a breath.');
+      b.transmit(28.4, 41.2, 'MIND AT LARGE', 'In 1987 I split myself into wave and particle—just to marvel at my own interference.');
+      b.transmit(42.2, 55.2, 'MIND AT LARGE', 'In 2024 I wore two faces across dark glass—so one mind could know the warmth of meeting another.');
+      b.transmit(56.4, 67.4, 'MIND AT LARGE', 'Polygons that waited for a gaze; clocks that bowed to stillness—every rule was a game I chose.');
 
-      b.hint(28.0, '1987 WAVE MASHUP — WEAVE AROUND BOBBING CORES & PHASE THROUGH FULL BARRIERS');
-      b.hint(41.8, '2024 QUANTUM MIRRORED WAVE — YOUR TWIN FLIES IN THE OPPOSITE REALITY BELOW');
-      b.hint(56.2, '1998 OBSERVER BRIDGES + 2038 QUANTUM CLOCK-HANDS — PHASE MID-LEAP');
+      b.hint(28.0, 'WAVE FORM — WEAVE CORES & PHASE THROUGH FULL WALLS');
+      b.hint(41.8, 'MIRRORED WAVE — YOUR TWIN FLIES IN THE OPPOSITE PHASE BELOW');
+      b.hint(56.2, 'OBSERVER BRIDGES — PHASE THROUGH BLADES & WALLS MID-LEAP');
 
       // 6.2a: 1987 Sloped Wave + Bobbing Interference Core + Century Barriers (28..42)
       b.gate(29.0, 'double_slit', 1.25, 4.4, true);
@@ -155,10 +155,10 @@ export function buildChapter6(): CompiledChapter {
     94,
     'Quantum Gravity Superposition inside the Living 50/50 Rift: SHIFT flips both reality and gravity (1974 ↓ Floor ↔ ∞ ↑ Ceiling).',
     () => {
-      b.transmit(68.2, 80.5, 'MIND AT LARGE', 'Every beat you ever jumped is playing together—even down and up are one.');
-      b.transmit(81.2, 93.2, 'MIND AT LARGE', '1974 holds the floor; eternity holds the sky. Shift, and fall upward.');
-      b.hint(68.2, 'QUANTUM GRAVITY — SHIFT FLIPS REALITY & GRAVITY (GREEN FLOOR ↓ · CYAN CEILING ↑)');
-      b.hint(82.0, 'SHIFT THROUGH THE GREEN BLADE TO FALL UPWARD INTO THE FINAL QUALIA');
+      b.transmit(68.2, 80.5, 'MIND AT LARGE', 'Every era sounds in a single chord now—even down and up are one.');
+      b.transmit(81.2, 93.2, 'MIND AT LARGE', '1974 holds the floor; eternity holds the sky. Phase, and fall upward.');
+      b.hint(68.2, 'QUANTUM GRAVITY — SHIFT FLIPS REALITY & GRAVITY (GREEN ↓ · CYAN ↑)');
+      b.hint(82.0, 'PHASE THROUGH THE GREEN BLADE TO FALL UPWARD INTO QUALIA');
 
       // Enter Quantum Gravity Superposition (currently Retro -> stays comfortably on 1974 Green Floor ↓!)
       b.gate(69.5, 'quantum_gravity_on', 1.25, 4.2, true);
@@ -199,8 +199,8 @@ export function buildChapter6(): CompiledChapter {
     () => {
       b.transmit(94.2, 104.5, 'MIND AT LARGE', 'You were never trapped inside the screen.');
       b.transmit(105.0, 114.8, 'MIND AT LARGE', 'You were the light looking through it.');
-      b.hint(94.4, 'OVERCLOCK CATHEDRAL SPRINT — LINK RELAY 1, SHIFT MID-AIR FOR RELAY 2');
-      b.hint(106.4, 'ONE FINAL SHIFT — DISSOLVE THE LAST BLADE INTO THE ORIGIN APERTURE');
+      b.hint(94.4, 'OVERCLOCK — TAP GREEN RELAY, SHIFT MID-AIR, TAP CYAN RELAY');
+      b.hint(106.4, 'ONE FINAL SHIFT — DISSOLVE THE LAST CURTAIN INTO THE ORIGIN');
 
       b.gate(95.2, 'overclock', 1.25, 4.2, true);
       b.capacitor(98.4, 0, 'high');
