@@ -179,8 +179,8 @@ CI (`.github/workflows/ci.yml`, push/PR to main, Node 22): `npm ci` → typechec
 | Param | Effect |
 |---|---|
 | `?era=N&beat=B` | Load chapter N and fast-forward its reference route to beat B (real physics) |
-| `?era=N&p=R` | Same, R = fraction of `totalBeats` (default 0.1, max 0.95) |
-| `&autoplay=1` | DEV only: keep playing the reference route after the seek |
+| `?era=N&p=R` | Same, R = fraction of `totalBeats` (default 0, max 0.95) |
+| `&autoplay=1` | Keep playing the reference route (also supports bare `/?autoplay=1` for Walk mode) |
 | `&phase=retro` | Ch VI: start in the retro quantum phase |
 | `?closure=N` | Show chapter N's closure (passage screen); a press continues to the next interlude |
 | `?interlude=N` | Show chapter N's interlude (no epigraph; the aperture opens from the point) |

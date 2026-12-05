@@ -23,6 +23,16 @@ import { resetChapterRuntimeState } from './chapters/ChapterBuilder';
 import { HudManager } from './ui/HudManager';
 import type { RunRecord } from './ui/PassageScreen';
 import type { DebugConsoleApi, DebugContext, DebugHooks } from './debug/types';
+import type { RouteStep } from '../scripts/routes/types';
+
+const ROUTE_LOADERS: Record<EraId, () => Promise<{ route: RouteStep[] }>> = {
+  1: () => import('../scripts/routes/ch1.ts'),
+  2: () => import('../scripts/routes/ch2.ts'),
+  3: () => import('../scripts/routes/ch3.ts'),
+  4: () => import('../scripts/routes/ch4.ts'),
+  5: () => import('../scripts/routes/ch5.ts'),
+  6: () => import('../scripts/routes/ch6.ts')
+};
 
 const FIXED_DT = 1 / 120;
 const COLLAPSE_RESPAWN_DELAY = 0.42;
@@ -219,7 +229,8 @@ class LightAtLargeApp {
   // Edge presses not yet delivered to a physics step (a frame can run zero sub-steps).
   private pendingPress = { primary: false, secondary: false };
   private realTime = 0;
-  /** Dev-only autoplay (?autoplay=1): the route keeps driving the live game. */
+  /** URL-driven autoplay (?autoplay=1): the route keeps driving the live game across chapters. */
+  private autoplayMode = false;
   private autoplay: RouteInput | null = null;
   /** DEV-only debug tools (src/debug, attached after load); always null in production. */
   private debug: DebugHooks | null = null;
@@ -488,8 +499,9 @@ class LightAtLargeApp {
   }
 
   /** `flash` = false when the chapter is built while the world is hidden (inside the closure's collapsed point). */
-  private loadChapter(era: EraId, flash = true): void {
+  private loadChapter(era: EraId, flash = true, attachAutoplay = true): void {
     this.currentEra = era;
+    this.autoplay = null;
     this.chapter = compileChapter(era);
     this.clock.setBpm(this.chapter.meta.bpm);
     this.clock.reset();
@@ -503,6 +515,17 @@ class LightAtLargeApp {
     this.scene.snapCamera(h.x, h.y, h.z, this.effectiveVisualEra(), 0);
     if (flash) this.scene.triggerFlash(0.8);
     this.clearInput();
+    if (attachAutoplay && this.autoplayMode) {
+      void this.attachAutoplayForEra(era);
+    }
+  }
+
+  private async attachAutoplayForEra(era: EraId): Promise<void> {
+    const route = await this.loadRoute(era);
+    if (!route || !this.autoplayMode || this.currentEra !== era) return;
+    route.seek(this.physics.musicTime);
+    this.autoplay = route;
+    this.showAutoplayTag();
   }
 
   private canResume(): boolean {
@@ -1086,6 +1109,7 @@ class LightAtLargeApp {
   // ---- URL preview / seek -----------------------------------------------------
   private applyUrlPreview(): void {
     const p = new URLSearchParams(window.location.search);
+    this.autoplayMode = p.get('autoplay') === '1';
     if (p.get('advanced') === '1') {
       this.openAdvanced();
       return;
@@ -1123,33 +1147,42 @@ class LightAtLargeApp {
       return;
     }
     const era = Number(p.get('era'));
-    if (era >= 1 && era <= 6) void this.seekPreview(era as EraId, p);
+    if (era >= 1 && era <= 6) {
+      void this.seekPreview(era as EraId, p, 'chapter');
+    } else if (this.autoplayMode) {
+      void this.seekPreview(1, p, 'walk');
+    }
   }
 
   /**
-   * `?era=N&beat=B` / `?era=N&p=R` (R = fraction of totalBeats, default 0.1, max 0.95): load the chapter, then
+   * `?era=N&beat=B` / `?era=N&p=R` (R = fraction of totalBeats, default 0, max 0.95): load the chapter, then
    * fast-forward the real PhysicsEngine headlessly along the chapter's reference route up to the target music
    * time, so every gate / twin / pickup happens for real. Without a route the chapter starts from its beginning.
-   * `?phase=retro` (Ch VI) and dev-only `?autoplay=1` (the same route keeps playing) apply after the seek.
+   * `?phase=retro` (Ch VI) and `?autoplay=1` (the same route keeps playing) apply after the seek.
    */
-  private async seekPreview(era: EraId, p: URLSearchParams): Promise<void> {
-    this.prepareRun('chapter');
-    this.loadChapter(era);
+  private async seekPreview(era: EraId, p: URLSearchParams, mode: PlayMode = 'chapter'): Promise<void> {
+    this.prepareRun(mode);
+    this.loadChapter(era, true, false);
     this.transition({ name: 'seeking' });
 
     const total = this.chapter.totalBeats;
     const beatParam = p.get('beat');
+    const pParam = p.get('p');
     const targetBeat =
       beatParam !== null
         ? Math.max(0, Math.min(total, Number(beatParam) || 0))
-        : total * Math.max(0, Math.min(0.95, Number(p.get('p') ?? '0.1') || 0));
-    const wantAutoplay = import.meta.env.DEV && p.get('autoplay') === '1';
+        : pParam !== null
+          ? total * Math.max(0, Math.min(0.95, Number(pParam) || 0))
+          : 0;
+    const wantAutoplay = p.get('autoplay') === '1';
+    if (wantAutoplay) this.autoplayMode = true;
 
     const route = targetBeat > 0 || wantAutoplay ? await this.loadRoute(era) : null;
     if (this.ui.name !== 'seeking' || this.currentEra !== era) return; // the player moved on meanwhile
 
     if (route) {
-      this.fastForward(route, targetBeat * (60 / this.chapter.meta.bpm));
+      if (targetBeat > 0) this.fastForward(route, targetBeat * (60 / this.chapter.meta.bpm));
+      else route.seek(0);
     } else if (targetBeat > 0) {
       console.warn(`[seek] no route for chapter ${era}: starting from the chapter start`);
     }
@@ -1185,6 +1218,7 @@ class LightAtLargeApp {
   /** After a seek: swallow skipped music steps, drop stale FX/trails, and snap the camera onto the hero. */
   private settleAfterSeek(): void {
     const h = this.physics.hero;
+    this.lastFrame = performance.now();
     this.accumulator = 0;
     this.clock.reset();
     this.clock.update(this.physics.musicTime);
@@ -1213,7 +1247,7 @@ class LightAtLargeApp {
   private async loadRoute(era: EraId): Promise<RouteInput | null> {
     try {
       const [mod, fm] = await Promise.all([
-        import(/* @vite-ignore */ `../scripts/routes/ch${era}.ts`),
+        ROUTE_LOADERS[era](),
         import('../scripts/route-feeder.ts')
       ]);
       return new fm.RouteFeeder(mod.route, this.chapter.meta.bpm);
