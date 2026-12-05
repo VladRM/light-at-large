@@ -37,7 +37,7 @@ body,
 }
 
 #game-canvas {
-  grid-row: 2;
+  grid-area: 2 / 1;
   width: 100%;
   height: 100%;
   display: block;
@@ -311,6 +311,141 @@ body,
 
 #hud-root[data-era='1'] .world-hint {
   font-family: 'Courier New', Courier, monospace;
+}
+
+/* ==================== MOBILE SECONDARY (SHIFT) BUTTON ==================== */
+.mobile-shift-btn {
+  display: none;
+  grid-area: 2 / 1;
+  justify-self: start;
+  align-self: end;
+  z-index: 10;
+  pointer-events: auto;
+  position: relative;
+  overflow: hidden;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: clamp(64px, 17vmin, 78px);
+  height: clamp(64px, 17vmin, 78px);
+  margin-left: max(14px, calc(env(safe-area-inset-left, 0px) + 10px));
+  margin-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) + 6px));
+  padding: 0;
+  border-radius: 18px;
+  border: 1.5px solid rgba(94, 242, 255, 0.55);
+  background: rgba(6, 12, 22, 0.56);
+  color: #e8f9ff;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease, opacity 0.2s ease;
+}
+
+.mobile-shift-btn[hidden] {
+  display: none !important;
+}
+
+@media (pointer: coarse), (hover: none), (max-width: 720px), (max-height: 500px) {
+  .mobile-shift-btn {
+    display: flex;
+  }
+}
+
+.mobile-shift-fill {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: var(--shift-fill, 0%);
+  background: rgba(94, 242, 255, 0.18);
+  pointer-events: none;
+  transition: height 0.06s linear;
+}
+
+.mobile-shift-key,
+.mobile-shift-label {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  line-height: 1;
+}
+
+.mobile-shift-key {
+  font-family: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.mobile-shift-label {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.mobile-shift-btn[data-mode='corridor-idle'] {
+  opacity: 0.4;
+  border-color: rgba(0, 229, 255, 0.35);
+}
+
+.mobile-shift-btn[data-mode='corridor-on'] {
+  border-color: #00e5ff;
+  color: #b8fbff;
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.35);
+}
+
+.mobile-shift-btn[data-mode='veil-ready'] {
+  border-color: rgba(94, 242, 255, 0.55);
+}
+
+.mobile-shift-btn[data-mode='veil-on'] {
+  border-color: #7ef8ff;
+  color: #ffffff;
+  box-shadow: 0 0 22px rgba(126, 248, 255, 0.52);
+}
+
+.mobile-shift-btn[data-mode='veil-on'] .mobile-shift-fill {
+  background: rgba(126, 248, 255, 0.32);
+}
+
+.mobile-shift-btn[data-mode='veil-inf'] {
+  border-color: #ffe688;
+  color: #fff6cf;
+  box-shadow: 0 0 24px rgba(255, 230, 136, 0.55);
+}
+
+.mobile-shift-btn[data-mode='veil-inf'] .mobile-shift-fill {
+  background: linear-gradient(180deg, rgba(255, 245, 214, 0.4), rgba(255, 210, 76, 0.32));
+}
+
+.mobile-shift-btn[data-mode='phase-retro'] {
+  border-color: #44ff77;
+  color: #b9ffcc;
+  box-shadow: 0 0 18px rgba(68, 255, 119, 0.32);
+}
+
+.mobile-shift-btn[data-mode='phase-cosmic'] {
+  border-color: #5ef2ff;
+  color: #c8fbff;
+  box-shadow: 0 0 18px rgba(94, 242, 255, 0.32);
+}
+
+.mobile-shift-btn.is-pressed {
+  transform: scale(0.93);
+  background: rgba(18, 34, 52, 0.8);
+}
+
+#hud-root[data-era='1'] .mobile-shift-btn {
+  border-radius: 0;
+  font-family: 'Courier New', Courier, monospace;
+  backdrop-filter: none;
+  background: rgba(2, 10, 4, 0.88);
+  border-color: #44ff77;
+  color: #44ff77;
 }
 
 @media (max-width: 720px) {

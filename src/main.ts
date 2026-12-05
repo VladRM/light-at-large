@@ -261,7 +261,10 @@ class LightAtLargeApp {
       },
       // A click on the passage screen (closure / interlude) is one primary press: it is handled by the same
       // per-state update as Space / Enter, so each physical press confirms exactly once.
-      onOverlayPress: () => this.input.pulsePrimary()
+      onOverlayPress: () => this.input.pulsePrimary(),
+      onSecondaryDown: (pointerId) => this.input.pressSecondaryButton(pointerId),
+      onSecondaryUp: (pointerId) => this.input.releaseSecondaryButton(pointerId),
+      onSecondaryReset: () => this.input.releaseAllSecondaryButton()
     });
 
     this.hud.passage.setHeroLocator(() => this.scene.heroScreenPosition());

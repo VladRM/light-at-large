@@ -51,6 +51,9 @@ export class InputManager {
   private menu = false;
 
   private keys = new Set<string>();
+  private primaryPointers = new Set<number>();
+  private secondaryCanvasPointers = new Set<number>();
+  private secondaryButtonPointers = new Set<number>();
   private canvas: HTMLCanvasElement;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -59,8 +62,37 @@ export class InputManager {
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
+    this.canvas.addEventListener('pointercancel', this.onPointerUp);
+    this.canvas.addEventListener('lostpointercapture', this.onPointerUp);
     window.addEventListener('pointerup', this.onPointerUp);
     this.canvas.addEventListener('contextmenu', this.onContextMenu);
+  }
+
+  private hasPrimaryKey(): boolean {
+    return (
+      this.keys.has('Space') ||
+      this.keys.has('ArrowUp') ||
+      this.keys.has('KeyW') ||
+      this.keys.has('Enter')
+    );
+  }
+
+  private hasSecondaryKey(): boolean {
+    return (
+      this.keys.has('ShiftLeft') ||
+      this.keys.has('ShiftRight') ||
+      this.keys.has('KeyE') ||
+      this.keys.has('KeyS') ||
+      this.keys.has('ArrowDown')
+    );
+  }
+
+  private syncHeld(): void {
+    this.primaryHeld = this.hasPrimaryKey() || this.primaryPointers.size > 0;
+    this.secondaryHeld =
+      this.hasSecondaryKey() ||
+      this.secondaryCanvasPointers.size > 0 ||
+      this.secondaryButtonPointers.size > 0;
   }
 
   private onContextMenu = (e: MouseEvent): void => {
@@ -82,7 +114,7 @@ export class InputManager {
     this.keys.add(code);
 
     if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW' || code === 'Enter') {
-      this.primaryHeld = true;
+      this.syncHeld();
       if (!repeat) this.primaryPressed = true;
     } else if (
       code === 'ShiftLeft' ||
@@ -91,7 +123,7 @@ export class InputManager {
       code === 'KeyS' ||
       code === 'ArrowDown'
     ) {
-      this.secondaryHeld = true;
+      this.syncHeld();
       if (!repeat) this.secondaryPressed = true;
     } else if (code === 'KeyC') {
       if (!repeat) this.dropCp = true;
@@ -107,50 +139,39 @@ export class InputManager {
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
-    const code = e.code;
-    this.keys.delete(code);
-
-    if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW' || code === 'Enter') {
-      this.primaryHeld =
-        this.keys.has('Space') ||
-        this.keys.has('ArrowUp') ||
-        this.keys.has('KeyW') ||
-        this.keys.has('Enter');
-    } else if (
-      code === 'ShiftLeft' ||
-      code === 'ShiftRight' ||
-      code === 'KeyE' ||
-      code === 'KeyS' ||
-      code === 'ArrowDown'
-    ) {
-      this.secondaryHeld =
-        this.keys.has('ShiftLeft') ||
-        this.keys.has('ShiftRight') ||
-        this.keys.has('KeyE') ||
-        this.keys.has('KeyS') ||
-        this.keys.has('ArrowDown');
-    }
+    this.keys.delete(e.code);
+    this.syncHeld();
   };
 
   private onPointerDown = (e: PointerEvent): void => {
+    try {
+      this.canvas.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Synthetic or uncapturable pointers do not need capture.
+    }
     if (e.button === 2) {
-      this.secondaryHeld = true;
+      this.secondaryCanvasPointers.add(e.pointerId);
+      this.syncHeld();
       this.secondaryPressed = true;
     } else if (e.button === 0) {
-      this.primaryHeld = true;
+      this.primaryPointers.add(e.pointerId);
+      this.syncHeld();
       this.primaryPressed = true;
     }
   };
 
   private onPointerUp = (e: PointerEvent): void => {
-    if (e.button === 2) this.secondaryHeld = false;
-    else if (e.button === 0) this.primaryHeld = false;
+    this.primaryPointers.delete(e.pointerId);
+    this.secondaryCanvasPointers.delete(e.pointerId);
+    this.syncHeld();
   };
 
   private onBlur = (): void => {
     this.keys.clear();
-    this.primaryHeld = false;
-    this.secondaryHeld = false;
+    this.primaryPointers.clear();
+    this.secondaryCanvasPointers.clear();
+    this.secondaryButtonPointers.clear();
+    this.syncHeld();
   };
 
   public consume(): FrameInput {
@@ -181,6 +202,25 @@ export class InputManager {
    */
   public pulsePrimary(): void {
     this.primaryPressed = true;
+  }
+
+  /** Mobile secondary action button press (tracked per pointerId for simultaneous multi-touch). */
+  public pressSecondaryButton(pointerId: number): void {
+    const wasNewPointer = !this.secondaryButtonPointers.has(pointerId);
+    this.secondaryButtonPointers.add(pointerId);
+    this.syncHeld();
+    if (wasNewPointer) this.secondaryPressed = true;
+  }
+
+  public releaseSecondaryButton(pointerId: number): void {
+    this.secondaryButtonPointers.delete(pointerId);
+    this.syncHeld();
+  }
+
+  public releaseAllSecondaryButton(): void {
+    if (this.secondaryButtonPointers.size === 0) return;
+    this.secondaryButtonPointers.clear();
+    this.syncHeld();
   }
 
   public clearQueues(): void {

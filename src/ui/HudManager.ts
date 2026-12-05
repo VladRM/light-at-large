@@ -12,6 +12,9 @@ export interface HudCallbacks extends StudioCallbacks {
    * per-state update as Space / Enter (single path: each physical press confirms exactly once).
    */
   onOverlayPress: () => void;
+  onSecondaryDown: (pointerId: number) => void;
+  onSecondaryUp: (pointerId: number) => void;
+  onSecondaryReset: () => void;
 }
 
 export class HudManager {
@@ -32,6 +35,9 @@ export class HudManager {
   private storySpeaker!: HTMLElement;
   private storyText!: HTMLElement;
   private worldHint!: HTMLElement;
+  private mobileShiftBtn!: HTMLButtonElement;
+  private mobileShiftKey!: HTMLElement;
+  private mobileShiftLabel!: HTMLElement;
 
   private titleOverlay!: HTMLElement;
   private titleZenBtn!: HTMLButtonElement;
@@ -47,6 +53,12 @@ export class HudManager {
   private epilogueClosing!: HTMLElement;
 
   private lastStoryKey = '';
+  private hudVisible = false;
+  private shiftPointerIds = new Set<number>();
+  private lastShiftKey = '';
+  private lastShiftLabel = '';
+  private lastShiftMode = '';
+  private lastShiftFill = '';
 
   constructor(root: HTMLElement, canvas: HTMLCanvasElement, cb: HudCallbacks) {
     this.root = root;
@@ -86,6 +98,18 @@ export class HudManager {
         </div>
         <div class="status-strip" id="status-strip"></div>
       </header>
+
+      <button
+        type="button"
+        class="mobile-shift-btn"
+        id="btn-mobile-shift"
+        aria-label="Shift secondary action"
+        hidden
+      >
+        <span class="mobile-shift-fill" aria-hidden="true"></span>
+        <span class="mobile-shift-key" id="mobile-shift-key">SHIFT</span>
+        <span class="mobile-shift-label" id="mobile-shift-label">PHASE</span>
+      </button>
 
       <footer class="hud-captions" id="hud-captions" hidden>
         <div class="world-hint" id="world-hint"></div>
@@ -152,6 +176,9 @@ export class HudManager {
     this.storySpeaker = this.root.querySelector('#story-speaker')!;
     this.storyText = this.root.querySelector('#story-text')!;
     this.worldHint = this.root.querySelector('#world-hint')!;
+    this.mobileShiftBtn = this.root.querySelector('#btn-mobile-shift')!;
+    this.mobileShiftKey = this.root.querySelector('#mobile-shift-key')!;
+    this.mobileShiftLabel = this.root.querySelector('#mobile-shift-label')!;
 
     this.titleOverlay = this.root.querySelector('#title-overlay')!;
     this.titleZenBtn = this.root.querySelector('#btn-title-zen')!;
@@ -169,6 +196,30 @@ export class HudManager {
     this.root.querySelector('#btn-restart')!.addEventListener('click', () => this.cb.onRestart());
     this.muteBtn.addEventListener('click', () => this.cb.onToggleMute());
     this.root.querySelector('#btn-menu-hud')!.addEventListener('click', () => this.cb.onOpenAdvanced());
+
+    this.mobileShiftBtn.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      try {
+        this.mobileShiftBtn.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore if capture is unsupported for synthetic pointers.
+      }
+      this.shiftPointerIds.add(e.pointerId);
+      this.mobileShiftBtn.classList.add('is-pressed');
+      this.cb.onSecondaryDown(e.pointerId);
+    });
+    const onShiftUp = (e: PointerEvent) => {
+      if (!this.shiftPointerIds.delete(e.pointerId)) return;
+      if (this.shiftPointerIds.size === 0) {
+        this.mobileShiftBtn.classList.remove('is-pressed');
+      }
+      this.cb.onSecondaryUp(e.pointerId);
+    };
+    this.mobileShiftBtn.addEventListener('pointerup', onShiftUp);
+    this.mobileShiftBtn.addEventListener('pointercancel', onShiftUp);
+    this.mobileShiftBtn.addEventListener('lostpointercapture', onShiftUp);
+    this.mobileShiftBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 
     // The title and gameplay HUD release focus so Enter / Space can go back to controlling the game.
     this.root.addEventListener('click', (e) => {
@@ -190,13 +241,24 @@ export class HudManager {
     if (visible) this.setHudVisible(false);
   }
 
+  private resetMobileShift(): void {
+    if (this.shiftPointerIds.size > 0) {
+      this.shiftPointerIds.clear();
+      this.mobileShiftBtn.classList.remove('is-pressed');
+      this.cb.onSecondaryReset();
+    }
+  }
+
   public setHudVisible(visible: boolean): void {
+    this.hudVisible = visible;
     this.hudHeader.hidden = !visible;
     this.hudCaptions.hidden = !visible;
     if (!visible) {
       this.storyBox.classList.remove('visible');
       this.worldHint.classList.remove('visible');
       this.statusStrip.innerHTML = '';
+      this.mobileShiftBtn.hidden = true;
+      this.resetMobileShift();
     }
   }
 
@@ -349,6 +411,48 @@ export class HudManager {
       this.worldHint.classList.add('visible');
     } else {
       this.worldHint.classList.remove('visible');
+    }
+
+    const hasSecondary = m.controls.some((c) => c.key === 'SHIFT');
+    const showShift = this.hudVisible && hasSecondary;
+    this.mobileShiftBtn.hidden = !showShift;
+    if (!showShift) {
+      this.resetMobileShift();
+    } else {
+      let shiftKey = 'SHIFT';
+      let shiftLabel = 'PHASE';
+      let shiftMode = 'phase-cosmic';
+      let shiftFill = '0%';
+
+      if (snap.eraId === 3) {
+        shiftLabel = 'LANE';
+        shiftMode = snap.inCorridor3D ? 'corridor-on' : 'corridor-idle';
+      } else if (snap.eraId === 5) {
+        shiftLabel = snap.chronoInfinite ? 'STILL ∞' : snap.chronoActive ? 'STILL' : 'HOLD';
+        shiftMode = snap.chronoInfinite ? 'veil-inf' : snap.chronoActive ? 'veil-on' : 'veil-ready';
+        shiftFill = `${snap.chronoInfinite ? 100 : Math.round(snap.chronoEnergy * 100)}%`;
+      } else if (snap.eraId === 6) {
+        shiftKey = snap.quantumGravity ? (snap.quantumPhase === 'retro' ? 'SHIFT ↓' : 'SHIFT ↑') : 'SHIFT';
+        shiftLabel = 'PHASE';
+        shiftMode = snap.quantumPhase === 'retro' ? 'phase-retro' : 'phase-cosmic';
+      }
+
+      if (shiftKey !== this.lastShiftKey) {
+        this.lastShiftKey = shiftKey;
+        this.mobileShiftKey.textContent = shiftKey;
+      }
+      if (shiftLabel !== this.lastShiftLabel) {
+        this.lastShiftLabel = shiftLabel;
+        this.mobileShiftLabel.textContent = shiftLabel;
+      }
+      if (shiftMode !== this.lastShiftMode) {
+        this.lastShiftMode = shiftMode;
+        this.mobileShiftBtn.dataset.mode = shiftMode;
+      }
+      if (shiftFill !== this.lastShiftFill) {
+        this.lastShiftFill = shiftFill;
+        this.mobileShiftBtn.style.setProperty('--shift-fill', shiftFill);
+      }
     }
   }
 }
