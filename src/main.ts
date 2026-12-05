@@ -262,6 +262,7 @@ class LightAtLargeApp {
       // A click on the passage screen (closure / interlude) is one primary press: it is handled by the same
       // per-state update as Space / Enter, so each physical press confirms exactly once.
       onOverlayPress: () => this.input.pulsePrimary(),
+      onSecondaryTouch: (count, isStart) => this.input.setSecondaryTouchCount(count, isStart),
       onSecondaryDown: (pointerId) => this.input.pressSecondaryButton(pointerId),
       onSecondaryUp: (pointerId) => this.input.releaseSecondaryButton(pointerId),
       onSecondaryReset: () => this.input.releaseAllSecondaryButton()
@@ -282,6 +283,7 @@ class LightAtLargeApp {
       }
     };
     window.addEventListener('pointerdown', unlockAudio);
+    window.addEventListener('touchstart', unlockAudio, { passive: true });
     window.addEventListener('keydown', unlockAudio);
     this.applyUrlPreview();
     requestAnimationFrame(this.loop);

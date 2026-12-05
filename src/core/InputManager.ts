@@ -51,6 +51,8 @@ export class InputManager {
   private menu = false;
 
   private keys = new Set<string>();
+  private primaryTouchCount = 0;
+  private secondaryTouchCount = 0;
   private primaryPointers = new Set<number>();
   private secondaryCanvasPointers = new Set<number>();
   private secondaryButtonPointers = new Set<number>();
@@ -61,9 +63,12 @@ export class InputManager {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
+    window.addEventListener('pagehide', this.onBlur);
+    this.canvas.addEventListener('touchstart', this.onCanvasTouchStart, { passive: false });
+    this.canvas.addEventListener('touchend', this.onCanvasTouchEnd, { passive: false });
+    this.canvas.addEventListener('touchcancel', this.onCanvasTouchEnd, { passive: false });
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
     this.canvas.addEventListener('pointercancel', this.onPointerUp);
-    this.canvas.addEventListener('lostpointercapture', this.onPointerUp);
     window.addEventListener('pointerup', this.onPointerUp);
     this.canvas.addEventListener('contextmenu', this.onContextMenu);
   }
@@ -88,9 +93,10 @@ export class InputManager {
   }
 
   private syncHeld(): void {
-    this.primaryHeld = this.hasPrimaryKey() || this.primaryPointers.size > 0;
+    this.primaryHeld = this.hasPrimaryKey() || this.primaryTouchCount > 0 || this.primaryPointers.size > 0;
     this.secondaryHeld =
       this.hasSecondaryKey() ||
+      this.secondaryTouchCount > 0 ||
       this.secondaryCanvasPointers.size > 0 ||
       this.secondaryButtonPointers.size > 0;
   }
@@ -143,12 +149,21 @@ export class InputManager {
     this.syncHeld();
   };
 
+  private onCanvasTouchStart = (e: TouchEvent): void => {
+    e.preventDefault();
+    this.primaryTouchCount = e.targetTouches.length;
+    this.syncHeld();
+    this.primaryPressed = true;
+  };
+
+  private onCanvasTouchEnd = (e: TouchEvent): void => {
+    e.preventDefault();
+    this.primaryTouchCount = e.targetTouches.length;
+    this.syncHeld();
+  };
+
   private onPointerDown = (e: PointerEvent): void => {
-    try {
-      this.canvas.setPointerCapture?.(e.pointerId);
-    } catch {
-      // Synthetic or uncapturable pointers do not need capture.
-    }
+    if (e.pointerType === 'touch') return;
     if (e.button === 2) {
       this.secondaryCanvasPointers.add(e.pointerId);
       this.syncHeld();
@@ -161,6 +176,7 @@ export class InputManager {
   };
 
   private onPointerUp = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') return;
     this.primaryPointers.delete(e.pointerId);
     this.secondaryCanvasPointers.delete(e.pointerId);
     this.syncHeld();
@@ -168,6 +184,8 @@ export class InputManager {
 
   private onBlur = (): void => {
     this.keys.clear();
+    this.primaryTouchCount = 0;
+    this.secondaryTouchCount = 0;
     this.primaryPointers.clear();
     this.secondaryCanvasPointers.clear();
     this.secondaryButtonPointers.clear();
@@ -204,7 +222,17 @@ export class InputManager {
     this.primaryPressed = true;
   }
 
-  /** Mobile secondary action button press (tracked per pointerId for simultaneous multi-touch). */
+  /** Mobile secondary action button touch tracking via native TouchEvent.targetTouches. */
+  public setSecondaryTouchCount(activeTouches: number, isStart: boolean): void {
+    const prev = this.secondaryTouchCount;
+    this.secondaryTouchCount = Math.max(0, activeTouches);
+    this.syncHeld();
+    if (isStart && this.secondaryTouchCount > prev) {
+      this.secondaryPressed = true;
+    }
+  }
+
+  /** Non-touch secondary action button press (tracked per pointerId). */
   public pressSecondaryButton(pointerId: number): void {
     const wasNewPointer = !this.secondaryButtonPointers.has(pointerId);
     this.secondaryButtonPointers.add(pointerId);
@@ -218,7 +246,8 @@ export class InputManager {
   }
 
   public releaseAllSecondaryButton(): void {
-    if (this.secondaryButtonPointers.size === 0) return;
+    if (this.secondaryTouchCount === 0 && this.secondaryButtonPointers.size === 0) return;
+    this.secondaryTouchCount = 0;
     this.secondaryButtonPointers.clear();
     this.syncHeld();
   }

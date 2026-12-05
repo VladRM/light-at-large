@@ -12,6 +12,7 @@ export interface HudCallbacks extends StudioCallbacks {
    * per-state update as Space / Enter (single path: each physical press confirms exactly once).
    */
   onOverlayPress: () => void;
+  onSecondaryTouch: (activeTouches: number, isStart: boolean) => void;
   onSecondaryDown: (pointerId: number) => void;
   onSecondaryUp: (pointerId: number) => void;
   onSecondaryReset: () => void;
@@ -54,6 +55,7 @@ export class HudManager {
 
   private lastStoryKey = '';
   private hudVisible = false;
+  private shiftTouchCount = 0;
   private shiftPointerIds = new Set<number>();
   private lastShiftKey = '';
   private lastShiftLabel = '';
@@ -106,9 +108,11 @@ export class HudManager {
         aria-label="Shift secondary action"
         hidden
       >
-        <span class="mobile-shift-fill" aria-hidden="true"></span>
-        <span class="mobile-shift-key" id="mobile-shift-key">SHIFT</span>
-        <span class="mobile-shift-label" id="mobile-shift-label">PHASE</span>
+        <span class="mobile-shift-face">
+          <span class="mobile-shift-fill" aria-hidden="true"></span>
+          <span class="mobile-shift-key" id="mobile-shift-key">SHIFT</span>
+          <span class="mobile-shift-label" id="mobile-shift-label">PHASE</span>
+        </span>
       </button>
 
       <footer class="hud-captions" id="hud-captions" hidden>
@@ -197,28 +201,41 @@ export class HudManager {
     this.muteBtn.addEventListener('click', () => this.cb.onToggleMute());
     this.root.querySelector('#btn-menu-hud')!.addEventListener('click', () => this.cb.onOpenAdvanced());
 
-    this.mobileShiftBtn.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 && e.pointerType === 'mouse') return;
+    this.mobileShiftBtn.addEventListener(
+      'touchstart',
+      (e) => {
+        e.preventDefault();
+        this.shiftTouchCount = e.targetTouches.length;
+        this.syncShiftPressedClass();
+        this.cb.onSecondaryTouch(this.shiftTouchCount, true);
+      },
+      { passive: false }
+    );
+    const onShiftTouchEnd = (e: TouchEvent) => {
       e.preventDefault();
-      try {
-        this.mobileShiftBtn.setPointerCapture?.(e.pointerId);
-      } catch {
-        // Ignore if capture is unsupported for synthetic pointers.
-      }
+      this.shiftTouchCount = e.targetTouches.length;
+      this.syncShiftPressedClass();
+      this.cb.onSecondaryTouch(this.shiftTouchCount, false);
+    };
+    this.mobileShiftBtn.addEventListener('touchend', onShiftTouchEnd, { passive: false });
+    this.mobileShiftBtn.addEventListener('touchcancel', onShiftTouchEnd, { passive: false });
+    this.mobileShiftBtn.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+    this.mobileShiftBtn.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' || e.button !== 0) return;
+      e.preventDefault();
       this.shiftPointerIds.add(e.pointerId);
-      this.mobileShiftBtn.classList.add('is-pressed');
+      this.syncShiftPressedClass();
       this.cb.onSecondaryDown(e.pointerId);
     });
     const onShiftUp = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
       if (!this.shiftPointerIds.delete(e.pointerId)) return;
-      if (this.shiftPointerIds.size === 0) {
-        this.mobileShiftBtn.classList.remove('is-pressed');
-      }
+      this.syncShiftPressedClass();
       this.cb.onSecondaryUp(e.pointerId);
     };
-    this.mobileShiftBtn.addEventListener('pointerup', onShiftUp);
-    this.mobileShiftBtn.addEventListener('pointercancel', onShiftUp);
-    this.mobileShiftBtn.addEventListener('lostpointercapture', onShiftUp);
+    window.addEventListener('pointerup', onShiftUp);
+    window.addEventListener('pointercancel', onShiftUp);
     this.mobileShiftBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 
     // The title and gameplay HUD release focus so Enter / Space can go back to controlling the game.
@@ -241,10 +258,15 @@ export class HudManager {
     if (visible) this.setHudVisible(false);
   }
 
+  private syncShiftPressedClass(): void {
+    this.mobileShiftBtn.classList.toggle('is-pressed', this.shiftTouchCount > 0 || this.shiftPointerIds.size > 0);
+  }
+
   private resetMobileShift(): void {
-    if (this.shiftPointerIds.size > 0) {
+    if (this.shiftTouchCount > 0 || this.shiftPointerIds.size > 0) {
+      this.shiftTouchCount = 0;
       this.shiftPointerIds.clear();
-      this.mobileShiftBtn.classList.remove('is-pressed');
+      this.syncShiftPressedClass();
       this.cb.onSecondaryReset();
     }
   }

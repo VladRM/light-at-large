@@ -17,6 +17,7 @@
   padding: 0;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 html,
@@ -322,26 +323,17 @@ body,
   z-index: 10;
   pointer-events: auto;
   position: relative;
-  overflow: hidden;
-  flex-direction: column;
+  overflow: visible;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  width: clamp(64px, 17vmin, 78px);
-  height: clamp(64px, 17vmin, 78px);
-  margin-left: max(14px, calc(env(safe-area-inset-left, 0px) + 10px));
-  margin-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) + 6px));
-  padding: 0;
-  border-radius: 18px;
-  border: 1.5px solid rgba(94, 242, 255, 0.55);
-  background: rgba(6, 12, 22, 0.56);
-  color: #e8f9ff;
-  backdrop-filter: blur(8px);
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  margin-left: max(8px, calc(env(safe-area-inset-left, 0px) + 4px));
+  margin-bottom: max(4px, calc(env(safe-area-inset-bottom, 0px)));
+  padding: 12px;
+  border: none;
+  background: transparent;
   cursor: pointer;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.08s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease, opacity 0.2s ease;
 }
 
 .mobile-shift-btn[hidden] {
@@ -352,6 +344,26 @@ body,
   .mobile-shift-btn {
     display: flex;
   }
+}
+
+.mobile-shift-face {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: clamp(82px, 22vmin, 98px);
+  height: clamp(82px, 22vmin, 98px);
+  border-radius: 22px;
+  border: 2px solid rgba(94, 242, 255, 0.6);
+  background: rgba(6, 12, 22, 0.6);
+  color: #e8f9ff;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+  pointer-events: none;
+  transition: transform 0.08s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease, opacity 0.2s ease;
 }
 
 .mobile-shift-fill {
@@ -373,36 +385,36 @@ body,
 
 .mobile-shift-key {
   font-family: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  opacity: 0.8;
+  opacity: 0.84;
 }
 
 .mobile-shift-label {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
-.mobile-shift-btn[data-mode='corridor-idle'] {
+.mobile-shift-btn[data-mode='corridor-idle'] .mobile-shift-face {
   opacity: 0.4;
   border-color: rgba(0, 229, 255, 0.35);
 }
 
-.mobile-shift-btn[data-mode='corridor-on'] {
+.mobile-shift-btn[data-mode='corridor-on'] .mobile-shift-face {
   border-color: #00e5ff;
   color: #b8fbff;
   box-shadow: 0 0 18px rgba(0, 229, 255, 0.35);
 }
 
-.mobile-shift-btn[data-mode='veil-ready'] {
-  border-color: rgba(94, 242, 255, 0.55);
+.mobile-shift-btn[data-mode='veil-ready'] .mobile-shift-face {
+  border-color: rgba(94, 242, 255, 0.6);
 }
 
-.mobile-shift-btn[data-mode='veil-on'] {
+.mobile-shift-btn[data-mode='veil-on'] .mobile-shift-face {
   border-color: #7ef8ff;
   color: #ffffff;
   box-shadow: 0 0 22px rgba(126, 248, 255, 0.52);
@@ -412,7 +424,7 @@ body,
   background: rgba(126, 248, 255, 0.32);
 }
 
-.mobile-shift-btn[data-mode='veil-inf'] {
+.mobile-shift-btn[data-mode='veil-inf'] .mobile-shift-face {
   border-color: #ffe688;
   color: #fff6cf;
   box-shadow: 0 0 24px rgba(255, 230, 136, 0.55);
@@ -422,24 +434,24 @@ body,
   background: linear-gradient(180deg, rgba(255, 245, 214, 0.4), rgba(255, 210, 76, 0.32));
 }
 
-.mobile-shift-btn[data-mode='phase-retro'] {
+.mobile-shift-btn[data-mode='phase-retro'] .mobile-shift-face {
   border-color: #44ff77;
   color: #b9ffcc;
   box-shadow: 0 0 18px rgba(68, 255, 119, 0.32);
 }
 
-.mobile-shift-btn[data-mode='phase-cosmic'] {
+.mobile-shift-btn[data-mode='phase-cosmic'] .mobile-shift-face {
   border-color: #5ef2ff;
   color: #c8fbff;
   box-shadow: 0 0 18px rgba(94, 242, 255, 0.32);
 }
 
-.mobile-shift-btn.is-pressed {
+.mobile-shift-btn.is-pressed .mobile-shift-face {
   transform: scale(0.93);
-  background: rgba(18, 34, 52, 0.8);
+  background: rgba(18, 34, 52, 0.82);
 }
 
-#hud-root[data-era='1'] .mobile-shift-btn {
+#hud-root[data-era='1'] .mobile-shift-face {
   border-radius: 0;
   font-family: 'Courier New', Courier, monospace;
   backdrop-filter: none;

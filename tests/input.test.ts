@@ -45,38 +45,28 @@ describe('InputManager multi-touch and mobile secondary button', () => {
     }
   });
 
-  it('tracks secondary press and hold per pointerId until released', () => {
+  it('tracks secondary touch holds continuously across frames alongside canvas touchstart/touchend', () => {
     const input = new InputManager(fakeCanvas as unknown as HTMLCanvasElement);
 
-    input.pressSecondaryButton(1);
-    const first = input.consume();
-    expect(first.secondaryPressed).toBe(true);
-    expect(first.secondaryHeld).toBe(true);
+    // Left thumb starts holding mobile SHIFT (e.g. Ch V Photon Frame).
+    input.setSecondaryTouchCount(1, true);
+    expect(input.consume()).toMatchObject({
+      secondaryPressed: true,
+      secondaryHeld: true,
+      primaryPressed: false,
+      primaryHeld: false
+    });
 
-    // Subsequent frames keep secondaryHeld true with secondaryPressed false.
-    const second = input.consume();
-    expect(second.secondaryPressed).toBe(false);
-    expect(second.secondaryHeld).toBe(true);
-
-    // Releasing an unrelated pointerId does not drop pointer 1.
-    input.releaseSecondaryButton(99);
-    expect(input.consume().secondaryHeld).toBe(true);
-
-    input.releaseSecondaryButton(1);
-    const afterRelease = input.consume();
-    expect(afterRelease.secondaryPressed).toBe(false);
-    expect(afterRelease.secondaryHeld).toBe(false);
-  });
-
-  it('keeps secondaryHeld active during simultaneous canvas primary tap and release', () => {
-    const input = new InputManager(fakeCanvas as unknown as HTMLCanvasElement);
-
-    // Left thumb holds SHIFT button.
-    input.pressSecondaryButton(1);
-    expect(input.consume()).toMatchObject({ secondaryPressed: true, secondaryHeld: true, primaryHeld: false });
+    // Multi-frame hold keeps secondaryHeld true.
+    for (let i = 0; i < 10; i++) {
+      expect(input.consume()).toMatchObject({
+        secondaryPressed: false,
+        secondaryHeld: true
+      });
+    }
 
     // Right thumb taps and holds canvas while SHIFT remains held.
-    fakeCanvas.dispatch('pointerdown', { pointerId: 2, button: 0 });
+    fakeCanvas.dispatch('touchstart', { targetTouches: [{ identifier: 2 }] });
     expect(input.consume()).toMatchObject({
       primaryPressed: true,
       primaryHeld: true,
@@ -84,8 +74,8 @@ describe('InputManager multi-touch and mobile secondary button', () => {
       secondaryHeld: true
     });
 
-    // Right thumb releases canvas (bubbles to window); SHIFT stays held.
-    fakeWindow.dispatch('pointerup', { pointerId: 2, button: 0 });
+    // Right thumb releases canvas; SHIFT remains held.
+    fakeCanvas.dispatch('touchend', { targetTouches: [] });
     expect(input.consume()).toMatchObject({
       primaryPressed: false,
       primaryHeld: false,
@@ -93,32 +83,56 @@ describe('InputManager multi-touch and mobile secondary button', () => {
       secondaryHeld: true
     });
 
-    // Canvas pointercancel also clears primary pointer without affecting SHIFT.
-    fakeCanvas.dispatch('pointerdown', { pointerId: 3, button: 0 });
-    expect(input.consume()).toMatchObject({ primaryHeld: true, secondaryHeld: true });
-    fakeCanvas.dispatch('pointercancel', { pointerId: 3, button: 0 });
-    expect(input.consume()).toMatchObject({ primaryHeld: false, secondaryHeld: true });
-
     // Left thumb releases SHIFT.
-    input.releaseSecondaryButton(1);
-    expect(input.consume()).toMatchObject({ primaryHeld: false, secondaryHeld: false });
+    input.setSecondaryTouchCount(0, false);
+    expect(input.consume()).toMatchObject({
+      primaryHeld: false,
+      secondaryPressed: false,
+      secondaryHeld: false
+    });
   });
 
-  it('clears all held pointer states on releaseAllSecondaryButton and window blur', () => {
+  it('ignores touch pointer events on pointer listeners while keeping mouse support', () => {
     const input = new InputManager(fakeCanvas as unknown as HTMLCanvasElement);
 
-    input.pressSecondaryButton(1);
+    // Touch pointer events are ignored (native TouchEvent handles touch without pointercancel drops).
+    fakeCanvas.dispatch('pointerdown', { pointerType: 'touch', pointerId: 10, button: 0 });
+    expect(input.consume()).toMatchObject({ primaryPressed: false, primaryHeld: false });
+
+    // Mouse primary/secondary pointer events still work normally.
+    fakeCanvas.dispatch('pointerdown', { pointerType: 'mouse', pointerId: 1, button: 0 });
+    expect(input.consume()).toMatchObject({ primaryPressed: true, primaryHeld: true });
+    fakeWindow.dispatch('pointerup', { pointerType: 'mouse', pointerId: 1, button: 0 });
+    expect(input.consume()).toMatchObject({ primaryHeld: false });
+
+    input.pressSecondaryButton(2);
+    expect(input.consume()).toMatchObject({ secondaryPressed: true, secondaryHeld: true });
+    input.releaseSecondaryButton(2);
+    expect(input.consume()).toMatchObject({ secondaryHeld: false });
+  });
+
+  it('clears touch and pointer held states on releaseAllSecondaryButton, blur, and pagehide', () => {
+    const input = new InputManager(fakeCanvas as unknown as HTMLCanvasElement);
+
+    input.setSecondaryTouchCount(1, true);
     input.pressSecondaryButton(3);
     expect(input.consume().secondaryHeld).toBe(true);
 
     input.releaseAllSecondaryButton();
     expect(input.consume().secondaryHeld).toBe(false);
 
-    input.pressSecondaryButton(4);
-    fakeCanvas.dispatch('pointerdown', { pointerId: 5, button: 0 });
+    input.setSecondaryTouchCount(1, true);
+    fakeCanvas.dispatch('touchstart', { targetTouches: [{ identifier: 5 }] });
     expect(input.consume()).toMatchObject({ primaryHeld: true, secondaryHeld: true });
 
     fakeWindow.dispatch('blur');
+    expect(input.consume()).toMatchObject({ primaryHeld: false, secondaryHeld: false });
+
+    input.setSecondaryTouchCount(1, true);
+    fakeCanvas.dispatch('touchstart', { targetTouches: [{ identifier: 6 }] });
+    expect(input.consume()).toMatchObject({ primaryHeld: true, secondaryHeld: true });
+
+    fakeWindow.dispatch('pagehide');
     expect(input.consume()).toMatchObject({ primaryHeld: false, secondaryHeld: false });
   });
 });
