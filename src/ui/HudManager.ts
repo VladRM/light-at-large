@@ -100,6 +100,7 @@ export class HudManager {
         <div class="title-hero">
           <div class="title-eyebrow">SIGNAL_01 // YEAR 1974</div>
           <div class="logo-title">LIGHT AT LARGE</div>
+          <div class="logo-subtitle">FRAME BY FRAME</div>
           <p class="prologue-block">
             A single quantized photon wakes on a 1974 phosphor screen,<br />
             bound to a clock line it was never meant to leave.
