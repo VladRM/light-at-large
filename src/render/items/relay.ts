@@ -153,7 +153,7 @@ function buildRelay(item: LevelItem & { kind: 'relay' }, ctx: ItemBuildContext):
 
       // ∞ COSMIC STARLIGHT HALO RELAY (Dormant: hollow 10-dash pure-cyan ring — reads as spectral cyan even on 1974 CRT!)
       const dashMat = new THREE.MeshBasicMaterial({
-        color: 0x16d2ff,
+        color: 0x66eeff,
         transparent: true,
         opacity: 0.82
       });
@@ -161,7 +161,7 @@ function buildRelay(item: LevelItem & { kind: 'relay' }, ctx: ItemBuildContext):
       const arcSpan = (Math.PI * 2) / segs;
       for (let i = 0; i < segs; i++) {
         const dash = new THREE.Mesh(
-          new THREE.TorusGeometry(0.52, 0.028, 6, 4, arcSpan * 0.44),
+          new THREE.TorusGeometry(0.56, 0.047, 6, 5, arcSpan * 0.58),
           dashMat
         );
         dash.rotation.z = i * arcSpan;
@@ -220,8 +220,8 @@ function updateRelay(v: ItemVisual, f: ItemFrameContext): void {
     }
   } else {
     // Phased-out dormant relay: shrunk hollow dashed outline drifting slowly (zero bass pulse!)
-    v.mesh.rotation.z = time * 0.42;
-    v.mesh.scale.setScalar(0.82);
+    v.mesh.rotation.z = f.reducedMotion ? 0 : time * 0.42;
+    v.mesh.scale.setScalar(0.98);
   }
 }
 

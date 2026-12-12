@@ -1,4 +1,5 @@
 import type { EraId, RuntimeSnapshot } from '../core/types';
+import { SYNC_BEAT } from '../chapters/ch0_afterimage';
 import { CHAPTER_CATALOG, EPILOGUE_LINES } from '../chapters';
 import { AdvancedStudio, type StudioCallbacks } from './AdvancedStudio';
 import { PassageScreen } from './PassageScreen';
@@ -126,7 +127,7 @@ export class HudManager {
       <!-- SPOILER-FREE 1974 STORY TITLE SCREEN -->
       <div class="title-overlay" id="title-overlay">
         <div class="title-hero">
-          <div class="title-eyebrow">SIGNAL_01 // YEAR 1974</div>
+          <button type="button" class="title-eyebrow" aria-label="Tune to signal zero" aria-keyshortcuts="0">SIGNAL_0<span>1</span> // YEAR 1974</button>
           <div class="logo-title">LIGHT AT LARGE</div>
           <div class="logo-subtitle">FRAME BY FRAME</div>
           <p class="prologue-block">
@@ -193,6 +194,7 @@ export class HudManager {
     this.epilogueClosing = this.root.querySelector('#epilogue-closing')!;
 
     this.root.querySelector('#btn-begin-walk')!.addEventListener('click', () => this.cb.onBeginWalk());
+    this.titleOverlay.querySelector('.title-eyebrow')!.addEventListener('click', () => this.cb.onSelectChapter(0));
     this.titleZenBtn.addEventListener('click', () => this.cb.onToggleZen());
     this.root.querySelector('#btn-open-advanced')!.addEventListener('click', () => this.cb.onOpenAdvanced());
 
@@ -254,6 +256,7 @@ export class HudManager {
   }
 
   public setTitleVisible(visible: boolean): void {
+    this.titleOverlay.inert = !visible;
     this.titleOverlay.classList.toggle('hidden', !visible);
     if (visible) this.setHudVisible(false);
   }
@@ -348,10 +351,10 @@ export class HudManager {
     if (snap.zenMode && shieldCharges > 0) {
       badges.push(`<div class="status-badge" style="border-color:#44ff77">SHIELD ${'◆'.repeat(shieldCharges)}</div>`);
     }
-    if (snap.waveForm) {
+    if (snap.waveForm && snap.eraId !== 6) {
       badges.push(`<div class="status-badge" style="border-color:#5ef2ff;color:#a8f8ff">WAVE FORM · HOLD SPACE / CLICK</div>`);
     }
-    if (snap.gravityDir === -1) {
+    if (snap.gravityDir === -1 && !snap.quantumGravity) {
       const gravityLabel = snap.eraId === 3 ? 'Y-AXIS INVERTED' : 'GRAVITY INVERTED';
       badges.push(`<div class="status-badge" style="border-color:#33ddff;color:#78eeff">${gravityLabel}</div>`);
     }
@@ -364,7 +367,19 @@ export class HudManager {
     if (snap.inCorridor3D) {
       badges.push(`<div class="status-badge" style="border-color:#00e5ff">3D CORRIDOR · SHIFT / RIGHT-CLICK</div>`);
     }
-    if (snap.mirrorActive) {
+    if (snap.eraId === 0 && snap.mirrorActive) {
+      if (snap.twinDelayBeats > 0) {
+        const notes = snap.twinPendingJumps.map(time => {
+          const due = time * m.bpm / 60;
+          if (due >= SYNC_BEAT) return '';
+          const left = (due - snap.beat) / snap.twinDelayBeats * 100;
+          return `<i style="left:${left.toFixed(2)}%"></i>`;
+        });
+        badges.push(`<div class="echo-score">ECHO <span>${notes.join('')}</span> +${snap.twinDelayBeats} BEATS</div>`);
+      } else {
+        badges.push('<div class="echo-score">IN SYNC</div>');
+      }
+    } else if (snap.mirrorActive && snap.eraId !== 6) {
       badges.push(`<div class="status-badge" style="border-color:#ffb84d;color:#ffe099">MIRROR RESONANCE</div>`);
     }
     if (snap.eraId === 5) {
@@ -395,22 +410,15 @@ export class HudManager {
       }
     }
     if (snap.eraId === 6) {
-      if (snap.quantumGravity) {
-        badges.push(
-          `<div class="status-badge" style="border-color:#5ef2ff;color:#e0ffff;box-shadow:0 0 10px rgba(94,242,255,0.35)">QUANTUM GRAVITY · SHIFT FLIPS WORLD</div>`
-        );
-      }
-      const isRetro = snap.quantumPhase === 'retro';
-      const phaseLabel = snap.quantumGravity
-        ? isRetro
-          ? '1974 CRT ↓'
-          : '∞ COSMIC ↑'
-        : isRetro
-          ? '1974 CRT'
-          : '∞ COSMIC';
+      const mode = snap.waveForm ? (snap.mirrorActive ? 'MIRRORED WAVE' : 'WAVE · HOLD TO RISE')
+        : snap.mirrorActive ? 'TWIN JUMP' : snap.quantumGravity ? 'GRAVITY' : '';
+      const retro = snap.quantumPhase === 'retro';
       badges.push(`
-        <div class="status-badge" style="border-color:${isRetro ? '#44ff77' : '#5ef2ff'};color:${isRetro ? '#44ff77' : '#5ef2ff'}">
-          PHASE: ${phaseLabel} [SHIFT]
+        <div class="phase-switch">
+          ${mode ? `<span>${mode}</span>` : ''}
+          <b class="retro" aria-current="${retro}">□ 1974${snap.quantumGravity ? ' ↓ FLOOR' : ''}</b>
+          <span>⇄ SHIFT</span>
+          <b class="cosmic" aria-current="${!retro}">○ COSMIC${snap.quantumGravity ? ' ↑ CEILING' : ''}</b>
         </div>
       `);
     }

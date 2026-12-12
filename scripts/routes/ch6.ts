@@ -31,14 +31,14 @@ export const route: RouteStep[] = [
   { beat: 47.0, action: 'secondary' }, // phase Cosmic -> Retro: both hero & twin Cosmic walls at 48.4 dissolve!
   { beat: 49.4, action: 'jump', hold: 0.9 }, // rise cleanly into Breathing Retinal Iris (51.8, center 3.6)
   { beat: 52.8, action: 'jump', hold: 0.6 }, // align into elevated Observer Gate (54.2) -> Particle Form
-  { beat: 55.1, action: 'jump' }, // leap through elevated mirror_end (55.8)
+  { beat: 56.1, action: 'jump' }, // leap through elevated mirror_end (56.8)
 
   // 6.2c: 1998 Observer Bridges + 2038 Spinning Quantum Clock-Hand (currently Retro)
-  { beat: 57.0, action: 'jump' }, // onto Observer Bridge 1 (57.8)
-  { beat: 58.7, action: 'jump' }, // onto Observer Bridge 2 (59.9)
-  { beat: 59.8, action: 'secondary' }, // mid-air phase Retro -> Cosmic: spinning 1974 Clock-Hand (61.1) melts!
-  { beat: 61.1, action: 'jump' }, // hop onto Observer Bridge 3 (62.5)
-  { beat: 62.5, action: 'secondary' }, // phase Cosmic -> Retro: Cosmic wall on Bridge 3 (63.7) melts!
+  { beat: 58.0, action: 'jump' }, // onto Observer Bridge 1 (58.8)
+  { beat: 59.7, action: 'jump' }, // onto Observer Bridge 2 (60.9)
+  { beat: 60.8, action: 'secondary' }, // mid-air phase Retro -> Cosmic: spinning 1974 Clock-Hand (62.1) melts!
+  { beat: 62.1, action: 'jump' }, // hop onto Observer Bridge 3 (63.5)
+  { beat: 63.5, action: 'secondary' }, // phase Cosmic -> Retro: Cosmic wall on Bridge 3 (64.7) melts!
 
   // ---- 6.3 SYMPHONY OF ALL AGES — QUANTUM GRAVITY SUPERPOSITION (currently Retro) ----
   { beat: 68.8, action: 'jump' }, // through elevated quantum_gravity_on (69.5): 1974 = Floor ↓, ∞ Cosmic = Ceiling ↑!

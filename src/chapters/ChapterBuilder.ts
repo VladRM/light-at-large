@@ -25,6 +25,7 @@ export interface ItemOpts {
   mirror?: MirrorSide;
   dir?: 'up' | 'down';
   observerMaterialize?: boolean;
+  observerBridge?: LevelItem['observerBridge'];
   visualStyle?: SubstrateVisualStyle;
   openingHeight?: number;
   bobAmp?: number;
@@ -112,6 +113,7 @@ export class ChapterBuilder {
       realityMask: opts.realityMask ?? 'any',
       mirror: opts.mirror ?? 'top',
       observerMaterialize: opts.observerMaterialize,
+      observerBridge: opts.observerBridge,
       visualStyle: opts.visualStyle,
       openingHeight: opts.openingHeight,
       bobAmp: opts.bobAmp,

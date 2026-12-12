@@ -1,3 +1,5 @@
+import { MIND_SKY } from './mind.glsl';
+
 export const SKY_VERTEX = /* glsl */ `
 varying vec2 vUv;
 void main() {
@@ -187,6 +189,8 @@ vec3 renderEra5Cosmos(vec2 uv) {
   return col;
 }
 
+${MIND_SKY}
+
 // Woven interference fringes. The phase extends through the edges of the frame.
 float epilogueFringes(vec2 p, float t) {
   float phaseA = 35.0 * p.y + 2.4 * sin(p.x * 4.2 + p.y * 1.8 - t) - 0.8 * t;
@@ -248,19 +252,7 @@ void main() {
   else if (uEra < 3.5) col = renderEra3Void(vUv);
   else if (uEra < 4.5) col = renderEra4Retina(vUv);
   else if (uEra < 5.5) col = renderEra5Cosmos(vUv);
-  else {
-    vec3 cosmos = renderEra5Cosmos(vUv);
-    if (uSymBlend > 0.005) {
-      vec3 echoSky = cosmos;
-      if (uSymEra < 1.5) echoSky = renderEra1(vUv);
-      else if (uSymEra < 2.5) echoSky = renderEra2PCB(vUv);
-      else if (uSymEra < 3.5) echoSky = renderEra3Void(vUv);
-      else if (uSymEra < 4.5) echoSky = renderEra4Retina(vUv);
-      cosmos = mix(cosmos, cosmos * 0.45 + echoSky * 0.95, uSymBlend * 0.68);
-    }
-    vec3 retro = renderEra1(vUv) + cosmos * 0.22;
-    col = mix(cosmos, retro, uQuantumRetro * 0.78);
-  }
+  else col = renderMind();
   gl_FragColor = vec4(col, 1.0);
 }
 `;

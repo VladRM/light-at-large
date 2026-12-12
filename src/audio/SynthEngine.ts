@@ -258,7 +258,10 @@ export class SynthEngine {
     const bar = Math.floor(s64 / 16);
 
     // During Ch V Surrender Wall (chronoInfinite), strip percussion so only the transcendent harmonic chord floats!
-    const stripDrums = eraId === 5 && this.chronoInfinite;
+    const beat = stepIndex / 4;
+    const afterimage = eraId === 0;
+    const stripDrums = (eraId === 5 && this.chronoInfinite) ||
+      (afterimage && (beat < 4 || (beat >= 37.5 && beat < 41) || (beat >= 56 && beat < 60) || beat >= 100));
     if (!stripDrums) {
       if (track.kick[s16] > 0) {
         this.playKick(now, track.kick[s16], synthEra);
@@ -269,7 +272,7 @@ export class SynthEngine {
     }
 
     const bass = track.bass[s32];
-    if (bass !== null) {
+    if (bass !== null && !(afterimage && stripDrums)) {
       const f = midiToFreq(bass) * this.pitchFactor;
       this.playBass(now, f, synthEra);
       if (symAll && quantumPhase === 'retro') this.playBass(now, f, 1);
@@ -279,6 +282,11 @@ export class SynthEngine {
     if (lead !== null) {
       const f = midiToFreq(lead) * this.pitchFactor;
       this.playLead(now, f, synthEra);
+      // The reflection answers one beat later, then locks to the lead at the gold ring.
+      if (afterimage && beat >= 24) {
+        const answer = track.lead[(s64 + (beat < 56 ? 60 : 0)) % 64];
+        if (answer !== null) this.playLead(now, midiToFreq(answer + 12) * this.pitchFactor, 0);
+      }
       // Symphony of All Ages: unite the 1974 1-bit phosphor square voice with the ∞ cosmic choir!
       if (symAll) {
         this.playLead(now, quantumPhase === 'retro' ? f : f * 0.5, 1);
@@ -286,11 +294,11 @@ export class SynthEngine {
     }
 
     const arp = track.arp[s16];
-    if (arp !== null && synthEra >= 2) {
+    if (arp !== null && (synthEra >= 2 || (afterimage && beat >= 60 && beat < 100))) {
       this.playArp(now, midiToFreq(arp) * this.pitchFactor, symAll ? 2 : synthEra);
     }
 
-    if (s16 === 0 && synthEra >= 3) {
+    if (s16 === 0 && (synthEra >= 3 || afterimage)) {
       const chord = track.chords[bar];
       if (chord) this.playChord(now, chord, synthEra);
     }
@@ -429,14 +437,14 @@ export class SynthEngine {
     f.frequency.setValueAtTime(era === 1 ? 2400 : era >= 4 ? 5200 : 3400, now);
     f.frequency.exponentialRampToValueAtTime(1100, now + 0.22);
     const g = this.ctx.createGain();
-    const dur = era === 1 ? 0.14 : 0.24;
+    const dur = era === 0 ? 0.86 : era === 1 ? 0.14 : 0.24;
     g.gain.setValueAtTime((era === 1 ? 0.13 : 0.14) / detunes.length, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
     f.connect(g);
     g.connect(this.musicBus);
     for (const d of detunes) {
       const osc = this.ctx.createOscillator();
-      osc.type = era <= 2 ? 'square' : 'sawtooth';
+      osc.type = era === 0 ? 'sine' : era <= 2 ? 'square' : 'sawtooth';
       osc.frequency.setValueAtTime(freq, now);
       osc.detune.value = d;
       osc.connect(f);
@@ -474,7 +482,7 @@ export class SynthEngine {
     g.connect(this.musicBus);
     for (const midi of notes) {
       const osc = this.ctx.createOscillator();
-      osc.type = 'sawtooth';
+      osc.type = era === 0 ? 'triangle' : 'sawtooth';
       osc.frequency.setValueAtTime(midiToFreq(midi) * this.pitchFactor, now);
       osc.detune.value = (Math.random() - 0.5) * 14;
       osc.connect(f);

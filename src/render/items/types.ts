@@ -42,6 +42,8 @@ export interface PortalInfo {
 export interface BuiltItem {
   mesh: THREE.Object3D;
   solidMat?: SolidMat;
+  /** Chapter 0 beveled glass, lit by the nearest voice. */
+  glass?: THREE.ShaderMaterial;
   iris?: RetinaAperture;
   singularity?: VeilSingularity;
   cue?: CueFx;

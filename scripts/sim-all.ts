@@ -9,6 +9,7 @@ import { compileChapter } from '../src/chapters';
 import type { EraId } from '../src/core/types';
 import type { RouteStep } from './routes/types';
 import { formatResult, runSim } from './sim-core';
+import { route as ch0 } from './routes/ch0';
 import { route as ch1 } from './routes/ch1';
 import { route as ch2 } from './routes/ch2';
 import { route as ch3 } from './routes/ch3';
@@ -17,6 +18,7 @@ import { route as ch5 } from './routes/ch5';
 import { route as ch6 } from './routes/ch6';
 
 const ROUTES: [EraId, RouteStep[]][] = [
+  [0, ch0],
   [1, ch1],
   [2, ch2],
   [3, ch3],

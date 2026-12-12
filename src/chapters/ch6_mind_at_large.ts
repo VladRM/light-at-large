@@ -94,11 +94,12 @@ export function buildChapter6(): CompiledChapter {
     () => {
       b.transmit(28.4, 41.2, 'MIND AT LARGE', 'In 1987 I split myself into wave and particle—just to marvel at my own interference.');
       b.transmit(42.2, 55.2, 'MIND AT LARGE', 'In 2024 I wore two faces across dark glass—so one mind could know the warmth of meeting another.');
-      b.transmit(56.4, 67.4, 'MIND AT LARGE', 'Polygons that waited for a gaze; clocks that bowed to stillness—every rule was a game I chose.');
+      b.transmit(57.4, 67.4, 'MIND AT LARGE', 'Polygons that waited for a gaze; clocks that bowed to stillness—every rule was a game I chose.');
 
       b.hint(28.0, 'WAVE FORM — WEAVE CORES & PHASE THROUGH FULL WALLS');
-      b.hint(41.8, 'MIRRORED WAVE — YOUR TWIN FLIES IN THE OPPOSITE PHASE BELOW');
-      b.hint(56.2, 'OBSERVER BRIDGES — PHASE THROUGH BLADES & WALLS MID-LEAP');
+      b.hint(41.8, 'MIRRORED WAVE · HOLD TO RISE, SHIFT TO PHASE BOTH SIDES');
+      b.hint(54.0, 'YOUR REFLECTION BECOMES THE BRIDGES AHEAD');
+      b.hint(58.5, 'OBSERVER BRIDGES · PHASE THROUGH BLADES & WALLS MID-LEAP');
 
       // 6.2a: 1987 Sloped Wave + Bobbing Interference Core + Century Barriers (28..42)
       b.gate(29.0, 'double_slit', 1.25, 4.4, true);
@@ -115,7 +116,7 @@ export function buildChapter6(): CompiledChapter {
       b.gate(42.2, 'mirror_sync', 1.25, 4.8, true, 'up', { twinDelay: 0 });
 
       // Hero-side low caustic knot + Twin-side full 1974 construct -> SHIFT (retro -> cosmic) dissolves twin barrier!
-      b.hazard(45.2, 1.2, 1, { visualStyle: 'caustic_knot' });
+      b.hazard(45.2, 0.48, 1, { visualStyle: 'caustic_knot' });
       b.substrate(45.2, 0, 1.5, 5.4, { mirror: 'bottom', realityMask: 'retro' });
 
       // Upper Hero Cosmic wall + Twin Cosmic barrier -> SHIFT (cosmic -> retro) dissolves BOTH simultaneously!
@@ -127,20 +128,20 @@ export function buildChapter6(): CompiledChapter {
 
       // Collapse cleanly to Particle Form & reunite Echo Twin
       b.gate(54.2, 'observer_gate', 1.2, 5.0, true);
-      b.gate(55.8, 'mirror_end', 1.25, 4.2, true);
+      b.gate(56.8, 'mirror_end', 1.25, 4.2, true);
 
-      // 6.2c: 1998 Observer Materializing Bridges + 2038 Spinning Quantum Clock-Hands (56..68)
-      b.hazard(58.8, 0, 2);
-      b.hazard(60.4, 0, 2);
-      b.hazard(62.0, 0, 2);
-      b.hazard(63.6, 0, 2);
+      // 6.2c: Observer Bridges take their landing heights from the three sampled points of the wave.
+      b.hazard(59.8, 0, 2);
+      b.hazard(61.4, 0, 2);
+      b.hazard(63.0, 0, 2);
+      b.hazard(64.6, 0, 2);
 
-      b.substrate(57.8, 1.4, 6.4, 0.65, { observerMaterialize: true }); // top 2.05
-      b.substrate(59.9, 2.2, 7.6, 0.65, { observerMaterialize: true }); // top 2.85
+      b.substrate(58.8, 1.4, 6.4, 0.65, { observerMaterialize: true, observerBridge: 0 });
+      b.substrate(60.9, 2.2, 7.6, 0.65, { observerMaterialize: true, observerBridge: 1 });
       // Spinning 1974 Quantum Clock-Hand sweeping right over Bridge 2 -> tap SHIFT (retro -> cosmic) mid-leap!
-      b.clockBeam(61.1, 4.4, 5.0, { periodBeats: 4, phaseBeats: 59.1, spinDir: -1, realityMask: 'retro' });
-      b.substrate(62.5, 1.5, 6.8, 0.65, { observerMaterialize: true }); // top 2.15
-      b.substrate(63.7, 2.15, 1.35, 4.6, { realityMask: 'cosmic' }); // tap SHIFT (cosmic -> retro) on Bridge 3!
+      b.clockBeam(62.1, 4.4, 5.0, { periodBeats: 4, phaseBeats: 60.1, spinDir: -1, realityMask: 'retro' });
+      b.substrate(63.5, 1.5, 6.8, 0.65, { observerMaterialize: true, observerBridge: 2 });
+      b.substrate(64.7, 2.15, 1.35, 4.6, { realityMask: 'cosmic' });
     }
   );
 

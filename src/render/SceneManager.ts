@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import type { ChapterFeatures, CompiledChapter, EraId, HeroState, LevelItem, SimEvent } from '../core/types';
 import { getCh6Choreography } from '../core/quantum';
+import { QuantumRails } from './QuantumRails';
+import { ObserverBridges } from './ObserverBridges';
+import { Afterimage } from './Afterimage';
 import { SKY_FRAGMENT, SKY_VERTEX } from './shaders/skyBackdrop.glsl';
 import { INTERFERENCE_FRAGMENT, INTERFERENCE_VERTEX } from './shaders/interference.glsl';
 import { PostPipeline } from './PostPipeline';
@@ -65,6 +68,9 @@ export class SceneManager {
 
   private skyMesh: THREE.Mesh;
   private skyMat: THREE.ShaderMaterial;
+  private afterimage = new Afterimage();
+  private quantumRails = new QuantumRails();
+  private observerBridges = new ObserverBridges();
   private ambient: THREE.AmbientLight;
   private sunLight: THREE.DirectionalLight;
 
@@ -166,6 +172,7 @@ export class SceneManager {
         uVeilXray: { value: 0 },
         uQuantumRetro: { value: 0 },
         uSymEra: { value: 5 },
+        uMind: { value: new THREE.Vector4() },
         uSymBlend: { value: 0 },
         uEpilogue: { value: 0 },
         uEpilogueOpening: { value: 0 },
@@ -175,7 +182,7 @@ export class SceneManager {
       depthWrite: false
     });
     this.skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(180, 105), this.skyMat);
-    this.scene.add(this.skyMesh);
+    this.scene.add(this.skyMesh, this.afterimage.group, this.quantumRails.group, this.observerBridges.group);
 
     this.ambient = new THREE.AmbientLight(0xffffff, 0.72);
     this.sunLight = new THREE.DirectionalLight(0xffffff, 1.3);
@@ -268,6 +275,7 @@ export class SceneManager {
   }
 
   public set reducedMotion(on: boolean) {
+    this.camRig.reducedMotion = on;
     this.portalFx.reducedMotion = on;
     this.epilogueReducedMotion = on;
   }
@@ -424,6 +432,7 @@ export class SceneManager {
   // ---- chapter build ----------------------------------------------------------------------------------
 
   public buildChapter(chapter: CompiledChapter, visualEra: EraId): void {
+    this.observerBridges.buildChapter(chapter);
     // Free the previous chapter's GPU resources (shared caches are flagged with markShared and survive).
     for (const child of [...this.chapterGroup.children]) {
       this.chapterGroup.remove(child);
@@ -523,7 +532,9 @@ export class SceneManager {
     const inEpilogueWorld = f.epilogue || (fu !== undefined && fu >= 0.55);
     this.epiloguePixel.visible = inEpilogueWorld;
     this.chapterGroup.visible = !inEpilogueWorld;
+    this.quantumRails.group.visible = !inEpilogueWorld && f.visualEra === 6;
     if (inEpilogueWorld) {
+      this.observerBridges.group.visible = false;
       const pullback = fu !== undefined ? Math.max(0, Math.min(1, (fu - 0.55) / 0.45)) : 1;
       const pinpoint = fu !== undefined ? Math.max(0, 1 - Math.max(0, Math.min(1, (fu - 0.55) / 0.12))) : 0;
       const crtPhase = fu !== undefined ? Math.max(0, Math.min(1, (fu - 0.56) / 0.26)) : 0;
@@ -542,6 +553,7 @@ export class SceneManager {
 
     // 1. Dynamic Item Updates (first so Gargantua pull/escape/core state is current for HeroVisual & CameraRig)
     this.updateItems(f);
+    this.observerBridges.update(f, this.reducedMotion);
 
     // 2. Hero: Particle Square OR Uncollapsed Wave Ribbon (+ Gargantua tug / spaghettification / relativistic escape)
     const singHero = this.itemOut.hasSingularity
@@ -584,7 +596,16 @@ export class SceneManager {
     this.camera.getWorldDirection(camDir);
     this.skyMesh.position.copy(this.camera.position).addScaledVector(camDir, 95);
     this.skyMesh.quaternion.copy(this.camera.quaternion);
-    this.skyMesh.scale.set(2.2, 2.2, 1);
+    this.afterimage.group.visible = f.chapter.meta.id === 0;
+    this.skyMesh.material = visualEra === 0 ? this.afterimage.sky : this.skyMat;
+    if (f.chapter.meta.id === 0) {
+      this.skyMesh.scale.setScalar(Math.max(2.2, 0.65 * this.camera.aspect) / this.camera.zoom);
+      this.afterimage.update(f, this.camera, this.canvas, this.reducedMotion);
+    } else if (visualEra === 6) {
+      this.skyMesh.scale.setScalar(Math.max(2.2, this.camera.aspect) / this.camera.zoom);
+    } else {
+      this.skyMesh.scale.set(2.2, 2.2, 1);
+    }
 
     this.skyMat.uniforms.uTime.value = time;
     this.skyMat.uniforms.uVeilTime.value = this.features.veil ? hero.veilTime : time;
@@ -614,6 +635,19 @@ export class SceneManager {
     this.skyMat.uniforms.uQuantumRetro.value = this.quantumRetroBlend;
     this.skyMat.uniforms.uSymEra.value = ch6 ? ch6.symEra : 5;
     this.skyMat.uniforms.uSymBlend.value = ch6 ? ch6.symBlend : 0;
+
+    if (visualEra === 6) {
+      const motionTime = this.reducedMotion ? 0 : f.musicTime;
+      const ramp = THREE.MathUtils.smoothstep;
+      this.quantumRails.update(
+        hero.x, hero.y, motionTime, this.quantumRetroBlend, this.camRig.mirrorBlend,
+        ramp(beats, 68.3, 69.5) * (1 - ramp(beats, 92.4, 94)),
+        ramp(beats, 28, 29) * (1 - ramp(beats, 53.8, 54.2)),
+        1 - ramp(fu ?? 0, 0, 0.17)
+      );
+      this.skyMat.uniforms.uTime.value = motionTime;
+      this.skyMat.uniforms.uBass.value = this.reducedMotion ? 0 : spectrum.bass;
+    }
 
     // 6. Environment, Dissolving Veil Iris & Particles
     this.env.update(
@@ -666,7 +700,7 @@ export class SceneManager {
     // Colossal 42u Nested-Era OriginCathedral looming at the end of Chapter VI!
     this.cathedral.update(
       this.features.quantumPhase && (beats >= 91 || fu !== undefined),
-      time,
+      this.reducedMotion ? 0 : time,
       beats,
       spectrum.bass,
       fAlign,
@@ -679,15 +713,18 @@ export class SceneManager {
     // 7. Ch VI Living 50/50 Quantum Rift & Expanding Circular Wavefront
     // During the live Grand Finale Stages 1 & 2, the 50/50 rift converges dead-center and dissolves into pure Cosmos!
     const quantum = this.features.quantumPhase;
-    const riftGlow = fu !== undefined ? Math.max(0, 1 - fAlign * 1.2) : ch6?.centerSplit ? 1.1 : 0.85;
+    const riftGlow = (ch6?.centerSplit ? 1.1 : 0.85) * (1 - THREE.MathUtils.smoothstep(beats, 105, 110));
+    const drift = this.reducedMotion ? 0 : 1;
     const targetSplit = quantum
       ? fu !== undefined
         ? 0.5 * (1 - fAlign)
         : ch6?.centerSplit
-          ? 0.5 + (hero.quantumPhase === 'retro' ? 0.025 : -0.025) + Math.sin(time * 2.4) * 0.016
-          : (hero.quantumPhase === 'retro' ? 0.85 : 0.15) + Math.sin(time * 2.2) * 0.018
+          ? 0.5 + (hero.quantumPhase === 'retro' ? 0.025 : -0.025) + drift * Math.sin(time * 2.4) * 0.016
+          : (hero.quantumPhase === 'retro' ? 0.85 : 0.15) + drift * Math.sin(time * 2.2) * 0.018
       : 0;
     this.riftSplitX += (targetSplit - this.riftSplitX) * Math.min(1, dt * 10);
+
+    this.skyMat.uniforms.uMind.value.set(this.canvas.width, this.canvas.height, beats, this.riftSplitX);
 
     let waveRadius = 0;
     let waveStrength = 0;
@@ -741,7 +778,7 @@ export class SceneManager {
     }
 
     this.post.render(this.scene, this.camera, {
-      time,
+      time: visualEra === 6 && this.reducedMotion ? 0 : time,
       era: visualEra,
       bass: spectrum.bass,
       progress,
@@ -758,8 +795,8 @@ export class SceneManager {
       quantumWaveX: this.quantumWaveOriginX,
       quantumWaveY: this.quantumWaveOriginY,
       quantumWaveRadius: waveRadius,
-      quantumWaveStrength: waveStrength,
-      quantumLeftEra: ch6 ? ch6.leftSplitEra : 1,
+      quantumWaveStrength: this.reducedMotion ? 0 : waveStrength,
+      quantumLeftEra: ch6 ? 1 + (ch6.leftSplitEra - 1) * Math.min(1, ch6.symBlend / 0.65) : 1,
       quantumRetro: this.quantumRetroBlend,
       quantumRiftGlow: riftGlow,
       quantumWaveToRetro: this.quantumWaveToRetro,

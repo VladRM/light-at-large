@@ -1,6 +1,7 @@
 import './advancedStudio.css';
 import type { EraId, RuntimeSnapshot } from '../core/types';
 import { CHAPTER_CATALOG } from '../chapters';
+import afterimage from './studio/afterimage.jpg';
 import pinhole from './studio/pinhole.webp';
 import duality from './studio/duality.webp';
 import interfaceImage from './studio/interface.webp';
@@ -9,6 +10,7 @@ import veil from './studio/veil.webp';
 import mindAtLarge from './studio/mind-at-large.webp';
 
 const ERA_ART: Record<EraId, { image: string; preset: string }> = {
+  0: { image: afterimage, preset: 'Afterimage' },
   1: { image: pinhole, preset: '1974 CRT' },
   2: { image: duality, preset: '1987 PCB Die' },
   3: { image: interfaceImage, preset: '1998 3D Void' },
@@ -114,7 +116,7 @@ export class AdvancedStudio {
             <label class="studio-select-label" for="studio-override">Gameplay visuals and sound</label>
             <select id="studio-override">
               <option value="">Native era</option>
-              ${chapters.map(({ id }) => `<option value="${id}">${ERA_ART[id].preset}</option>`).join('')}
+              ${chapters.filter(({ id }) => id !== 0).map(({ id }) => `<option value="${id}">${ERA_ART[id].preset}</option>`).join('')}
             </select>
           </fieldset>
         </section>
@@ -152,6 +154,7 @@ export class AdvancedStudio {
     for (const { id, year } of chapters) {
       const button = document.createElement('button');
       button.type = 'button';
+      button.hidden = id === 0;
       button.textContent = year;
       button.setAttribute('aria-label', `${year} · ${chapterTitle(id)}`);
       button.addEventListener('click', () => this.selectEra(id));
@@ -223,6 +226,7 @@ export class AdvancedStudio {
     this.resume.hidden = !canResume;
     this.close.hidden = canResume;
     if (this.dialog.open) return;
+    if (era === 0) this.eraButtons.get(0)!.hidden = false;
     this.selectEra(era);
     this.selectTab(0);
     this.dialog.showModal();

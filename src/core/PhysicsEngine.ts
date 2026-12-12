@@ -39,6 +39,7 @@ import {
   VEIL_CATCHUP_MIN_SPEED
 } from './veil';
 import { assertNever } from './util';
+import { observerBridgeOffset, recordObserverTrace } from './observerBridges';
 
 export { getIrisOpening, IRIS_FORGIVENESS };
 // World geometry now lives in ./constants; re-exported for existing importers.
@@ -58,13 +59,14 @@ export const WAVE_DAMPING = 0.992;
 export const COYOTE_TIME = 0.095;
 export const JUMP_BUFFER_TIME = 0.135;
 
-export function getItemY(item: LevelItem, musicTime: number): number {
-  if (!item.bobAmp) return item.y;
+export function getItemY(item: LevelItem, musicTime: number, trace?: HeroState['observerTrace']): number {
+  if (!item.bobAmp) return item.y + observerBridgeOffset(item, trace);
   return item.y + Math.sin(musicTime * (item.bobFreq ?? 3.2) + (item.bobPhase ?? 0)) * item.bobAmp;
 }
 
 export function createInitialHero(zenMode: boolean): HeroState {
   return {
+    observerTrace: null,
     x: 0,
     y: FLOOR_Y,
     vy: 0,
@@ -133,6 +135,8 @@ export class PhysicsEngine {
     this.lastCollapse = null;
     if (checkpoint) {
       const h = this.hero;
+      const trace = checkpoint.observerTrace;
+      h.observerTrace = trace ? { heights: trace.heights.slice(), observedAt: trace.observedAt } : null;
       h.x = checkpoint.x;
       h.y = checkpoint.y;
       h.vy = checkpoint.vy;
@@ -151,11 +155,12 @@ export class PhysicsEngine {
       h.z = h.targetZ;
       h.mirrorActive = checkpoint.mirrorActive;
       h.twinDelayBeats = checkpoint.twinDelayBeats;
-      h.twinY = 0;
-      h.twinVy = 0;
-      h.twinGrounded = true;
-      h.twinPendingJumps = [];
-      h.mirrorY = twinMirrorY(0);
+      h.twinY = checkpoint.twinY;
+      h.twinVy = checkpoint.twinVy;
+      h.twinGrounded = checkpoint.twinGrounded;
+      h.twinRotation = checkpoint.twinRotation;
+      h.twinPendingJumps = checkpoint.twinPendingJumps.slice();
+      h.mirrorY = twinMirrorY(h.twinY);
       h.quantumPhase = checkpoint.quantumPhase;
       h.quantumGravity = checkpoint.quantumGravity;
       h.chronoEnergy = checkpoint.chronoEnergy;
@@ -168,7 +173,9 @@ export class PhysicsEngine {
 
   public captureCheckpoint(): CheckpointState {
     const h = this.hero;
+    const trace = h.observerTrace;
     return {
+      observerTrace: trace ? { heights: trace.heights.slice(), observedAt: trace.observedAt } : null,
       x: h.x,
       y: h.y,
       vy: h.vy,
@@ -180,6 +187,11 @@ export class PhysicsEngine {
       corridorLane: h.corridorLane,
       mirrorActive: h.mirrorActive,
       twinDelayBeats: h.twinDelayBeats,
+      twinY: h.twinY,
+      twinVy: h.twinVy,
+      twinGrounded: h.twinGrounded,
+      twinRotation: h.twinRotation,
+      twinPendingJumps: h.twinPendingJumps.slice(),
       quantumPhase: h.quantumPhase,
       quantumGravity: h.quantumGravity,
       musicTime: this.musicTime,
@@ -251,6 +263,7 @@ export class PhysicsEngine {
 
     const prevX = h.x;
     const prevY = h.y;
+    const prevTwinY = h.twinY;
     const prevVeilTime = h.veilTime;
     h.x += chapter.meta.baseSpeed * h.speedMultiplier * simDt;
 
@@ -313,6 +326,17 @@ export class PhysicsEngine {
     this.resolveBounds(era, events, wasGrounded);
     this.resolveItems(chapter, prevX, prevY, prevVeilTime, events, wasGrounded);
     if (h.alive) this.updateTwin(dt, simDt, chapter, prevX, events);
+    if (era === 6 && h.alive && h.mirrorActive && h.waveForm) {
+      const trace = h.observerTrace ??= { heights: [], observedAt: null };
+      const beatsPerSecond = chapter.meta.bpm / 60;
+      recordObserverTrace(
+        trace,
+        this.musicTime * beatsPerSecond,
+        (this.musicTime - simDt) * beatsPerSecond,
+        prevTwinY,
+        h.twinY
+      );
+    }
 
     h.mirrorY = twinMirrorY(h.twinY);
 
@@ -730,7 +754,7 @@ export class PhysicsEngine {
       if (outsideBroadphase(item, h.x)) continue;
       if (!this.isItemActive(item)) continue;
 
-      const iy = getItemY(item, this.musicTime);
+      const iy = getItemY(item, this.musicTime, h.observerTrace);
 
       switch (item.kind) {
         case 'qualia': {
@@ -1048,6 +1072,7 @@ export class PhysicsEngine {
         h.vy = Math.max(2.0, h.vy * 0.35);
         break;
       case 'observer_gate':
+        if (h.observerTrace && h.observerTrace.observedAt === null) h.observerTrace.observedAt = this.musicTime;
         h.waveForm = false;
         h.rotation = 0;
         break;

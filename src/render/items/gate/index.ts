@@ -47,7 +47,8 @@ function updateGate(v: ItemVisual, f: ItemFrameContext): void {
       for (const child of d.children) {
         if (child.userData.isSpinRing) {
           const speed = (child.userData.spinSpeed as number) ?? 1.4;
-          child.rotation.z = time * speed;
+          const clock = f.visualEra === 0 ? (f.reducedMotion ? 0 : f.musicTime) : time;
+          child.rotation.z = clock * speed;
         }
       }
     }

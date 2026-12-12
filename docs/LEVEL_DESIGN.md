@@ -288,22 +288,21 @@
 ### Core Mechanics & Visual / Audio Systems
 
 1. **Living 50/50 Quantum Rift & Expanding Circular Wavefront (`src/core/quantum.ts`, `postComposite.glsl.ts`, `SceneManager.ts`)**:
-   - Stateless, seek-safe choreography (`getCh6Choreography(beat)`) drives the crackling vertical Quantum Rift seam (`uRiftSplitX` + dual-tone green/cyan plasma edge) and multi-era post-shader (`shadeEraByIndex`).
-   - Opens directly in a **50/50 Split-Screen Rift** (`beats 0–8.2`: 1974 CRT left | ∞ Cosmos right), sweeps to `0.15` / `0.85` during Phases 6.1–6.2 so full-viewport phase flips read decisively, then locks back into a **Living 50/50 Split-Screen Rift** across Phases 6.3–6.4 (`beats 64–107.2`), cycling historical era shaders (`1987 Chip → 1998 3dfx → 2024 Retina → 1974 CRT`) on the left half across the musical downbeats.
-   - Every `SHIFT` tap radiates an **expanding circular Quantum Wavefront** (`uQuantumWave`) outward from the hero's projected screen position with radial spacetime distortion and phosphor-green / electric-cyan shockwave rings.
-2. **Dual-Reality Architecture & Silhouette Cues (`substrate.ts`, `ItemLayer.ts`, `HeroVisual.ts`)**:
-   - `realityMask: 'cosmic'` (Cyan + vertical starlight core vein) and `'retro'` (1974 Green + horizontal CRT scan-bars) items smoothly transition (`0.96` solid ↔ `0.11` ghost mist) on `SHIFT`, so solid vs. mist and Cosmic vs. 1974 remain unmistakable even across the monochrome 1974 side of the 50/50 split.
-   - The Hero shifts crisply between radiant `∞ Cosmic` cyan-white and `1974 P31` phosphor green (body, wire, point light, and Wave Ribbon).
-3. **Dual-Polarity Echo Twin (`TwinRenderer.ts`)**:
-   - During Phase 6.2c (`mirror_sync`), the dark cosmic floor melts into translucent obsidian glass and the Echo Twin shines in the **opposite Quantum Reality** across the glass (hero Cosmic Cyan ↔ twin 1974 Phosphor Green; tapping `SHIFT` swaps both colors and dissolves both sides of a dual-polarity wall pair simultaneously).
-4. **Cosmic Mindscape 3D Backdrop & Poly-Era Sky (`EnvironmentFactory.ts`, `skyBackdrop.glsl.ts`)**:
-   - Low-luminance landmarks from prior eras weave smoothly into deep parallax (`1987` PCB sky traces in 6.2a, `1998` rotating wireframe geodesic in 6.2b, `2024` golden-rose retinal iris rings in 6.2c), uniting all together with starlight filaments during Phase 6.3–6.4.
+   - The rift opens at the center, follows the player's phase from beat 8.2, and returns to the center at 68. The left side cycles through 1987, 1998, 2024 and 1974. The thin green and cyan filaments fade over beats 105–110 to clear the final aperture.
+   - Each Shift sends a circular wavefront outward from the hero. The HUD pairs a square or circle with the phase color and shows the direction of gravity.
+2. **Dual-Reality Architecture** (`substrate.ts`, `QuantumRails.ts`, `relay.ts`)
+   - Cyan prisms and green scan bars share their markings with the corresponding relays. Inactive relays retain a hollow outline. During gravity, the green floor and cyan ceiling brighten in turn to indicate the landing surface.
+3. **Echo Twin** (`TwinRenderer.ts`)
+   - During the mirrored duet, the camera widens and the floor turns to glass. The twin wears the complementary color. Both paths use the player's selected phase for collisions.
+4. **Cosmic Mindscape** (`mind.glsl.ts`, `EnvironmentFactory.ts`)
+   - The pinhole changes shape on Shift. Circuit traces arrive at beat 28, the rose iris doubles at 42, the geodesic returns at 57, and an infinity loop opens at 68. Star trails draw the eye toward the cathedral during Overclock.
+   - See the [transition review and gameplay changes](CHAPTER_6_REVIEW.md) for the timing of each handoff.
 5. **True 6-Era Polyphonic Symphony & 4-Stage Cathedral Finale Sound Design (`SynthEngine.ts`, `SfxEngine.ts`)**:
    - Phases 6.1–6.2 snap audio hardware cleanly between `∞ Cosmic` synth and raw `1974` 1-bit square wave on every `SHIFT` tap.
-   - From `beat 64` onward (`isSymphony`), all six eras unite polyphonically (cosmic kick + 1974 square punch, 1987 chip arpeggio, driving breakbeat snare, lush chords, and soaring cosmic + 1974 dual-octave lead).
+   - From `beat 68` onward (`isSymphony`), all six eras unite polyphonically (cosmic kick + 1974 square punch, 1987 chip arpeggio, driving breakbeat snare, lush chords, and soaring cosmic + 1974 dual-octave lead).
    - Crossing the Origin Aperture triggers `SfxEngine.playFinaleStage`: a monumental sub-bass drop + rising alignment fifths (`'align'`), an accelerating Reverse Big Bang vacuum sweep cutting to total breathless silence (`'implode'`), one lone stark `1974` 1-bit square ping ringing in silence (`'ping'`), and a cathedral-scale `6.8 s` **D-Major 9th warm choir resolution** (`'awaken'` — the first and only Major resolution in the entire game!).
 6. **Monumental Grand Finale — *"The Observer Wakes Up"* (`OriginCathedral.ts`, `postComposite.glsl.ts`, `skyBackdrop.glsl.ts`, `main.ts`)**:
-   - **Looming Horizon Monument (`beats 85 – 107.2`)**: A colossal **42-unit Nested-Era Origin Cathedral** rises across deep space ahead of Phase 6.4 (`1974` Phosphor Square, `1987` Gold PCB Ring, `1998` Cyan Octagonal Tesseract, `2024` Golden-Rose Retinal Iris, `2038` Celestial Astrolabe, custom-GLSL Singularity Mandala core, and 96 era-colored light streaks).
+   - **Looming Horizon Monument (`beats 91–102`)**: A colossal **42-unit Nested-Era Origin Cathedral** rises across deep space ahead of Phase 6.4 (`1974` Phosphor Square, `1987` Gold PCB Ring, `1998` Cyan Octagonal Tesseract, `2024` Golden-Rose Retinal Iris, `2038` Celestial Astrolabe, custom-GLSL Singularity Mandala core, and 96 era-colored light streaks).
    - **Zero-Cut Live `8.6 s` Cinematic (`UiState 'finale'`, `3.4 s` in reduced motion)**:
      - **Stage 1 (`0.0 – 2.1 s`, Prismatic Alignment)**: HUD hides cleanly; camera swings face-on into the 42u Cathedral (`FOV 54 → 78°`); all 5 colossal rings snap dead-flat and detonate outward in a full-screen chromatic **Supernova Shockwave** (`uFinaleFx.x`).
      - **Stage 2 (`2.1 – 4.7 s`, Reverse Big Bang)**: All 5 rings, 96 light streaks, and a full-screen radial **Implosion Vacuum** (`uFinaleFx.y`) violently collapse the entire 3D universe into pure pitch-black void around a single blazing pinpoint (`uFinaleFx.w`), followed by breathless silence and one stark 1974 1-bit ping.
@@ -322,8 +321,8 @@
 - **Intent**: True mechanical mashups of 1987, 2024, 1998, and 2038 — every era weaponized with Quantum Phase.
 - **Key Beats**:
   1. **6.2a — 1987 Sloped Wave + Bobbing Interference Core (`28 – 42`)**: Elevated Double-Slit (`29.0`) → lower wave channel (`31.6`) → full-height 1974 wall (`34.2`) + bobbing caustic core (`35.8`) → high wave channel (`37.6`) with **Qualia #2** (`38.0, y = 4.9`) → full-height Cosmic wall (`39.6`).
-  2. **6.2b — 2024 Quantum Mirrored Wave Duet & Retinal Eye (`42 – 56`)**: Soar in Wave Form straight through elevated `mirror_sync` (`42.2`, `twinDelay: 0`) into **Double-Helix Mirrored Wave Flight** (Hero & opposite-reality Echo Twin across obsidian glass) → Hero caustic knot + Twin 1974 construct (`45.2`, `SHIFT` → `cosmic`) → Dual-side Cosmic walls (`48.4`, `SHIFT` → `retro`) → **Breathing Retinal Iris** (`51.8`) → elevated Photon Detector (`54.2`) & `mirror_end` (`55.8`).
-  3. **6.2c — 1998 Observer Bridges + 2038 Quantum Clock-Hand (`56 – 68`)**: Three rising `observerMaterialize` bridges (`57.8, 59.9, 62.5`) over floor spikes guarded by a spinning **1974 Quantum Clock-Hand** (`61.1`, `SHIFT` → `cosmic` mid-leap) and a Cosmic construct wall atop Bridge 3 (`63.7`, `SHIFT` → `retro`).
+  2. **6.2b — 2024 Mirrored Wave and Retinal Eye (42–57)**. The elevated mirror at beat 42.2 pairs the hero and twin. At 45.2, rise over the low knot and Shift through the twin wall. Phase through both Cosmic walls at 48.4, cross the iris at 51.8, and enter the detector at 54.2. The twin jump clears the mirror exit at 56.8.
+  3. **6.2c — Observer Bridges and Quantum Clock-Hand (57–68)**. The detector freezes the reflected wave into three platforms at beats 58.8, 60.9 and 63.5. Their tops vary by up to 0.3 units based on the wave at beats 45, 48 and 51. Shift to Cosmic for the blade at 62.1 and back to 1974 for the wall at 64.7.
 
 ### Phase 6.3 — `SYMPHONY OF ALL AGES` · Beats `68 – 94`
 - **Intent**: **Quantum Gravity Superposition** inside the Living 50/50 Rift (cycling `1987 → 1998 → 2024 → 1974` while all 6 synths unite!) — `1974 = Floor Gravity ↓` (glowing green floor rail), `∞ Cosmic = Ceiling Gravity ↑` (glowing cyan ceiling rail); every tap of `SHIFT` flips BOTH reality AND gravity!
@@ -340,3 +339,19 @@
   1. `95.2`: Elevated `overclock` (`1.24×` speed surge).
   2. `98.4 → 100.4 → 102.2 → 104.4`: High Capacitor sky launch → **1974 Green Relay 1** (`100.4`) → **mid-air `SHIFT` (`retro → cosmic`)** → **Cosmic Cyan Relay 2** (`102.2`) → elevated Starlight Runway (`104.4, y = 2.55, w = 11.8`) over floor spikes.
   3. `109.8 / 110.6`: Final Spinning Cosmic Clock-Hand & full-height Cosmic Curtain (`SHIFT` → `retro`) → **Origin Aperture** (`115.0`, framed by the 42u `OriginCathedral`) → zero-cut `8.6 s` Grand Finale → Cosmic Eye Nebula Epilogue.
+
+---
+
+## Hidden Chapter 0 — THE AFTERIMAGE
+
+Between two frames of the 1974 CRT, the beam returns to the start of the screen. The blank interval contains an ocean that remembers the player's jumps.
+
+Press `0` or activate the signal readout on the title screen. The chapter appears as `00` in Advanced Studio for the rest of the session once discovered. The regular walk still begins at Chapter I.
+
+- **Exposure, beats 0–22.** The rose ring starts recording ground jumps. At 120 BPM the echo delay is 960 physics ticks. The optional jump on beat 16 can earn two Qualia, one now and one on playback.
+- **Second Voice, beats 22–38.** The lower sky repeats the first phrase. Each dotted arc shows an actual queued takeoff. Answer one beat later on the upper rail. Both recorded phrases use flat ground so the twin can reproduce the player's timing exactly.
+- **Undertow, beats 38–60.** The camera rolls during a rest. The second phrase plays above the player while the live part descends a staircase. The gold gate clears the queue and restores simultaneous jumps. Reduced motion keeps the camera upright.
+- **Zero Delay, beats 60–88.** Shared jumps lead to a double slit. Hold to lift both waves away from the glass, then release to bring them together. The final Qualia sits beneath the horizon.
+- **Standing Wave, beats 88–104.** Four more bars of shared flight bring the run to 52 seconds. Let the waves settle between the alternating lenses. The second crest climbs higher, the third takes a short pulse, and the last rise carries both voices into the exit.
+
+Run `npm run sim -- 0` for the reference route or open `?era=0&autoplay=1` for a live preview. Use `?interlude=0` for the playable introduction.

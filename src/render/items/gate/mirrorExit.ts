@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { glassPrism } from '../afterimageGlass';
+import { portalCurrent } from './afterimagePortal';
 import type { LevelItem } from '../../../core/types';
 
 /**
@@ -9,7 +11,7 @@ import type { LevelItem } from '../../../core/types';
  * Visual only: the exit hitbox is still the upper aperture (item.y .. item.y + item.h).
  * Local frame: origin = upper ring centre (world y = ringCenterY); the glass is at local y = -ringCenterY.
  */
-export function buildMirrorExitPortal(grp: THREE.Group, item: LevelItem, ringCenterY: number, ringTall: number): void {
+export function buildMirrorExitPortal(grp: THREE.Group, item: LevelItem, ringCenterY: number, ringTall: number, afterimage = false): void {
   const glassY = -ringCenterY;
   const fields: THREE.MeshBasicMaterial[] = [];
   const ripples: THREE.Mesh[] = [];
@@ -65,11 +67,20 @@ export function buildMirrorExitPortal(grp: THREE.Group, item: LevelItem, ringCen
     ripples.push(ripple);
     for (const o of [bezel, ring, hair, field, ripple]) o.scale.set(0.78, 1.0, 1.0);
     doorway.add(bezel, hair, ring, field, ripple);
+    if (afterimage) {
+      const current = portalCurrent(ringTall * 0.4, ringCol);
+      current.scale.x = 0.78;
+      doorway.add(current);
+    }
     half.add(doorway);
 
     // Emitter pedestal from the glass up to the aperture (the Universal Portal Jump Law look)
     const pedH = item.y;
-    if (pedH > 0.1) {
+    if (afterimage && pedH > 0.1) {
+      const pedestal = glassPrism(1.06, pedH, 0.72, twin);
+      pedestal.position.y = glassY + pedH * 0.5;
+      half.add(pedestal);
+    } else if (pedH > 0.1) {
       const pedGeom = new THREE.BoxGeometry(1.06, pedH, 0.72);
       const ped = new THREE.Mesh(
         pedGeom,

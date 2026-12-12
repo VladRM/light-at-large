@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { quantumPanel } from '../quantumPanel';
+import { glassPrism } from '../afterimageGlass';
+import { portalCurrent } from './afterimagePortal';
 import { BUS_B_Z } from '../../../core/constants';
 import type { LevelItem } from '../../../core/types';
 import { itemLayout } from '../common';
@@ -32,14 +35,14 @@ export function buildDoorwayGate(item: LevelItem, ctx: ItemBuildContext, col: nu
   if (ctx.features.mirrorAtExit && item.gateKind === 'chapter_aperture') {
     // Ch IV exit: the Retinal Horizon as a MIRROR PORTAL spanning both sides of the glass.
     // Gameplay: the twin is still active at the exit, so the aperture must read from both sides in any skin.
-    buildMirrorExitPortal(grp, item, ringCenterY, ringTall);
+    buildMirrorExitPortal(grp, item, ringCenterY, ringTall, era === 0);
     grp.position.set(cx, ringCenterY, zPos);
     return { mesh: grp };
   }
 
   // True 3D portal doorway oriented along the +X travel axis (facing the approaching player, NOT flat toward camera!)
   const doorway = new THREE.Group();
-  doorway.rotation.y = era === 2 ? -Math.PI * 0.36 : -Math.PI * 0.42;
+  doorway.rotation.y = era === 0 || era === 2 || era === 6 ? -Math.PI * 0.36 : -Math.PI * 0.42;
   doorway.userData.isDoorway = true;
 
   if (era === 1) {
@@ -126,6 +129,27 @@ export function buildDoorwayGate(item: LevelItem, ctx: ItemBuildContext, col: nu
     const field = new THREE.Mesh(new THREE.CircleGeometry(ringTall * 0.4, 28), fieldMat);
     field.scale.set(0.78, 1.0, 1.0);
     doorway.add(bezel, innerRing, field);
+  } else if (era === 0) {
+    // Sixteen ticks around the aperture, one for each beat kept by the water.
+    const dial = new THREE.Group();
+    dial.userData.isSpinRing = true;
+    dial.userData.spinSpeed = Math.PI / 4;
+    const r = ringTall * 0.46;
+    glowMat.color.lerp(new THREE.Color(0xffffff), 0.20);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.042, 8, 64), glowMat);
+    dial.add(portalCurrent(r, col));
+    const hair = new THREE.Mesh(new THREE.TorusGeometry(r + 0.26, 0.016, 6, 56), glowMat);
+    const tickMat = new THREE.MeshBasicMaterial({ color: 0xffe6d6 });
+    const tick = new THREE.BoxGeometry(0.045, 0.12, 0.05);
+    for (let i = 0; i < 16; ++i) {
+      const a = i * Math.PI / 8;
+      const mark = new THREE.Mesh(tick, tickMat);
+      mark.position.set(-Math.sin(a) * (r + 0.2), Math.cos(a) * (r + 0.2), 0);
+      mark.rotation.z = a;
+      mark.scale.y = i % 4 === 0 ? 2 : 1;
+      dial.add(mark);
+    }
+    doorway.add(rim, hair, dial);
   } else if (era === 5) {
     // Ch V (2038 Veil): Concentric 3D Cosmic Membrane Aperture
     const outer = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.48, 0.085, 10, 32), glowMat);
@@ -157,6 +181,12 @@ export function buildDoorwayGate(item: LevelItem, ctx: ItemBuildContext, col: nu
     );
     bezel.scale.set(0.78, 1.0, 1.0);
     doorway.add(bezel);
+    const outerWire = new THREE.Mesh(
+      new THREE.TorusGeometry(ringTall * (isOrigin ? 0.58 : 0.54), 0.018, 6, 64),
+      new THREE.MeshBasicMaterial({ color: col })
+    );
+    outerWire.scale.x = 0.78;
+    doorway.add(outerWire);
 
     if (isQGrav) {
       // Quantum Gravity Superposition Gate: Upper ∞ Cosmic Cyan arc + Lower 1974 Green arc + spinning prism!
@@ -199,6 +229,11 @@ export function buildDoorwayGate(item: LevelItem, ctx: ItemBuildContext, col: nu
       );
       dnChev.rotation.z = Math.PI;
       dnChev.position.set(0, -0.22, 0);
+      if (item.gateKind === 'quantum_gravity_off') {
+        upChev.rotation.z = Math.PI;
+        upChev.material.color.setHex(0xffcb76);
+        dnChev.material.color.setHex(0xffcb76);
+      }
       qGlyph.add(upChev, dnChev);
       qGlyph.position.set(0, ringTall * 0.5 + 0.55, 0.3);
       grp.add(qGlyph);
@@ -267,7 +302,7 @@ export function buildDoorwayGate(item: LevelItem, ctx: ItemBuildContext, col: nu
   if (isTwinGate) {
     const glyph = new THREE.Group();
     const dotGeom = new THREE.CircleGeometry(0.15, 18);
-    const youDot = new THREE.Mesh(dotGeom, new THREE.MeshBasicMaterial({ color: 0xffd27a }));
+    const youDot = new THREE.Mesh(dotGeom, new THREE.MeshBasicMaterial({ color: era === 0 ? 0x8fffea : 0xffd27a }));
     const twinDot = new THREE.Mesh(dotGeom, new THREE.MeshBasicMaterial({ color: col === 0xfff0c8 ? 0xffffff : col }));
     const glass = new THREE.Mesh(
       new THREE.PlaneGeometry(1.05, 0.035),
@@ -292,7 +327,11 @@ export function buildDoorwayGate(item: LevelItem, ctx: ItemBuildContext, col: nu
   if (item.requireAperture) {
     const isCeil = item.dir === 'down';
     const pedH = isCeil ? Math.max(0.25, 8.6 - (item.y + item.h)) : item.y;
-    if (pedH > 0.1) {
+    if (era === 0 && pedH > 0.1) {
+      const pedestal = glassPrism(1.06, pedH, 0.72, twinGateDelay > 0);
+      pedestal.position.y = -ringCenterY + pedH * 0.5;
+      grp.add(pedestal);
+    } else if (pedH > 0.1) {
       const pedGeom = new THREE.BoxGeometry(1.06, pedH, 0.72);
       const pedMat =
         era === 1
@@ -304,7 +343,7 @@ export function buildDoorwayGate(item: LevelItem, ctx: ItemBuildContext, col: nu
               roughness: 0.45,
               metalness: 0.4
             });
-      const ped = new THREE.Mesh(pedGeom, pedMat);
+      const ped = new THREE.Mesh(pedGeom, era === 6 ? quantumPanel(1.06, pedH, col) : pedMat);
       ped.position.y = isCeil
         ? (item.y + item.h + pedH * 0.5) - ringCenterY
         : -ringCenterY + pedH * 0.5;

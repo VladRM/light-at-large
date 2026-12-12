@@ -105,6 +105,18 @@ export interface EraTheme {
 export const MIRROR_GLASS_OPACITY = 0.56;
 
 export const ERA_THEMES: Record<EraId, EraTheme> = {
+  0: {
+    palette: { sub: 0x081329, edge: 0x8fffea, haz: 0xff3049, accent: 0x8fffea },
+    hero: { color: 0x074858, emissive: 0x4effd4, emissiveIntensity: 1.15, inner: WHITE, wire: WHITE },
+    lights: { ambient: 0.6, sun: 1.25, hero: 3.5, heroColor: 0x63ffe5 },
+    collapse: { count: 40, color: 0x8fffea },
+    wave: { primary: 0x69ffdf, secondary: 0xafeaff },
+    ceiling: 0x467681,
+    floor: {
+      color: 0x070b1f, edge: 0x7ae2db, overlay: 'grid', overlayColor: 0x68bbff,
+      overlayOpacity: 0.12, glassOpacity: 0.42
+    }
+  },
   1: {
     palette: { sub: WHITE, edge: WHITE, haz: WHITE, accent: WHITE },
     hero: { color: WHITE, emissive: WHITE, emissiveIntensity: 1.0, inner: 0x000000, wire: WHITE },

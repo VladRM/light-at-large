@@ -1,10 +1,15 @@
 import * as THREE from 'three';
+import { quantumPanel } from './quantumPanel';
+import { buildAfterimageGlass } from './afterimageGlass';
+import { BRIDGE_COLORS } from '../ObserverBridges';
+import { bridgeRevealProgress } from '../../core/observerBridges';
 import { CYAN, GOLD, WHITE } from '../theme';
 import type { LevelItem } from '../../core/types';
 import { FLARE_EMISSIVE, FLARE_WIRE, lockInFlare, itemLayout } from './common';
 import type { BuiltItem, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from './types';
 
 function buildSubstrate(item: LevelItem & { kind: 'substrate' }, ctx: ItemBuildContext): BuiltItem {
+  if (ctx.era === 0) return buildAfterimageGlass(item);
   const { cx, cy, zPos, depth } = itemLayout(item, ctx.era);
   const { era, palette: pal, tex } = ctx;
   const grp = new THREE.Group();
@@ -97,10 +102,12 @@ function buildSubstrate(item: LevelItem & { kind: 'substrate' }, ctx: ItemBuildC
       transparent: true,
       opacity: 1
     });
+  } else if (era === 6 && !isRetro && !isCosmic && item.h > 1) {
+    mat = quantumPanel(item.w, item.h, GOLD);
   } else if (era === 6 && !isRetro && !isCosmic) {
     // Ch VI Non-Masked Deck (6.2c Observer Bridges & 6.4 Cathedral Starlight Runway): sculpted obsidian-glass deck!
     mat = new THREE.MeshStandardMaterial({
-      map: item.observerMaterialize ? tex.polyPanel : undefined,
+      map: item.observerMaterialize ? tex.polyPanel : null,
       color: item.observerMaterialize ? 0x101c3a : 0x10132a,
       emissive: item.observerMaterialize ? 0x183c6e : 0x261a4e,
       emissiveIntensity: 0.52,
@@ -254,10 +261,18 @@ function buildSubstrate(item: LevelItem & { kind: 'substrate' }, ctx: ItemBuildC
         grp.add(cap);
       }
     }
+  } else if (era === 6 && item.visualStyle !== 'interference_fringe' && item.h > 1) {
+    const lip = new THREE.Mesh(
+      new THREE.BoxGeometry(item.w + 0.08, 0.12, depth + 0.1),
+      new THREE.MeshBasicMaterial({ color: 0xffe6a1 })
+    );
+    lip.position.y = (item.h * 0.5 - 0.06) * (item.y > 0 ? -1 : 1);
+    grp.add(lip);
   } else if (era === 6 && item.visualStyle !== 'interference_fringe') {
     // Ch VI Sculpted Observer Bridges (6.2c) & Cathedral Starlight Runway (6.4)
     const isObs = Boolean(item.observerMaterialize);
-    const railCol = isObs ? 0x7ef8ff : 0xffe49e;
+    const bridgeColor = item.observerBridge !== undefined ? BRIDGE_COLORS[item.observerBridge] : undefined;
+    const railCol = bridgeColor ?? (isObs ? 0x7ef8ff : 0xffe49e);
     const keelCol = isObs ? 0x3898ff : 0xff66cc;
     const initOp = isObs ? 0.14 : 0.94;
     const railMat = new THREE.MeshBasicMaterial({ color: railCol, transparent: isObs, opacity: initOp });
@@ -288,6 +303,15 @@ function buildSubstrate(item: LevelItem & { kind: 'substrate' }, ctx: ItemBuildC
     }
     if (isObs) {
       grp.userData.obsTrimMats = [railMat, keelMat, ribMat];
+    }
+    if (item.observerBridge !== undefined) {
+      const badge = new THREE.RingGeometry(0.078, 0.147, 4);
+      const count = item.observerBridge + 1;
+      for (let i = 0; i < count; i++) {
+        const diamond = new THREE.Mesh(badge, railMat);
+        diamond.position.set((i - (count - 1) * 0.5) * 0.38, 0, depth * 0.5 + 0.045);
+        grp.add(diamond);
+      }
     }
   }
 
@@ -511,6 +535,13 @@ function buildSubstrate(item: LevelItem & { kind: 'substrate' }, ctx: ItemBuildC
 function updateSubstrate(v: ItemVisual, f: ItemFrameContext): void {
   const it = v.item;
   const { time, hero } = f;
+  if (v.glass) {
+    const u = v.glass.uniforms;
+    u.uTime.value = f.reducedMotion ? 0 : f.musicTime;
+    u.uPulse.value = f.reducedMotion ? 0 : Math.exp(-5 * f.beatPhase);
+    u.uLight.value.set(hero.x + 0.5, it.mirror === 'bottom' ? hero.mirrorY + 0.5 : hero.y + 0.5);
+    return;
+  }
   const busB = f.features.busB;
   // Ch II Parallel Bus depth dimming: Trace A becomes translucent while hero rides Trace B!
   if (busB && it.busLayer === 'a' && v.solidMat && typeof v.solidMat.opacity === 'number') {
@@ -522,13 +553,18 @@ function updateSubstrate(v: ItemVisual, f: ItemFrameContext): void {
   // Ch III OBSERVER PLATFORMS: wireframe outline flares bright white-cyan as it locks into solid 3D geometry!
   if (it.observerMaterialize && v.solidMat && typeof v.solidMat.opacity === 'number') {
     const distAhead = it.x - hero.x;
-    const t = Math.max(0, Math.min(1, 1 - (distAhead - 5.0) / 8.5));
+    const observedAt = hero.observerTrace?.observedAt;
+    const bridgeIndex = it.observerBridge;
+    const hasTrace = bridgeIndex !== undefined && observedAt != null;
+    const t = hasTrace
+      ? f.reducedMotion ? 1 : bridgeRevealProgress(bridgeIndex, (f.musicTime - observedAt) / f.secPerBeat)
+      : Math.max(0, Math.min(1, 1 - (distAhead - 5.0) / 8.5));
     v.solidMat.opacity = 0.06 + t * 0.94;
     for (const child of v.mesh.children) {
       if ((child as THREE.LineSegments).isLineSegments) {
         const lm = (child as THREE.LineSegments).material as THREE.LineBasicMaterial;
         if (t > 0.15 && t < 0.88) lm.color.setHex(0xa8fcff);
-        else if (t >= 0.88) lm.color.setHex(0x00e5ff);
+        else if (t >= 0.88) lm.color.setHex(bridgeIndex === undefined ? 0x00e5ff : BRIDGE_COLORS[bridgeIndex]);
         else lm.color.setHex(0x2884a8);
       }
     }
@@ -549,7 +585,7 @@ function updateSubstrate(v: ItemVisual, f: ItemFrameContext): void {
       ud.obsBaseK = sm.emissiveIntensity;
     }
     let flare = 0;
-    if (t >= 0.88) {
+    if (t >= 0.88 && !f.reducedMotion) {
       if (ud.obsPopStart === undefined) ud.obsPopStart = time;
       flare = lockInFlare(time - ud.obsPopStart);
     } else if (ud.obsPopStart !== undefined) {

@@ -98,26 +98,10 @@ vec3 shade1974CRT(vec2 uv, float bleed) {
   vec3 raw = texture2D(tScene, puv).rgb;
   float lum = dot(raw, vec3(0.299, 0.587, 0.114));
 
-  float q = uEra > 5.5 ? smoothstep(0.13, 0.52, lum) : smoothstep(0.17, 0.29, lum);
+  float q = smoothstep(0.17, 0.29, lum);
   vec3 col = mix(vec3(0.015, 0.045, 0.022), vec3(0.25, 1.0, 0.45), q);
   vec3 halo = sampleGlow(puv, 3.0, 0.25);
   col += vec3(0.12, 0.65, 0.28) * dot(halo, vec3(0.33)) * 0.5;
-
-  // Ch VI Quantum Superposition: preserve spectral Cyan bleed for out-of-phase Cosmic objects (and crimson-amber
-  // glint for dual-reality lethal spikes) on the 1974 CRT half so Cosmic ghosts NEVER read as solid green!
-  if (uEra > 5.5) {
-    float cyanDom =
-      smoothstep(0.03, 0.14, raw.b - raw.r) *
-      smoothstep(-0.04, 0.08, raw.b - raw.g * 0.82);
-    vec3 spectralCyan = vec3(0.14, 0.78, 1.0) * clamp(raw.b * 1.55, 0.0, 0.82);
-    col = mix(col, spectralCyan, cyanDom * 0.9);
-
-    float redDom =
-      smoothstep(0.08, 0.24, raw.r - raw.g) *
-      smoothstep(0.05, 0.22, raw.r - raw.b * 0.85);
-    vec3 dangerGlint = vec3(1.0, 0.24, 0.42) * clamp(raw.r * 1.18, 0.0, 1.0);
-    col = mix(col, dangerGlint, redDom * 0.68);
-  }
 
   float scan = 0.84 + 0.16 * sin(cuv.y * 135.0 * 6.28318);
   col *= scan;
@@ -271,12 +255,39 @@ vec3 apertureFlare(vec2 uv) {
   return col * uLensFlare;
 }
 
-vec3 shadeEraByIndex(vec2 uv, float eraIdx) {
-  if (eraIdx < 1.5) return shade1974CRT(uv, 0.06);
-  if (eraIdx < 2.5) return shade1987Chip(uv);
-  if (eraIdx < 3.5) return shade19983dfx(uv);
-  if (eraIdx < 4.5) return shade2024Retina(uv);
-  return shade2038Cosmos(uv);
+// Keep the two realities in exact registration. Only the phosphor and
+// raster treatment differ across the seam, so a blade never changes position.
+vec3 quantumRift(vec2 uv, float aspect) {
+  vec3 raw = texture2D(tScene,uv).rgb;
+  float y = uv.y;
+  float curve = 0.008*sin(12.0*y+uTime*1.65)+0.003*sin(24.0*y-uTime*2.35);
+  float x = (uv.x-uRiftSplitX)*aspect-curve;
+  float left = 1.0-smoothstep(-0.005,0.005,x);
+  float d = abs(x);
+  float px = 1.0/uResolution.y;
+  float light = max(max(raw.r,raw.g),raw.b);
+  float ink = 1.0-smoothstep(0.12,0.61,light);
+  float crt = 1.0-smoothstep(1.0,2.0,uQuantumMeta.x);
+  float scan = 0.5+0.5*cos(gl_FragCoord.y*2.094);
+  float phosphor = left*(0.46+0.54*crt);
+  float chip = 1.0-smoothstep(0.0,1.0,abs(uQuantumMeta.x-2.0));
+  float wire = 1.0-smoothstep(0.0,1.0,abs(uQuantumMeta.x-3.0));
+  float retina = smoothstep(3.0,4.0,uQuantumMeta.x);
+  vec3 col = raw*(1.0-phosphor*scan*0.19);
+  col = mix(col,vec3(0.23,1.0,0.61)*dot(raw,vec3(0.28,0.64,0.23))*1.36,phosphor*ink*0.48);
+  vec3 raster = floor(col*28.0+0.5)/28.0;
+  col = mix(col,raster,left*chip*0.55);
+  col += left*wire*(bayer4x4(gl_FragCoord.xy)-0.5)/56.0;
+  col += sampleGlow(uv,2.8,0.48)*(mix(0.56,0.32,phosphor)+0.34*retina*left);
+  float glow = uQuantumMeta.z*(0.13+0.87*ink);
+  float strand = x-0.007*sin(y*32.0+uTime*2.8);
+  float strandB = x+0.009*sin(y*32.0+uTime*2.8);
+  vec3 edge = mix(vec3(0.22,0.78,1.0),vec3(0.22,1.0,0.58),left);
+  float bead = pow(0.5+0.5*cos(y*32.0+uTime*2.8),22.0);
+  col += glow*edge*(0.26*exp(-d*38.0)+0.46*exp(-d*180.0));
+  col += glow*edge*(0.54*exp(-abs(strand)*480.0)+0.40*exp(-abs(strandB)*450.0));
+  col += glow*vec3(0.84,0.98,1.0)*(0.72*(1.0-smoothstep(0.0004,px+0.0009,d))+bead*exp(-d*150.0));
+  return col*(1.0-dot(uv-0.5,uv-0.5)*0.45);
 }
 
 void main() {
@@ -318,12 +329,15 @@ void main() {
     float band = floor(uv.y * 28.0);
     float n = hash12(vec2(band, floor(uTime * 30.0)));
     // Ch II: subtle row tear; Ch V & VI (cosmos / mind at large): zero glitch-tearing, pure luminous bloom flash!
-    float tearK = (uEra > 4.5) ? 0.0 : (uEra > 1.5 && uEra < 2.5) ? 0.2 : 1.0;
+    float tearK = (uEra < 0.5 || uEra > 4.5) ? 0.0 : (uEra > 1.5 && uEra < 2.5) ? 0.2 : 1.0;
     if (n > 0.64) uv.x += (n - 0.8) * 0.12 * uFlash * tearK;
   }
 
   vec3 col = vec3(0.0);
-  if (uEra < 1.5) col = shade1974CRT(uv, smoothstep(0.82, 0.99, uProgress));
+  if (uEra < 0.5) {
+    col = texture2D(tScene, uv).rgb + 0.85 * sampleGlow(uv, 4.0, 0.5);
+    col *= 1.0 - 0.48 * dot(uv - 0.5, uv - 0.5);
+  } else if (uEra < 1.5) col = shade1974CRT(uv, smoothstep(0.82, 0.99, uProgress));
   else if (uEra < 2.5) col = shade1987Chip(uv);
   else if (uEra < 3.5) col = shade19983dfx(uv);
   else if (uEra < 4.5) col = shade2024Retina(uv);
@@ -343,30 +357,16 @@ void main() {
       waveRing = band * waveW;
       waveCore = exp(-pow((wd - uQuantumWave.z) / 0.014, 2.0)) * waveW;
       vec2 wdir = wv / max(wd, 0.001);
-      sampleUv = clamp(uv - wdir * vec2(1.0 / aspect, 1.0) * band * 0.018 * waveW, 0.002, 0.998);
+      sampleUv = clamp(uv - wdir * vec2(1.0 / aspect, 1.0) * band * 0.006 * waveW, 0.002, 0.998);
     }
 
-    // Organic multi-band crackling vertical Quantum Rift seam
-    float jag1 = (hash12(vec2(floor(sampleUv.y * 58.0), floor(uTime * 20.0))) - 0.5) * 0.014;
-    float jag2 = sin(sampleUv.y * 22.0 + uTime * 7.5) * 0.0045 * (1.0 + uBass * 0.8);
-    float split = uRiftSplitX + jag1 + jag2;
-
-    vec3 leftCol = shadeEraByIndex(sampleUv, uQuantumMeta.x);
-    vec3 rightCol = shade2038Cosmos(sampleUv);
-    col = sampleUv.x < split ? leftCol : rightCol;
-
-    // Dual-tone plasma seam along the rift: 1974 phosphor green on left, ∞ cosmic cyan on right, blazing white core
-    float rd = abs(sampleUv.x - split);
-    float glowK = uQuantumMeta.z;
-    vec3 seamTint = sampleUv.x < split ? vec3(0.24, 1.0, 0.52) : vec3(0.32, 0.95, 1.0);
-    col += seamTint * exp(-rd * 30.0) * (0.58 + uBass * 0.25) * glowK;
-    col += vec3(0.96, 1.0, 1.0) * exp(-rd * 175.0) * 1.25 * glowK;
+    col = quantumRift(sampleUv,aspect);
 
     // Expanding Quantum Wavefront shockwave ring radiating from the hero
     if (waveW > 0.002) {
       vec3 waveTint = mix(vec3(0.32, 0.96, 1.0), vec3(0.28, 1.0, 0.52), uQuantumMeta.w);
-      col += waveTint * waveRing * 0.95;
-      col += vec3(1.0, 1.0, 0.98) * waveCore * 1.1;
+      col += waveTint * waveRing * 0.37;
+      col += vec3(1.0, 1.0, 0.98) * waveCore * 0.66;
     }
   }
 

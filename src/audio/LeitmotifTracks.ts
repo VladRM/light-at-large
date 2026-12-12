@@ -48,6 +48,17 @@ const CHORDS: (number[] | null)[] = [
 ];
 
 export const LEITMOTIF_TRACKS: Record<EraId, TrackPattern> = {
+  // The return stroke. Leave room between the notes for a second, delayed voice.
+  0: {
+    kick:  [1, 0, 0, 0,  0.6, 0, 0, 0,  0.85, 0, 0, 0,  0.6, 0, 0, 0],
+    snare: [0, 0, 0, 0,  0, 0, 0, 0,  0.6, 0, 0, 0,  0, 0, 0, 0.22],
+    hat:   [0, 0, 0.4, 0,  0, 0, 0.5, 0,  0, 0, 0.4, 0,  0, 0.2, 0.5, 0],
+    bass:  [38, null, null, null, null, null, 45, null, 38, null, null, 50, null, null, 45, null,
+            34, null, null, null, null, null, 41, null, 36, null, null, 48, null, null, 41, null],
+    lead:  LEAD_1974,
+    arp:   [null, 74, null, 81, null, 77, null, 86, null, 81, null, 77, null, 74, null, 69],
+    chords: [[50, 57, 64, 65], [46, 53, 60, 62], [50, 57, 65, 69], [48, 55, 62, 64]]
+  },
   1: {
     kick:  [1, 0, 0, 0,  0, 0, 0, 0,  1, 0, 0, 0,  0, 0, 0, 0],
     snare: [0, 0, 0, 0,  0.55, 0, 0, 0,  0, 0, 0, 0,  0.55, 0, 0, 0],

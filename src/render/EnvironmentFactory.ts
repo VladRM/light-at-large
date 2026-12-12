@@ -389,13 +389,17 @@ export class EnvironmentFactory {
     const oMat = this.floorOverlay.material as THREE.MeshBasicMaterial;
 
     // Gameplay structures follow the chapter (bus B rail, Z-fold corridor guides); backdrops follow the skin.
-    this.floorEdge.visible = !inCorridor3D;
+    // Afterimage and QuantumRails supply their own tracks.
+    const slab = era !== 0 && era !== 6;
+    this.floorEdge.visible = !inCorridor3D && slab;
+    this.floorMesh.visible = this.floorOverlay.visible = slab;
+    this.ceilingEdge.visible = slab;
     this.traceBGroup.visible = features.busB;
     this.corridorGroup.visible = features.corridor3D;
     this.pcbGroup.visible = era === 2;
     this.voidGroup.visible = era === 3 || (ch6 !== null && ch6.geodesicWeight > 0.01);
     this.retinaGroup.visible = era === 4 || (ch6 !== null && ch6.retinaRingsWeight > 0.01);
-    this.cosmosGroup.visible = era >= 5 && veilReveal > 0.005;
+    this.cosmosGroup.visible = era === 5 && veilReveal > 0.005;
 
     const onB = busLayer === 'b';
     if (features.busB) {
@@ -485,11 +489,11 @@ export class EnvironmentFactory {
       this.geodesic.rotation.y = time * 0.25;
       this.geodesic.rotation.x = time * 0.14;
       this.geodesic.scale.setScalar(era === 3 ? 1 : 0.7 + 0.55 * gw);
-      (this.geodesic.material as THREE.MeshBasicMaterial).opacity = era === 3 ? 0.24 : 0.2 * gw;
+      (this.geodesic.material as THREE.MeshBasicMaterial).opacity = era === 3 ? 0.24 : 0.085 * gw;
     }
 
     if (era === 4 || (ch6 && ch6.retinaRingsWeight > 0.01)) {
-      const rw = era === 4 ? 1 : ch6!.retinaRingsWeight;
+      const rw = era === 4 ? 1 : 0.38 * ch6!.retinaRingsWeight;
       this.retinaGroup.position.x = heroX + 6;
       const baseRingOp = [0.22, 0.17, 0.14];
       for (let i = 0; i < this.retinaIrisRings.length; i++) {

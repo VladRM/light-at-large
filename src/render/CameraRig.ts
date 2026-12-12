@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BUS_B_Z } from '../core/constants';
+import { afterimageRoll } from '../chapters/ch0_afterimage';
+import { BUS_B_Z, WORLD_TOP_Y } from '../core/constants';
 import type { ChapterFeatures, EraId } from '../core/types';
 import { getHorizonRollAngle } from '../core/veil';
 import type { ItemFrameOutputs } from './items/types';
@@ -27,6 +28,7 @@ export class CameraRig {
   private corridorK = 0;
   private mirrorK = 0;
   private horizonRoll = 0;
+  public reducedMotion = false;
 
   constructor(camera: THREE.PerspectiveCamera, screen: Pick<ScreenFx, 'shake' | 'fovKick'>) {
     this.camera = camera;
@@ -136,6 +138,7 @@ export class CameraRig {
     collapseWho: CollapseWho = null
   ): void {
     const { dt, time, hero, visualEra, progress } = f;
+    const heroBeat = f.musicTime / (60 / f.chapter.meta.bpm);
     const bass = f.spectrum.bass;
     const pos = this.targetPos;
     const look = this.targetLook;
@@ -205,6 +208,21 @@ export class CameraRig {
         -cathWide * 1.2
       );
       fov = 44 + mEase * 1.5 + symWide * 3.0 + cathWide * 7.0 + bass * 2.0;
+      if (features.quantumPhase) {
+        // Keep both strands in shot during the high crest, then give equal
+        // headroom to the floor and ceiling before the first gravity swap.
+        look.y *= 1 - mEase;
+        fov += mEase * 7;
+        const gravity = smooth01((heroBeat - 67) / 2.5) * (1 - smooth01((heroBeat - 92.4) / 2.8));
+        look.y += (WORLD_TOP_Y / 2 - look.y) * gravity;
+        pos.y += (WORLD_TOP_Y / 2 - pos.y) * gravity;
+      }
+      if (f.chapter.meta.id === 0) {
+        // Reveal both limits of the wave channel and centre the glass as the suns align.
+        const align = smooth01((heroBeat - 56.5) / 11.5);
+        look.y *= 1 - align;
+        fov += align * 8;
+      }
     } else if (features.chrono) {
       // Ch V (THE VEIL): crisp Photon Frame zoom + wider inverted horizon framing + wider Stargate framing in Phase 5.4
       const stargate = smooth01((progress - 0.74) / 0.08);
@@ -305,12 +323,15 @@ export class CameraRig {
 
     // Ch V Phase 5.3 Cosmic Horizon Roll (Option 1B): true 3D camera-up roll driven by veilTime!
     // Holding SHIFT freezes the spinning universe mid-roll; releasing snaps it elastically back.
-    const heroBeat = f.musicTime / (60 / f.chapter.meta.bpm);
     const targetRoll =
       features.chrono && this.corridorK <= 0.001
         ? getHorizonRollAngle(hero.veilTime, heroBeat, f.chapter.meta.bpm)
         : 0;
-    this.horizonRoll += (targetRoll - this.horizonRoll) * Math.min(1, dt * 14);
+    if (f.chapter.meta.id === 0) {
+      this.horizonRoll = this.reducedMotion ? 0 : afterimageRoll(heroBeat);
+    } else {
+      this.horizonRoll += (targetRoll - this.horizonRoll) * Math.min(1, dt * 14);
+    }
     if (Math.abs(this.horizonRoll) > 0.0005) {
       this.camera.up.set(-Math.sin(this.horizonRoll), Math.cos(this.horizonRoll), 0);
     } else {

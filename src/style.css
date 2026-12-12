@@ -1659,15 +1659,117 @@ body,
 
 /* Dev-only ?autoplay=1 marker (src/main.ts). */
 #autoplay-tag {
-  position: fixed;
+  position: absolute;
+  grid-area: 2 / 1;
   top: 8px;
   right: 8px;
-  z-index: 9999;
-  padding: 3px 8px;
-  font: 700 12px monospace;
-  letter-spacing: 2px;
-  color: #000;
-  background: #ffd24a;
-  border-radius: 3px;
+  z-index: 1;
+  padding: 3px 7px;
+  font: 700 10px 'IBM Plex Mono', monospace;
+  letter-spacing: 1.5px;
+  color: #ffda84;
+  background: rgba(8, 13, 21, 0.85);
+  border: 1px solid rgba(255, 218, 132, 0.4);
+  border-radius: 5px;
   pointer-events: none;
+}
+
+/* A dropped digit in the title's signal readout. */
+.title-eyebrow {
+  cursor: pointer;
+  transition: color .35s, border-color .35s;
+}
+.title-eyebrow span { position: relative; }
+.title-eyebrow span::before {
+  position: absolute;
+  content: '0';
+  left: 0;
+  color: #ff91bf;
+  text-shadow: 0 0 9px #ff77bf;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .title-eyebrow span::before { animation: retrace 7s infinite; }
+  @keyframes retrace {
+    0%, 74%, 85%, 100% { opacity: 0; transform: translateY(0); }
+    78%, 81% { opacity: .8; transform: translateY(4px); }
+  }
+}
+.title-eyebrow:is(:hover, :focus-visible) {
+  color: #8fffea;
+  border-color: #8fffea;
+}
+.title-eyebrow:is(:hover, :focus-visible) span { color: transparent; }
+.title-eyebrow:is(:hover, :focus-visible) span::before { opacity: 1; animation: none; }
+
+#hud-root[data-era='0'] :is(.hud-header, .hud-captions) {
+  background: #070a19;
+  border-color: #a3a0ff36;
+}
+#hud-root[data-era='0'] .hud-pill {
+  border-color: #8fffea36;
+  color: #cefff8;
+  background: #0e1327;
+}
+#hud-root[data-era='0'] .progress-fill { background: linear-gradient(90deg, #ff93bd, #8fffea); }
+.echo-score {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font: 500 11px 'IBM Plex Mono', monospace;
+  letter-spacing: .14em;
+  color: #ffaccc;
+}
+.echo-score span {
+  position: relative;
+  width: min(32vw, 224px);
+  height: 7px;
+  background: repeating-linear-gradient(to right, #f8cbff5c 0 1px, transparent 1px 6.25%);
+  border-inline: 1px solid #ffaccc;
+}
+.echo-score i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  transform: translateX(-50%) rotate(45deg);
+  background: #ff9dcc;
+  box-shadow: 0 0 8px #ff68a6;
+}
+.passage[data-from='0'] { --q-size: 3.2; --qs-b: .61; }
+.passage[data-from='0'] .pass-tele { color: #ffaccc; }
+
+/* The phase readout stays in the same order as the two sides of the rift. */
+#hud-root[data-era='6'] .progress-fill {
+  background: linear-gradient(90deg, #6cff9b, #5ef2ff);
+}
+
+#hud-root[data-era='6'] .progress-meta {
+  letter-spacing: 0.04em;
+  gap: 6px;
+}
+
+.phase-switch {
+  display: flex;
+  align-items: center;
+  gap: clamp(5px, 1.1vw, 14px);
+  color: #b7c8dc;
+  font: 700 clamp(9px, 1.1vw, 12px) 'IBM Plex Mono', monospace;
+  letter-spacing: 0.05em;
+}
+
+.phase-switch b {
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  opacity: 0.68;
+}
+
+.phase-switch .retro { color: #6cff9b; }
+.phase-switch .cosmic { color: #71edff; }
+
+.phase-switch b[aria-current='true'] {
+  opacity: 1;
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  text-shadow: 0 0 9px currentColor;
 }

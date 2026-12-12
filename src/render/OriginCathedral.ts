@@ -32,9 +32,9 @@ void main() {
   float ang = atan(p.y, p.x);
 
   // Swirling photonic rays converging on the Origin Pinhole
-  float rays1 = pow(0.5 + 0.5 * sin(ang * 12.0 - uTime * (1.8 + uAlign * 4.5) + r * 5.0), 4.0);
-  float rays2 = pow(0.5 + 0.5 * sin(ang * 24.0 + uTime * (1.2 + uAlign * 3.0) - r * 8.0), 6.0);
-  float radialFade = exp(-r * 2.4) * smoothstep(1.0, 0.12, r);
+  float rays1 = pow(0.5 + 0.5 * sin(ang * 12.0 - uTime * 1.8 - uAlign * 4.5 + r * 5.0), 4.0);
+  float rays2 = pow(0.5 + 0.5 * sin(ang * 24.0 + uTime * 1.2 + uAlign * 3.0 - r * 8.0), 6.0);
+  float radialFade = exp(-r * 2.4) * (1.0 - smoothstep(0.12, 1.0, r));
 
   // Prismatic 5-era harmonic corona (1974 green -> 1987 gold -> 1998 cyan -> 2024 rose -> 2038 white)
   vec3 c1974 = vec3(0.24, 1.0, 0.48);
@@ -50,8 +50,10 @@ void main() {
   prism = mix(prism, vec3(0.95, 0.98, 1.0), uAlign * 0.65);
 
   // Concentric diffraction halos
-  float ringA = exp(-pow((r - (0.28 + 0.03 * sin(uTime * 2.4))) / 0.045, 2.0));
-  float ringB = exp(-pow((r - 0.54) / 0.035, 2.0));
+  float dA = (r - (0.28 + 0.03 * sin(uTime * 2.4))) / 0.045;
+  float dB = (r - 0.54) / 0.035;
+  float ringA = exp(-dA * dA);
+  float ringB = exp(-dB * dB);
   float pinholeGlow = exp(-r * (6.2 - uAlign * 2.4));
   float pinpoint = exp(-r * 22.0) * (1.3 + uAlign * 1.4 + uImplode * 2.5);
 
@@ -66,6 +68,9 @@ void main() {
   float sqDist = max(abs(p.x), abs(p.y));
   float sqRim = exp(-abs(sqDist - 0.095) * 48.0) * (1.0 - uImplode * 0.85);
   col += c1974 * sqRim * (0.85 + uAlign * 0.6);
+  // Keep the aperture legible until the supernova.
+  vec3 exposed = col / (1.0 + 1.15 * max(col.r, max(col.g, col.b)));
+  col = mix(exposed, col, smoothstep(0.94, 1.0, uAlign));
 
   float alpha = clamp((radialFade * 1.2 + ringA * 0.7 + ringB * 0.45 + pinholeGlow + pinpoint) * uReveal, 0.0, 1.0);
   if (alpha < 0.004) discard;
@@ -293,7 +298,8 @@ export class OriginCathedral {
     // 5 Era Rings: counter-rotate majestically on tilted planes, SNAP flat on alignment, then IMPLODE!
     const tiltDamp = 1 - smooth01(finaleAlign);
     const collapseScale = Math.max(0.002, (1 + finaleBlast * 0.42) * (1 - smooth01(finaleImplode) * 0.996));
-    const spinAccel = 1 + finaleAlign * 2.4 + finaleImplode * 6.5;
+    // Apply the flourish as an angle so its speed is independent of session length.
+    const spinOffset = finaleAlign * 0.85 + finaleImplode * 2.2;
 
     const ringSpecs = [
       { dir: 1, spd: 0.34, tx: 0.14, ty: -0.22 },
@@ -314,7 +320,7 @@ export class OriginCathedral {
         (1 + bass * (0.025 + i * 0.006) + finaleBlast * (0.28 + i * 0.09)) *
         Math.max(0.002, 1 - ringImplode * 0.998);
       r.scale.setScalar(Math.max(0.001, rScale));
-      r.rotation.z = time * sp.spd * sp.dir * spinAccel + i * 0.6;
+      r.rotation.z = (time * sp.spd + spinOffset) * sp.dir + i * 0.6;
       r.rotation.x = Math.sin(time * 0.35 + i * 1.1) * sp.tx * tiltDamp;
       r.rotation.y = Math.cos(time * 0.28 + i * 0.9) * sp.ty * tiltDamp;
     }
@@ -329,7 +335,7 @@ export class OriginCathedral {
     for (let i = 0; i < this.streaks.length; i++) {
       const s = this.streaks[i];
       const swirl = finaleImplode * (4.5 + (i % 5) * 1.2);
-      const ang = s.baseAngle + time * s.speed * (1 + finaleAlign * 1.8) + swirl;
+      const ang = s.baseAngle + time * s.speed + finaleAlign * 0.9 + swirl;
       const rad =
         s.baseRadius *
         reveal *

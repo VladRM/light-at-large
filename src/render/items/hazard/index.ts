@@ -45,7 +45,45 @@ function buildHazard(item: LevelItem & { kind: 'hazard' }, ctx: ItemBuildContext
 
   const grp = new THREE.Group();
 
-  if (era === 2 && !isRetro && !isCosmic) {
+  if (era === 0) {
+    // Shards erupt from a crack in the glass. One tall, white-hot point between two ruby facets.
+    const shard = new THREE.ConeGeometry(0.29, 1, 4);
+    const ruby = new THREE.ShaderMaterial({
+      vertexShader: /* glsl */ `
+        varying vec3 vLocal;
+        void main() {
+          vLocal = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec3 vLocal;
+        void main() {
+          float h = vLocal.y + 0.5;
+          float x = vLocal.x / max(0.001,0.29*(1.0-h));
+          vec3 ruby = mix(vec3(0.57,0.025,0.17),vec3(1.0,0.085,0.17),step(0.0,x));
+          float glint = abs(h-0.18-abs(x)*0.38);
+          ruby *= 0.72+0.29*step(0.18+abs(x)*0.38,h);
+          ruby += vec3(0.95,0.34,0.12)*(0.32*exp(-glint*15.0)+0.48*pow(h,2.0));
+          ruby += vec3(1.0,0.86,0.60)*smoothstep(0.65,1.0,h);
+          gl_FragColor = vec4(ruby,1.0);
+        }
+      `
+    });
+    const edges = new THREE.EdgesGeometry(shard);
+    const hot = new THREE.LineBasicMaterial({ color: 0xffae88 });
+    for (const side of [-1, 0, 1]) {
+      const fin = new THREE.Mesh(shard, ruby);
+      fin.add(new THREE.LineSegments(edges, hot));
+      fin.rotation.z = -side * 0.46;
+      if (side) fin.scale.set(0.62, 0.68, 0.72);
+      fin.position.set(0.26 * side, side ? -0.17 : 0, side ? -0.04 : 0.1);
+      grp.add(fin);
+    }
+    const fault = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.08, 0.76), new THREE.MeshBasicMaterial({ color: 0xff6379 }));
+    fault.position.y = -0.46;
+    grp.add(fault);
+  } else if (era === 2 && !isRetro && !isCosmic) {
     // Ch II (1987 Microchip Die): Twin-Prong IC Short-Circuit Spark Gap (|⚡| silhouette, zero triangle cone!)
     const baseMat = new THREE.MeshStandardMaterial({
       color: 0x16222c,

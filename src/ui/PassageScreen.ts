@@ -40,6 +40,7 @@ type TeleVoice = 'type' | 'latch' | 'dither' | 'stars';
 type HeadVoice = 'type' | 'stars' | 'fade';
 
 const ERA_VOICE: Record<EraId, { tele: TeleVoice; charSec: number; head: HeadVoice; upperLog: boolean }> = {
+  0: { tele: 'stars', charSec: 0, head: 'stars', upperLog: true },
   1: { tele: 'type', charSec: 0.03, head: 'type', upperLog: true },
   2: { tele: 'latch', charSec: 0, head: 'type', upperLog: true },
   3: { tele: 'dither', charSec: 0.024, head: 'type', upperLog: true },

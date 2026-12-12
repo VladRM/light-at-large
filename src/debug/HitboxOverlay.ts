@@ -209,7 +209,7 @@ export class HitboxOverlay {
     for (const item of chapter.items) {
       if (outsideBroadphase(item, hero.x)) continue;
       drawn++;
-      const iy = getItemY(item, musicTime);
+      const iy = getItemY(item, musicTime, hero.observerTrace);
       const twin = item.mirror === 'bottom';
       // Twin-space items only collide while the mirror is up.
       // An iris gate's `triggered` only marks its pass gate as spent; the membrane itself stays lethal.

@@ -1,4 +1,4 @@
-export type EraId = 1 | 2 | 3 | 4 | 5 | 6;
+export type EraId = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export type PlayMode = 'walk' | 'chapter';
 export type BusLayer = 'a' | 'b' | 'both';
 export type RealityPhase = 'any' | 'retro' | 'cosmic';
@@ -114,6 +114,7 @@ export interface LevelItem {
   corridorLane?: CorridorLane;
   corridorKind?: 'wall' | 'low_bar';
   observerMaterialize?: boolean;
+  observerBridge?: 0 | 1 | 2;
   visualStyle?: SubstrateVisualStyle;
   openingHeight?: number;
   requireAperture?: boolean;
@@ -219,7 +220,14 @@ export interface CompiledChapter {
   items: LevelItem[];
 }
 
+export interface ObserverTrace {
+  heights: number[];
+  /** Music time at which the detector locked the trace, in seconds. */
+  observedAt: number | null;
+}
+
 export interface CheckpointState {
+  observerTrace?: ObserverTrace | null;
   x: number;
   y: number;
   vy: number;
@@ -231,6 +239,11 @@ export interface CheckpointState {
   corridorLane: CorridorLane;
   mirrorActive: boolean;
   twinDelayBeats: number;
+  twinY: number;
+  twinVy: number;
+  twinGrounded: boolean;
+  twinRotation: number;
+  twinPendingJumps: number[];
   quantumPhase: 'cosmic' | 'retro';
   quantumGravity: boolean;
   musicTime: number;
@@ -241,6 +254,7 @@ export interface CheckpointState {
 }
 
 export interface HeroState {
+  observerTrace: ObserverTrace | null;
   x: number;
   y: number;
   vy: number;
@@ -349,6 +363,8 @@ export interface RuntimeSnapshot {
   busLayer: 'a' | 'b';
   inCorridor3D: boolean;
   mirrorActive: boolean;
+  twinDelayBeats: number;
+  twinPendingJumps: readonly number[];
   qualiaCollected: number;
   totalQualia: number;
   veilMembranesLeft: number; // 3 -> 2 -> 1 -> 0 in Chapter V

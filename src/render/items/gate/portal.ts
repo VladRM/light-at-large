@@ -25,7 +25,7 @@ export function portalInfo(item: LevelItem, era: EraId, features: ChapterFeature
   const aperture = k === 'chapter_aperture';
   let y: number;
   let r: number;
-  let rotY = era === 2 ? -Math.PI * 0.36 : -Math.PI * 0.42;
+  let rotY = era === 0 || era === 2 || era === 6 ? -Math.PI * 0.36 : -Math.PI * 0.42;
   let sx = 0.78;
   let color = gateColor(item, era);
   let twinColor: number | undefined;

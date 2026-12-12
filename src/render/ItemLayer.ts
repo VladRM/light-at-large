@@ -120,7 +120,8 @@ export function updateItemVisuals(visuals: readonly ItemVisual[], frame: ItemFra
         for (let i = 0; i < v.fadeMats.length; i++) v.fadeMats[i].opacity = v.fadeBase[i] * fade;
       }
     }
-    v.mesh.visible = fade > 0.002;
+    const waitingForDetector = it.observerBridge !== undefined && hero.observerTrace?.observedAt === null;
+    v.mesh.visible = fade > 0.002 && !waitingForDetector;
     if (v.mirrorMesh && v.mirrorMat) {
       v.mirrorMesh.visible = v.mesh.visible;
       v.mirrorMat.opacity = v.mirrorBaseOpacity * reflectK * fade;
@@ -128,8 +129,8 @@ export function updateItemVisuals(visuals: readonly ItemVisual[], frame: ItemFra
     if (!v.mesh.visible) continue;
 
     let bobDy = 0;
-    if (it.bobAmp && it.kind !== 'iris_gate') {
-      bobDy = getItemY(it, musicTime) - it.y;
+    if ((it.bobAmp && it.kind !== 'iris_gate') || it.observerBridge !== undefined) {
+      bobDy = getItemY(it, musicTime, hero.observerTrace) - it.y;
       v.mesh.position.y = v.baseY + v.ySign * bobDy;
       if (v.mirrorMesh) v.mirrorMesh.position.y = -(v.baseY + bobDy);
     }
@@ -140,9 +141,8 @@ export function updateItemVisuals(visuals: readonly ItemVisual[], frame: ItemFra
 
     if (v.phaseMats && v.phaseBase && v.phaseBaseEmissive) {
       const solid = it.realityMask === hero.quantumPhase;
-      // Reality-masked relays have dedicated activeGrp vs. hollow dashed dormantGrp (managed in updateRelay),
-      // so let dormant relay dashes hold a clean 0.62 silhouette while active/masked walls/hazards ghost to 0.14.
-      const mult = solid ? 1.0 : it.kind === 'relay' ? 0.62 : 0.14;
+      // Dormant relays already switch to hollow dashes. Keep those readable against both skies.
+      const mult = solid || it.kind === 'relay' ? 1 : 0.14;
       const k = Math.min(1, frame.dt * 24);
       for (let i = 0; i < v.phaseMats.length; i++) {
         const m = v.phaseMats[i];

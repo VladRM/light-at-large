@@ -210,6 +210,7 @@ export class ParticleSystem {
   public trail(x: number, y: number, z: number, era: EraId): void {
     if (era === 1) return; // Zero decorative particles in stark 1974 1-bit CRT!
     const pal: Record<EraId, number> = {
+      0: 0x8fffea,
       1: 0x44ff77,
       2: 0xffd24c,
       3: 0x00e5ff,

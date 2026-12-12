@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { afterimageFacet } from './Afterimage';
 import type { ChapterFeatures } from '../core/types';
 import type { ParticleSystem } from './ParticleSystem';
 import type { PulseFx } from './PulseFx';
@@ -63,6 +64,7 @@ function smooth01(t: number): number {
  * the Wave Form ribbon, and the particle trail.
  */
 export class HeroVisual {
+  private readonly facet = afterimageFacet(false);
   private group: THREE.Group;
   private box: THREE.Mesh;
   private inner: THREE.Mesh;
@@ -156,6 +158,7 @@ export class HeroVisual {
     );
     this.shield.visible = false;
     this.group.add(this.box, this.inner, this.wire, this.light, this.shield);
+    this.group.add(this.facet);
     scene.add(this.group);
 
     // Ch II Parallel Bus ground-rail contact anchor directly under hero (locks Z-depth visually!)
@@ -296,6 +299,7 @@ export class HeroVisual {
     singularity?: SingularityHeroState
   ): void {
     const { hero, time, dt, spectrum } = f;
+    this.facet.visible = f.visualEra === 0;
     const exitGone = exit.released;
     const hx = hero.x + 0.5;
     const hy = hero.y + 0.5;

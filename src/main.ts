@@ -26,6 +26,7 @@ import type { DebugConsoleApi, DebugContext, DebugHooks } from './debug/types';
 import type { RouteStep } from '../scripts/routes/types';
 
 const ROUTE_LOADERS: Record<EraId, () => Promise<{ route: RouteStep[] }>> = {
+  0: () => import('../scripts/routes/ch0.ts'),
   1: () => import('../scripts/routes/ch1.ts'),
   2: () => import('../scripts/routes/ch2.ts'),
   3: () => import('../scripts/routes/ch3.ts'),
@@ -222,7 +223,7 @@ class LightAtLargeApp {
 
   private attempt = 1;
   private totalWalkAttempts = 1;
-  private bestProgress: Record<EraId, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+  private bestProgress: Record<EraId, number> = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
 
   private lastFrame = performance.now();
   private accumulator = 0;
@@ -296,6 +297,10 @@ class LightAtLargeApp {
     window.addEventListener('pointerdown', unlockAudio);
     window.addEventListener('touchstart', unlockAudio, { passive: true });
     window.addEventListener('keydown', unlockAudio);
+    window.addEventListener('keydown', (event) => {
+      if (this.ui.name !== 'title' || this.advancedOpen || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === '0') this.selectChapter(0, false);
+    });
     this.applyUrlPreview();
     requestAnimationFrame(this.loop);
   }
@@ -1093,6 +1098,8 @@ class LightAtLargeApp {
       busLayer: h.busLayer,
       inCorridor3D: h.inCorridor3D,
       mirrorActive: h.mirrorActive,
+      twinDelayBeats: h.twinDelayBeats,
+      twinPendingJumps: h.twinPendingJumps,
       qualiaCollected: h.qualiaCollected,
       totalQualia: this.chapter.totalQualia,
       veilMembranesLeft: this.physics.veilMembranesLeft,
@@ -1130,25 +1137,33 @@ class LightAtLargeApp {
       this.beginGrandFinale(u);
       return;
     }
-    const clo = Number(p.get('closure'));
-    if (clo >= 1 && clo <= 6) {
+    // Zero is a playable chapter. An absent (or empty) parameter still means the title screen.
+    const previewEra = (key: string): EraId | null => {
+      const value = p.get(key);
+      if (value === '0') return 0;
+      const n = Number(value);
+      return Number.isInteger(n) && n >= 1 && n <= 6 ? n as EraId : null;
+    };
+    const clo = previewEra('closure');
+    if (clo !== null) {
       this.synth.unlock();
-      this.playMode = 'walk';
-      this.loadChapter(clo as EraId);
+      this.playMode = clo === 0 ? 'chapter' : 'walk';
+      this.loadChapter(clo);
       const h = this.physics.hero;
       h.x = this.chapter.lengthX;
       this.scene.snapCamera(h.x, h.y, h.z, this.effectiveVisualEra(), 1, false, false);
       this.beginClosure();
       return;
     }
-    const inter = Number(p.get('interlude'));
-    if (inter >= 1 && inter <= 6) {
-      this.enterChapterInterlude(inter as EraId);
+    const inter = previewEra('interlude');
+    if (inter !== null) {
+      if (inter === 0) this.playMode = 'chapter';
+      this.enterChapterInterlude(inter);
       return;
     }
-    const era = Number(p.get('era'));
-    if (era >= 1 && era <= 6) {
-      void this.seekPreview(era as EraId, p, 'chapter');
+    const era = previewEra('era');
+    if (era !== null) {
+      void this.seekPreview(era, p, 'chapter');
     } else if (this.autoplayMode) {
       void this.seekPreview(1, p, 'walk');
     }
@@ -1281,7 +1296,7 @@ class LightAtLargeApp {
     const tag = document.createElement('div');
     tag.id = 'autoplay-tag';
     tag.textContent = 'AUTOPLAY';
-    document.body.appendChild(tag);
+    this.canvas.after(tag);
   }
 }
 

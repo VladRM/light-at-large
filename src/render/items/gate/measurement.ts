@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { quantumPanel } from '../quantumPanel';
 import type { LevelItem } from '../../../core/types';
 import { itemLayout } from '../common';
 import type { BuiltItem, ItemBuildContext } from '../types';
@@ -24,7 +25,7 @@ export function buildObserverGate(item: LevelItem, ctx: ItemBuildContext, col: n
   // Lower solid detector pedestal (0 .. winBottom)
   const lowH = Math.max(0.42, winBottom);
   const lowGeom = new THREE.BoxGeometry(1.22, lowH, 0.9);
-  const lowPed = new THREE.Mesh(lowGeom, housingMat);
+  const lowPed = new THREE.Mesh(lowGeom, ctx.era === 6 ? quantumPanel(1.22, lowH, col) : housingMat);
   lowPed.position.y = lowH * 0.5;
   const lowWire = new THREE.LineSegments(
     new THREE.EdgesGeometry(lowGeom),
@@ -39,7 +40,7 @@ export function buildObserverGate(item: LevelItem, ctx: ItemBuildContext, col: n
   const topCeil = item.requireAperture ? 8.6 : 6.4;
   const upH = Math.max(0.42, topCeil - winTop);
   const upGeom = new THREE.BoxGeometry(1.22, upH, 0.9);
-  const upHousing = new THREE.Mesh(upGeom, housingMat);
+  const upHousing = new THREE.Mesh(upGeom, ctx.era === 6 ? quantumPanel(1.22, upH, col) : housingMat);
   upHousing.position.y = winTop + upH * 0.5;
   const upWire = new THREE.LineSegments(
     new THREE.EdgesGeometry(upGeom),

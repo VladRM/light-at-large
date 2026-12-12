@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { quantumPanel } from '../quantumPanel';
 import type { LevelItem } from '../../../core/types';
 import { ERA_THEMES } from '../../theme';
 import { itemLayout } from '../common';
@@ -44,7 +45,7 @@ export function buildDoubleSlitGate(item: LevelItem, ctx: ItemBuildContext, col:
   if (bottom > 0) {
     const base = new THREE.Mesh(
       new THREE.BoxGeometry(item.w, bottom, 0.84),
-      new THREE.MeshStandardMaterial({ color: 0x173442, roughness: 0.5, metalness: 0.35 })
+      ctx.era === 6 ? quantumPanel(item.w, bottom, col) : new THREE.MeshStandardMaterial({ color: 0x173442, roughness: 0.5, metalness: 0.35 })
     );
     base.position.y = bottom / 2;
     const lip = new THREE.Mesh(new THREE.BoxGeometry(item.w, 0.065, 0.86), new THREE.MeshBasicMaterial({ color: col }));

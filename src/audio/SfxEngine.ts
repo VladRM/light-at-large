@@ -16,6 +16,14 @@ export class SfxEngine {
     const e: EraId = era === 6 && quantumPhase === 'retro' ? 1 : era;
     const now = this.ctx.currentTime;
 
+    if (era === 0 && (ev.type === 'jump' || ev.type === 'twin_jump')) {
+      // Grounded jumps write pitched notes. Eight seconds later, the same event
+      // sounds an octave higher from the other side of the glass.
+      const f = ev.type === 'jump' ? 293.66 : 587.33;
+      this.tone(now, 'sine', f * 0.75, f, 0.1, 0.1);
+      this.tone(now + 0.05, 'sine', f * 1.5, f * 1.5, 0.48, 0.07);
+      return;
+    }
     switch (ev.type) {
       case 'jump':
         this.tone(now, e <= 2 ? 'square' : 'sine', e === 1 ? 260 : 320, e === 1 ? 520 : 680, 0.09, 0.12);

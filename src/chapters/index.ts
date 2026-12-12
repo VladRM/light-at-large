@@ -1,4 +1,5 @@
 import type { ChapterMeta, CompiledChapter, EraId } from '../core/types';
+import { buildChapter0, CH0_META } from './ch0_afterimage';
 import { buildChapter1, CH1_META } from './ch1_pinhole';
 import { buildChapter2, CH2_META } from './ch2_duality';
 import { buildChapter3, CH3_META } from './ch3_interface';
@@ -7,6 +8,7 @@ import { buildChapter5, CH5_META } from './ch5_veil';
 import { buildChapter6, CH6_META } from './ch6_mind_at_large';
 
 export const CHAPTER_CATALOG: Record<EraId, ChapterMeta> = {
+  0: CH0_META,
   1: CH1_META,
   2: CH2_META,
   3: CH3_META,
@@ -32,6 +34,11 @@ export interface ChapterClosure {
 }
 
 export const CHAPTER_CLOSURES: Record<EraId, ChapterClosure | null> = {
+  0: {
+    telemetry: '[CRT_74] RETRACE COMPLETE. FRAME 01 READY.',
+    thesis: 'The beam went dark for a fraction of a second. In that time we learned to sing in two voices.',
+    question: 'Which of us lit the first pixel?'
+  },
   1: {
     telemetry: '[CRT_74] SCAN TERMINATED. BUFFER 0xFFFF EXCEEDED. PHOTON UNCONTAINED.',
     thesis: 'Reality is particles and clocks. Whatever thinks is only switching, done fast enough.',
@@ -62,6 +69,8 @@ export const CHAPTER_CLOSURES: Record<EraId, ChapterClosure | null> = {
 
 export function compileChapter(eraId: EraId): CompiledChapter {
   switch (eraId) {
+    case 0:
+      return buildChapter0();
     case 1:
       return buildChapter1();
     case 2:
