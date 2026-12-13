@@ -1,7 +1,7 @@
 import './advancedStudio.css';
 import type { EraId, RuntimeSnapshot } from '../core/types';
 import { CHAPTER_CATALOG } from '../chapters';
-import afterimage from './studio/afterimage.jpg';
+import afterimage from './studio/afterimage.webp';
 import pinhole from './studio/pinhole.webp';
 import duality from './studio/duality.webp';
 import interfaceImage from './studio/interface.webp';
