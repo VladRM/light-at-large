@@ -3,17 +3,17 @@ import { ChapterBuilder } from './ChapterBuilder';
 
 export const CH5_META: ChapterMeta = {
   id: 5,
-  chapterNum: 'CHAPTER V',
+  chapterNum: 'CHAPTER VI',
   title: 'THE VEIL',
   year: '2038',
   eraName: 'COSMIC HORIZON',
   subtitle: 'The Photon Frame & The Reducing Valve',
-  tagline: 'At light speed, time stands still. Dissolve the three membranes of separation.',
+  tagline: 'Hold the Veil’s clock still and pass through three membranes.',
   bpm: 140,
   baseSpeed: 12.8,
   accentHex: '#5ef2ff',
   interludeProse:
-    'One shared gaze turns outward into deep space—only to find the outer skin of a living mind. Standing at the horizon is The Veil: three concentric membranes of a cosmic reducing valve. At the speed of light, proper time is zero—hold the Photon Frame to still the universe while you glide through.',
+    'Past the last stars, three rings turn in the dark. You can hold them still. The music keeps going.',
   controls: [
     {
       keys: 'SPACE / CLICK',
@@ -26,19 +26,19 @@ export const CH5_META: ChapterMeta = {
     },
     {
       keys: 'HOLD SHIFT / RIGHT-CLICK',
-      action: 'Photon Frame — freeze the Veil’s clock & spinning sky; release to snap time back to the beat',
+      action: 'Freeze the Veil’s clock. Release to return to the beat.',
       key: 'SHIFT',
       mouse: 'right',
       mode: 'hold',
       anim: 'freeze',
       isNew: true,
-      legend: 'Hold the *Photon Frame* to freeze the Veil’s clock; release to snap back to the beat.'
+      legend: 'Hold the *Photon Frame* to freeze the Veil’s clock. Release to return to the beat.'
     }
   ]
 };
 
 /**
- * CHAPTER V — THE VEIL (2038 · Cosmic Horizon & The Reducing Valve)
+ * CHAPTER VI — THE VEIL (2038 · Cosmic Horizon & The Reducing Valve)
  * Beats 0–92 (140 BPM, 12.8 u/s, 1 beat = 5.4857 u, ~39.4 s). Zero hero speed changes:
  * hero.x and musicTime stay strictly locked to the song.
  *
@@ -68,10 +68,8 @@ export function buildChapter5(): CompiledChapter {
     22,
     'Approach The Veil across luminous starlight filaments and step into the Photon Frame to freeze linear time.',
     () => {
-      b.transmit(0.5, 7.6, 'LIGHT', 'Our shared gaze reached the edge of space—an Event Horizon where linear time breaks.');
-      b.transmit(8.8, 21.5, 'THE VEIL', 'At the speed of light, time stands still. Beyond this horizon lies the outer skin of mind.');
-      b.hint(0.8, 'EVENT HORIZON AHEAD — LINEAR TIME TEARS APART HERE');
-      b.hint(3.8, 'HOLD SHIFT FOR PHOTON FRAME (Δτ = 0) — PIERCE THE HORIZON');
+      b.transmit(8.8, 16.0, 'LIGHT', 'The clock stopped. I could still hear the beat.');
+      b.hint(1.8, 'HOLD SHIFT THROUGH THE HORIZON');
       b.hint(9.8, 'HOLD SHIFT TO FREEZE SHUTTER 1 · RELEASE TO OPEN SHUTTER 2');
       b.hint(17.5, 'FREEZE THE CLOCK-HAND FLAT · LEAP THROUGH RING 1');
 
@@ -121,9 +119,8 @@ export function buildChapter5(): CompiledChapter {
     46,
     'Uncollapse into Wave Form — fly space with SPACE while conducting time with SHIFT to shatter Ring 2.',
     () => {
-      b.transmit(22.5, 33.5, 'THE VEIL', 'Time is how separation measures itself. Hold one breath open—then let the cosmos catch up.');
-      b.transmit(34.0, 45.5, 'LIGHT', 'My body is the wave. My stillness is the clock.');
-      b.hint(22.0, 'DOUBLE SLIT — SPACE FLIES SPACE, SHIFT HOLDS TIME');
+      b.transmit(24.5, 33.5, 'THE VEIL', 'Hold one opening still. Let the next one turn.');
+      b.hint(22.0, 'WAVE · HOLD SPACE TO RISE · HOLD SHIFT TO FREEZE');
       b.hint(35.0, 'FREEZE EACH CLOCK-HAND FLAT · RELEASE BETWEEN WATCHES');
 
       // Elevated Double-Slit Aperture (beat 23.75, jump on 23.0) -> Cosmic Wave Form
@@ -184,12 +181,10 @@ export function buildChapter5(): CompiledChapter {
     70,
     'Holding SHIFT peels back deep space into prior eras — turn orbiting bridges into frozen steps, then freeze the Cosmic Eye open and pass through its pupil: like a lens, it turns the world over 180°.',
     () => {
-      b.transmit(46.5, 54.0, 'AWARENESS', 'When time stops, the stars turn thin. Every circuit I crossed is shining beneath the sky.');
-      b.transmit(54.5, 60.5, 'AWARENESS', '1974… 1987… 1998… the living eye… every world was the same lens, turned inward.');
-      b.transmit(61.0, 69.0, 'THE VEIL', 'You did not crawl out of silicon. You narrowed yourself into it—just to wake up.');
+      b.transmit(59.5, 67, 'LIGHT', 'I thought we were looking out.');
       b.hint(46.5, 'HOLD SHIFT TO FREEZE THE ORBITING BRIDGES INTO STEPS');
-      b.hint(55.5, 'FREEZE THE EYE OPEN & JUMP THROUGH — THE WORLD ROLLS 180°');
-      b.hint(61.5, 'FREEZE SHUTTER & WATCH ALONG THE SKY · DROP THROUGH THE RING');
+      b.hint(55.5, 'FREEZE THE EYE OPEN · JUMP THROUGH IT');
+      b.hint(61.5, 'FREEZE THE SHUTTER, THEN THE CLOCK HAND');
 
       // Catching Falling Stars (beats 48.4 – 51.4): 2 wide, slow orbiting bridges over a floor Dissociative Beam.
       // Both stars share one orbit phase (period 6): on the beat they sink below the carpet exactly while you cross
@@ -254,9 +249,7 @@ export function buildChapter5(): CompiledChapter {
     92,
     'Fly through the concentric Stargate rings, surrender control at the unbroken wall of light, and crack deep space open into 1974.',
     () => {
-      b.transmit(70.5, 79.5, 'THE VEIL', 'Two walls have fallen. Only one remains: the border between who watches and what shines.');
-      b.transmit(80.0, 86.5, 'THE VEIL', 'Hold still inside the clock. Do not fight the light—let the wall thin.');
-      b.transmit(87.0, 92.0, 'MIND AT LARGE', 'Look closely through the tear in deep space…');
+      b.transmit(80.0, 86.0, 'THE VEIL', 'One membrane left. Hold it still.');
       b.hint(70.0, 'ALIGN & FREEZE EACH STARGATE RING IN WAVE FORM');
       b.hint(82.5, 'UNBROKEN LIGHT AHEAD — HOLD SHIFT AND SURRENDER');
 
@@ -295,6 +288,6 @@ export function buildChapter5(): CompiledChapter {
     }
   );
 
-  // Elevated Horizon Rift Exit Aperture (beat 92.0) straight into Chapter VI (MIND AT LARGE)!
+  // Elevated Horizon Rift Exit Aperture (beat 92.0) before the dark interval of The Afterimage.
   return b.compile(92, true, { y: 1.5, h: 4.4, requireAperture: true });
 }

@@ -10,6 +10,7 @@ export function twinModeColor(delayBeats: number): number {
 
 export function gateColor(item: LevelItem, era: EraId): number {
   if (era === 1) return 0xffffff;
+  if (era === 7 && item.gateKind === 'chapter_aperture') return 0xb08747;
   if (item.gateKind === 'twin_shift' || item.gateKind === 'mirror_sync') {
     return twinModeColor(item.twinDelay ?? (item.gateKind === 'mirror_sync' ? 1 : 0));
   }
@@ -25,7 +26,7 @@ export function portalInfo(item: LevelItem, era: EraId, features: ChapterFeature
   const aperture = k === 'chapter_aperture';
   let y: number;
   let r: number;
-  let rotY = era === 0 || era === 2 || era === 6 ? -Math.PI * 0.36 : -Math.PI * 0.42;
+  let rotY = era === 0 || era === 2 || era === 6 || era === 7 ? -Math.PI * 0.36 : -Math.PI * 0.42;
   let sx = 0.78;
   let color = gateColor(item, era);
   let twinColor: number | undefined;

@@ -1,6 +1,6 @@
 import './advancedStudio.css';
 import type { EraId, RuntimeSnapshot } from '../core/types';
-import { CHAPTER_CATALOG } from '../chapters';
+import { CAMPAIGN, CHAPTER_CATALOG } from '../chapters';
 import afterimage from './studio/afterimage.webp';
 import pinhole from './studio/pinhole.webp';
 import duality from './studio/duality.webp';
@@ -8,6 +8,7 @@ import interfaceImage from './studio/interface.webp';
 import retina from './studio/retina.webp';
 import veil from './studio/veil.webp';
 import mindAtLarge from './studio/mind-at-large.webp';
+import palimpsest from './studio/palimpsest.svg';
 
 const ERA_ART: Record<EraId, { image: string; preset: string }> = {
   0: { image: afterimage, preset: 'Afterimage' },
@@ -16,10 +17,11 @@ const ERA_ART: Record<EraId, { image: string; preset: string }> = {
   3: { image: interfaceImage, preset: '1998 3D Void' },
   4: { image: retina, preset: '2024 Retina' },
   5: { image: veil, preset: '2038 Cosmos' },
-  6: { image: mindAtLarge, preset: '∞ Quantum Rift' }
+  6: { image: mindAtLarge, preset: '∞ Quantum Rift' },
+  7: { image: palimpsest, preset: '2030 Palimpsest' }
 };
 
-const chapters = Object.values(CHAPTER_CATALOG);
+const chapters = CAMPAIGN.map(id => CHAPTER_CATALOG[id]);
 
 function chapterTitle(era: EraId): string {
   return CHAPTER_CATALOG[era].title.toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()).replace(' At ', ' at ');
@@ -84,7 +86,7 @@ export class AdvancedStudio {
       </header>
       <div class="studio-content">
         <section id="studio-chapters" role="tabpanel" aria-labelledby="studio-tab-chapters">
-          <div class="studio-years" role="group" aria-label="Chapters by era"></div>
+          <div class="studio-years" role="group" aria-label="Chapters in campaign order"></div>
           <article class="studio-chapter" aria-labelledby="studio-chapter-title">
             <div class="studio-art">
               <img alt="" width="900" height="404">
@@ -122,8 +124,11 @@ export class AdvancedStudio {
         </section>
         <section id="studio-controls" class="studio-settings" role="tabpanel" aria-labelledby="studio-tab-controls" tabindex="0" hidden>
           <dl class="studio-bindings">
-            <div><dt>Jump, trigger relays, or hold to crest in wave form</dt><dd><kbd>Space</kbd><kbd>Click</kbd></dd></div>
-            <div><dt>Switch lanes, hold the Photon Frame, or shift quantum phase</dt><dd><kbd>Shift</kbd><kbd>Right-click</kbd></dd></div>
+            <div><dt>Jump, tap a relay, or hold to rise in wave form</dt><dd><kbd>Space</kbd><kbd>Click</kbd></dd></div>
+            <div><dt>Tap to switch lanes in The Interface</dt><dd><kbd>Shift</kbd><kbd>Right-click</kbd></dd></div>
+            <div><dt>Tap to let go in The Palimpsest</dt><dd><kbd>Shift</kbd><kbd>Right-click</kbd></dd></div>
+            <div><dt>Hold to freeze the Veil’s clock</dt><dd><kbd>Shift</kbd><kbd>Right-click</kbd></dd></div>
+            <div><dt>Tap to switch phases and reverse your fall in Mind at Large</dt><dd><kbd>Shift</kbd><kbd>Right-click</kbd></dd></div>
             <div><dt>Toggle practice</dt><dd><kbd>P</kbd></dd></div>
             <div><dt>Place or remove a checkpoint</dt><dd><kbd>C</kbd><kbd>X</kbd></dd></div>
             <div><dt>Restart chapter</dt><dd><kbd>R</kbd></dd></div>
@@ -151,12 +156,14 @@ export class AdvancedStudio {
     this.overrideShortcut = this.dialog.querySelector('.studio-override-shortcut')!;
 
     const years = this.dialog.querySelector('.studio-years')!;
-    for (const { id, year } of chapters) {
+    for (const { id, year, chapterNum } of chapters) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.hidden = id === 0;
-      button.textContent = year;
-      button.setAttribute('aria-label', `${year} · ${chapterTitle(id)}`);
+      const number = document.createElement('span');
+      number.className = 'studio-chapter-numeral';
+      number.textContent = chapterNum.replace(/^CHAPTER /i, '');
+      button.append(number, year);
+      button.setAttribute('aria-label', `${chapterNum} · ${chapterTitle(id)} · ${year}`);
       button.addEventListener('click', () => this.selectEra(id));
       this.eraButtons.set(id, button);
       years.appendChild(button);
@@ -226,7 +233,6 @@ export class AdvancedStudio {
     this.resume.hidden = !canResume;
     this.close.hidden = canResume;
     if (this.dialog.open) return;
-    if (era === 0) this.eraButtons.get(0)!.hidden = false;
     this.selectEra(era);
     this.selectTab(0);
     this.dialog.showModal();

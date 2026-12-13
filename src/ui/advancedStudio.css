@@ -176,10 +176,19 @@
 
 .studio-years button {
   min-block-size: 44px;
+  display: grid;
+  gap: 4px;
+  place-content: center;
   border-bottom: 1px solid transparent;
   color: var(--studio-muted);
   font: 500 13px/1 var(--studio-mono);
   letter-spacing: 0.04em;
+}
+
+.studio-chapter-numeral {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  opacity: 0.82;
 }
 
 .studio-years button[aria-pressed='true'] {
@@ -417,6 +426,21 @@
   #studio-setup {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 14px;
+  }
+}
+
+@media (max-width: 400px) {
+  .studio-years {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .studio-years button:nth-child(-n + 4) {
+    border-bottom-color: var(--studio-line);
+  }
+
+  .studio-years button[aria-pressed='true'] {
+    border-bottom-color: var(--studio-era);
   }
 }
 

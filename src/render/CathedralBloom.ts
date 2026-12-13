@@ -53,6 +53,9 @@ const glass = /* glsl */ `
     float echo = r-0.24-0.17*wave;
     col += (blue+0.32)*(0.86*stroke(trace,0.0018)+0.44*halo(trace,94.0));
     col += (rose+0.28)*(0.72*stroke(echo,0.0015)+0.28*halo(echo,98.0));
+    vec2 earlier = texture2D(memory,vec2(turn,0.5)).ba;
+    float rim = r-0.735-0.08*earlier.x;
+    col += gold*earlier.y*(0.62*stroke(rim,0.0015)+0.23*halo(rim,120.0));
     float fleck = pow(0.5+0.5*cos(96.0*phase+23.0*r),13.0);
     col += gold*fleck*halo(r-0.71,19.0)*open;
     float crack = sin(8.0*a+0.17*sin(65.0*r+3.0*a)+0.06*sin(178.0*r));
@@ -145,7 +148,7 @@ export class CathedralBloom {
     this.group.add(window, particles);
   }
 
-  update(hero: Readonly<HeroState>, time: number, beat: number, finale: number, reduced: boolean) {
+  update(hero: Readonly<HeroState>, time: number, beat: number, finale: number, reduced: boolean, journey?: readonly number[]) {
     const run = hero.flightPath;
     if (run !== this.lastPath || run.length !== this.lastCount) {
       const duet = hero.observerTrace?.heights ?? [];
@@ -155,6 +158,10 @@ export class CathedralBloom {
         const twin = duet[Math.floor(u * duet.length)] ?? 0;
         this.pixels[4*i] = Math.min(255, Math.max(0, y * 30));
         this.pixels[4*i+1] = Math.min(255, twin * 30);
+        // The outer gold filigree follows the completed chapters of this walk.
+        const earlier = journey?.[Math.floor(u * journey.length)];
+        this.pixels[4*i+2] = Math.min(255, Math.max(0, (earlier ?? 0) * 30));
+        this.pixels[4*i+3] = earlier === undefined ? 0 : 255;
       }
       this.texture.needsUpdate = true;
       this.lastPath = run;

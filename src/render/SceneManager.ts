@@ -28,6 +28,7 @@ import { PortalFx } from './PortalFx';
 import { EventFx } from './EventFx';
 import { PhosphorTrail } from './items/lightBridge';
 import { Photon } from './Photon';
+import { Palimpsest } from './Palimpsest';
 import { CameraRig } from './CameraRig';
 import type { FrameContext } from './types';
 
@@ -78,6 +79,7 @@ export class SceneManager {
 
   private skyMesh: THREE.Mesh;
   private gravityWell?: LevelItem;
+  private archive?: Palimpsest;
   private phosphor = new PhosphorTrail();
   private skyMat: THREE.ShaderMaterial;
   private afterimage = new Afterimage();
@@ -249,6 +251,7 @@ export class SceneManager {
         uWell: { value: new THREE.Vector3() },
         uMind: { value: new THREE.Vector4() },
         uSymBlend: { value: 0 },
+        uPaper: { value: 0 },
         uEpilogue: { value: 0 },
         uEpilogueOpening: { value: 0 },
         uEpilogueFocus: { value: new THREE.Vector2(0.5, 0.5) },
@@ -498,6 +501,8 @@ export class SceneManager {
       disposeObject3D(child);
     }
     this.features = chapter.features;
+    this.archive = chapter.meta.id === 7 ? new Palimpsest(chapter.meta.baseSpeed * 60 / chapter.meta.bpm) : undefined;
+    if (this.archive) this.chapterGroup.add(this.archive.group);
     this.gravityWell = chapter.items.find(item => item.kind === 'gravity_well');
     if (chapter.meta.id === 6) {
       this.chapterGroup.add(buildTwist(chapter.meta.baseSpeed * 60 / chapter.meta.bpm));
@@ -640,6 +645,7 @@ export class SceneManager {
       singHero.escape = this.itemOut.singularityEscape;
     }
     this.phosphor.update(f);
+    this.archive?.update(f, this.reducedMotion);
     this.hero.update(f, this.features, collapseWho, this.portalFx, singHero);
 
     tickCh3Trap(this.reducedMotion ? 0 : time);
@@ -656,7 +662,7 @@ export class SceneManager {
 
     // 4. Best-run Ghost
     const ghost = f.ghost;
-    if (ghost && hero.alive && visualEra >= 2) {
+    if (ghost && !this.archive && hero.alive && visualEra >= 2) {
       this.ghostMesh.visible = true;
       this.ghostMesh.position.set(ghost.x + 0.5, ghost.y + 0.5, ghost.z);
       this.ghostMesh.rotation.z = ghost.rot;
@@ -685,6 +691,8 @@ export class SceneManager {
     this.skyMat.uniforms.uTime.value = time;
     this.skyMat.uniforms.uVeilTime.value = this.features.veil ? hero.veilTime : time;
     this.skyMat.uniforms.uEra.value = visualEra;
+    this.skyMat.uniforms.uPaper.value = this.archive ? this.archive.paper : 0;
+    if (visualEra === 7 && this.reducedMotion) this.skyMat.uniforms.uTime.value = 0;
     this.skyMat.uniforms.uBass.value = spectrum.bass;
 
     // Smooth Ch V Photon Frame, X-Ray Reality (after Ring 2 shatters), Surrender ∞ & 1974 CRT Crack
@@ -781,7 +789,8 @@ export class SceneManager {
       fBlast,
       hero,
       fu ?? 0,
-      this.reducedMotion
+      this.reducedMotion,
+      f.journey
     );
 
     this.particles.update(dt * (hero.chronoActive && this.features.veil ? 0.12 : hero.timeScale));

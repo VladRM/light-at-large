@@ -63,7 +63,8 @@ const GLOW_PARAMS: readonly (readonly [radius: number, threshold: number, bassGa
   [3.2, 0.52, 1.6],
   [4.5, 0.42, 3.5],
   [5.2, 0.42, 4.0],
-  [2.8, 0.48, 0]
+  [2.8, 0.48, 0],
+  [5.0, 0.41, 1.5]
 ];
 
 type TargetFilter = typeof THREE.LinearFilter | typeof THREE.NearestFilter;
@@ -190,7 +191,7 @@ export class PostPipeline {
    * World and glow target sizes for a visual era. The CRT (1) and chip (2) looks only read the world on a coarse
    * grid, so they render it small: the chip grid exactly (nearest: each cell reads the texel shaded at its centre,
    * as the full-size read did), the CRT at 2x its grid (each cell = a 2x2 average). Every other era renders at
-   * canvas size; Ch V's rift crack reuses the CRT shader, so it is never shrunk outside era 1.
+   * canvas size.
    */
   private configureTargets(era: number): void {
     this.era = era;
@@ -249,7 +250,7 @@ export class PostPipeline {
   }
 
   public render(worldScene: THREE.Scene, worldCamera: THREE.Camera, state: PostState): void {
-    const era = Math.max(0, Math.min(6, Math.round(state.era)));
+    const era = Math.max(0, Math.min(7, Math.round(state.era)));
     if (era !== this.era) this.configureTargets(era);
     this.renderer.setRenderTarget(this.rt);
     this.renderer.clear();

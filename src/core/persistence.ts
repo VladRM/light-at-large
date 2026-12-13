@@ -19,7 +19,9 @@ export function traceHeight(samples: readonly number[], beat: number) {
 
 export function lightSurface(item: LevelItem, samples: readonly number[], u: number) {
   const span = item.recording!;
-  const y = traceHeight(samples, span.start + (span.end - span.start) * u);
+  const offset = (span.end - span.start) * (span.reverse ? 1 - u : u);
+  let y = traceHeight(samples, span.start + offset);
+  if (span.blendFrom !== undefined) y = (y + traceHeight(samples, span.blendFrom + offset)) * 0.5;
   // Blend both ends into the landing elevation, regardless of takeoff timing.
   const k = Math.max(0, Math.min(1, Math.min(u, 1 - u) * 6));
   return item.y + k * k * (3 - 2 * k) * (span.lift + y * span.gain);

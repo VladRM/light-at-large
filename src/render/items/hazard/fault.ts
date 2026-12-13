@@ -32,7 +32,14 @@ export function makeFault(item: LevelItem, era: EraId) {
         float x=p.x, y=p.y;
         float a=t+seed*3.1;
         float hot=0.0, shell=0.0, fill=0.0;
-        if(era<0.5){
+        if(era>6.5){
+          // Slivers of torn ruby glass.
+          float spine=x-0.12*y;
+          float d=abs(spine)+0.44*abs(y-0.24)-0.265;
+          shell=edge(d,0.012);
+          fill=step(d,0.0)*(0.4+0.27*step(spine,0.0));
+          hot=step(d,0.0)*(edge(spine,0.013)+0.48*shine(y-0.45-0.32*sin(a*2.0),24.0));
+        }else if(era<0.5){
           // A whirlpool rises out of the reflecting surface.
           vec2 q=vec2(x,y-0.35);
           float r=length(q);

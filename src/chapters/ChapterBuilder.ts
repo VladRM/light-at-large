@@ -97,11 +97,13 @@ export class ChapterBuilder {
 
   /** Project a recorded interval of music onto a later span of world space. */
   public lightBridge(start: number, end: number, from: number, to: number,
-    { gain = 1, lift = 0, base = 0, freeze = false } = {}): void {
+    { gain = 1, lift = 0, base = 0, freeze = false, reverse = false, blendFrom }: {
+      gain?: number; lift?: number; base?: number; freeze?: boolean; reverse?: boolean; blendFrom?: number;
+    } = {}): void {
     this.items.push({
       id: this.nextId++, phaseId: this.currentPhaseId, kind: 'light_bridge',
       x: this.bx(start), w: this.bx(end - start), y: base, h: 0.1,
-      recording: { start: from, end: to, gain, lift, freeze }
+      recording: { start: from, end: to, gain, lift, freeze, reverse, blendFrom }
     });
   }
 

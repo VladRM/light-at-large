@@ -13,13 +13,14 @@ import { InputManager, type FrameInput } from './core/InputManager';
 import { PhysicsEngine } from './core/PhysicsEngine';
 import { GhostRecorder } from './core/GhostRecorder';
 import { BUS_B_Z } from './core/constants';
+import { hasMissedNote, SEALS } from './core/palimpsest';
 import { gravityRoll } from './core/quantumFlight';
 import { getCh6Choreography } from './core/quantum';
 import { getHorizonRollAngle } from './core/veil';
 import { assertNever } from './core/util';
 import { SynthEngine } from './audio/SynthEngine';
 import { SceneManager } from './render/SceneManager';
-import { CHAPTER_CLOSURES, compileChapter } from './chapters';
+import { CAMPAIGN, CHAPTER_CLOSURES, compileChapter } from './chapters';
 import { resetChapterRuntimeState } from './chapters/ChapterBuilder';
 import { HudManager } from './ui/HudManager';
 import type { RunRecord } from './ui/PassageScreen';
@@ -27,6 +28,7 @@ import type { DebugConsoleApi, DebugContext, DebugHooks } from './debug/types';
 import type { RouteStep } from '../scripts/routes/types';
 
 const ROUTE_LOADERS: Record<EraId, () => Promise<{ route: RouteStep[] }>> = {
+  7: () => import('../scripts/routes/ch7.ts'),
   0: () => import('../scripts/routes/ch0.ts'),
   1: () => import('../scripts/routes/ch1.ts'),
   2: () => import('../scripts/routes/ch2.ts'),
@@ -221,11 +223,13 @@ class LightAtLargeApp {
 
   private chapter: CompiledChapter;
   private checkpoints: CheckpointState[] = [];
+  private scoreStart?: CheckpointState;
+  private journey: number[] = [];
   private readonly hudSnap = {} as RuntimeSnapshot;
 
   private attempt = 1;
   private totalWalkAttempts = 1;
-  private bestProgress: Record<EraId, number> = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+  private bestProgress: Record<EraId, number> = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 };
 
   private lastFrame = performance.now();
   private accumulator = 0;
@@ -299,10 +303,6 @@ class LightAtLargeApp {
     window.addEventListener('pointerdown', unlockAudio);
     window.addEventListener('touchstart', unlockAudio, { passive: true });
     window.addEventListener('keydown', unlockAudio);
-    window.addEventListener('keydown', (event) => {
-      if (this.ui.name !== 'title' || this.advancedOpen || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === '0') this.selectChapter(0, false);
-    });
     this.applyUrlPreview();
     requestAnimationFrame(this.loop);
   }
@@ -391,7 +391,7 @@ class LightAtLargeApp {
         // The music recedes (muffled) while SFX such as the portal burst ring out; the next screen's ambience rises.
         this.synth.fadeOutMusic(T.closureMusicFade, true);
         const ambienceEra = s.target.kind === 'interlude' ? s.target.era : s.era;
-        this.synth.startInterludeMusic(ambienceEra, T.ambienceFadeIn, T.ambienceDelay);
+        if (s.era !== 5) this.synth.startInterludeMusic(ambienceEra, T.ambienceFadeIn, T.ambienceDelay);
         this.hud.setHudVisible(false);
         this.scene.resize();
         // The world collapses into the point where the hero vanished (projected through the live camera).
@@ -399,7 +399,7 @@ class LightAtLargeApp {
           this.hud.passage.showClosure(s.era, s.record, {
             reduced: this.reducedMotion,
             focus: this.scene.heroScreenPosition()
-          }) + T.closureSettle;
+          }) + T.closureSettle + (s.era === 5 || s.era === 0 ? 1.2 : 0);
         break;
       }
       case 'epilogue':
@@ -475,6 +475,7 @@ class LightAtLargeApp {
   /** Common reset before a new run (walk or single chapter). */
   private prepareRun(mode: PlayMode): void {
     this.synth.unlock();
+    this.journey = [];
     this.playMode = mode;
     this.advancedOpen = false;
     this.attempt = 1;
@@ -508,6 +509,7 @@ class LightAtLargeApp {
   /** `flash` = false when the chapter is built while the world is hidden (inside the closure's collapsed point). */
   private loadChapter(era: EraId, flash = true, attachAutoplay = true): void {
     this.currentEra = era;
+    this.scoreStart = undefined;
     this.autoplay = null;
     this.chapter = compileChapter(era);
     this.clock.setBpm(this.chapter.meta.bpm);
@@ -602,6 +604,13 @@ class LightAtLargeApp {
   }
 
   private dropCheckpoint(): void {
+    if (this.currentEra === 7) {
+      // Avoid saving an uncorrectable recording or a locked page with no reaction time.
+      const beat = this.physics.musicTime * this.chapter.meta.bpm / 60;
+      const h = this.physics.hero;
+      const seal = SEALS[h.releasedPages];
+      if (hasMissedNote(h.lightTrace, beat) || (seal !== undefined && seal - beat < 0.75)) return;
+    }
     const cp = this.physics.captureCheckpoint(this.chapter);
     this.checkpoints.push(cp);
     this.scene.addCheckpointMarker(cp.x, cp.y, cp.busLayer === 'b' ? BUS_B_Z : 0);
@@ -614,22 +623,26 @@ class LightAtLargeApp {
     }
   }
 
-  private restartAttempt(count: boolean): void {
+  private restartAttempt(count: boolean, rewind = false): void {
     if (count) {
       this.attempt++;
       this.totalWalkAttempts++;
     }
     this.ghost.commitIfBest(this.currentEra);
-    const cp =
-      this.practiceMode && this.checkpoints.length > 0
-        ? this.checkpoints[this.checkpoints.length - 1]
-        : undefined;
+    const practice = this.practiceMode ? this.checkpoints.at(-1) : undefined;
+    const redo = this.currentEra === 7 && rewind ? this.scoreStart : undefined;
+    const cp = redo && (!practice || practice.musicTime < redo.musicTime) ? redo : practice;
+    if (!cp || (this.scoreStart && this.scoreStart.musicTime > cp.musicTime)) this.scoreStart = undefined;
     // Single source of truth for per-attempt item flags (one-shot kinds behind a checkpoint stay consumed).
     resetChapterRuntimeState(this.chapter, cp);
 
     this.physics.reset(this.zenMode, cp);
     this.pendingPress = { primary: false, secondary: false };
     this.scene.resetTrails();
+    if (this.currentEra === 7) {
+      const h = this.physics.hero;
+      this.scene.snapCamera(h.x, h.y, h.z, this.effectiveVisualEra(), h.x / this.chapter.lengthX);
+    }
     this.clock.reset();
     if (cp) {
       this.clock.update(cp.musicTime);
@@ -646,6 +659,14 @@ class LightAtLargeApp {
    */
   private fixedStep(sub: FrameInput, events: SimEvent[], route: RouteInput | null): void {
     const h = this.physics.hero;
+    if (this.currentEra === 7 && h.alive) {
+      const beatsPerSecond = this.chapter.meta.bpm / 60;
+      const beat = this.physics.musicTime * beatsPerSecond;
+      const previous = beat - FIXED_DT * beatsPerSecond;
+      if (this.chapter.phases.some(p => p.startBeat > 0 && previous < p.startBeat && beat >= p.startBeat)) {
+        this.scoreStart = this.physics.captureCheckpoint(this.chapter);
+      }
+    }
     if (route && h.alive && !h.finished) route.apply(this.physics.musicTime + FIXED_DT * h.timeScale, sub);
     this.physics.step(FIXED_DT, this.chapter, sub, events);
   }
@@ -694,7 +715,7 @@ class LightAtLargeApp {
       const heroBeat = this.physics.musicTime / (60 / this.chapter.meta.bpm);
       const symphony = this.currentEra === 6 && getCh6Choreography(heroBeat).isSymphony;
       for (const st of steps) {
-        this.synth.triggerStep(st, this.effectiveVisualEra(), h.quantumPhase, symphony);
+        this.synth.triggerStep(st, this.effectiveVisualEra(), h.quantumPhase, symphony, h);
       }
     } else {
       this.synth.setChronoState(false, false);
@@ -704,7 +725,7 @@ class LightAtLargeApp {
 
     let completed = false;
     for (const ev of events) {
-      this.synth.playSfx(ev, this.effectiveVisualEra(), h.quantumPhase);
+      this.synth.playSfx(ev, this.effectiveVisualEra(), h.quantumPhase, this.clock.currentBeat, h.releasedPages);
       if (ev.type === 'chapter_complete') completed = true;
     }
     this.scene.processEvents(events, this.effectiveVisualEra(), h);
@@ -716,7 +737,7 @@ class LightAtLargeApp {
     const respawnDelay =
       this.physics.lastCollapse?.item?.kind === 'event_horizon' ? 1.25 : COLLAPSE_RESPAWN_DELAY;
     if (!h.alive && h.deathTimer >= respawnDelay) {
-      this.restartAttempt(true);
+      this.restartAttempt(true, true);
     }
   }
 
@@ -726,6 +747,7 @@ class LightAtLargeApp {
     if (this.currentEra === 6) {
       this.beginGrandFinale();
     } else {
+      if (this.playMode === 'walk') this.journey.push(...this.physics.hero.flightPath);
       this.beginFinishing();
     }
   }
@@ -859,7 +881,7 @@ class LightAtLargeApp {
     if (!f.released && u >= 1) {
       f.released = true;
       this.scene.releasePortalExit();
-      this.synth.playSfx({ type: 'gate', x: h.x, y: h.y, z: h.z, detail: 'chapter_aperture' }, this.effectiveVisualEra(), h.quantumPhase);
+      this.synth.playSfx({ type: 'gate', x: h.x, y: h.y, z: h.z, detail: 'chapter_aperture' }, this.effectiveVisualEra(), h.quantumPhase, this.clock.currentBeat, h.releasedPages);
     }
     if (f.released && f.t >= f.closureAt) this.beginClosure(true);
   }
@@ -871,14 +893,14 @@ class LightAtLargeApp {
     const steps = this.clock.update(this.physics.musicTime);
     const beat = this.physics.musicTime / (60 / this.chapter.meta.bpm);
     const sym = this.currentEra === 6 && getCh6Choreography(beat).isSymphony;
-    for (const st of steps) this.synth.triggerStep(st, this.effectiveVisualEra(), h.quantumPhase, sym);
+    for (const st of steps) this.synth.triggerStep(st, this.effectiveVisualEra(), h.quantumPhase, sym, h);
   }
 
   private beginClosure(fromPortal = false): void {
     const era = this.currentEra;
-    const walkNext = this.playMode === 'walk' && era < 6;
-    const target: ClosureTarget = walkNext
-      ? { kind: 'interlude', era: (era + 1) as EraId }
+    const next = CAMPAIGN[CAMPAIGN.indexOf(era) + 1];
+    const target: ClosureTarget = this.playMode === 'walk' && next !== undefined
+      ? { kind: 'interlude', era: next }
       : era === 6
         ? { kind: 'epilogue' }
         : { kind: 'advanced' };
@@ -1026,10 +1048,16 @@ class LightAtLargeApp {
   }
 
   private activeHint(heroX: number): string | null {
+    // Markers can be authored out of order. A newer instruction takes priority immediately.
+    let latest = -Infinity;
+    let hint = null;
     for (const h of this.chapter.hints) {
-      if (heroX >= h.x - 2 && heroX <= h.x + 24) return h.text;
+      if (heroX >= h.x - 2 && heroX <= h.x + 24 && h.x > latest) {
+        latest = h.x;
+        hint = h.text;
+      }
     }
-    return null;
+    return hint;
   }
 
   // ---- frame loop -----------------------------------------------------------
@@ -1064,6 +1092,7 @@ class LightAtLargeApp {
       dt: rawDt,
       time: this.realTime,
       musicTime: this.physics.musicTime,
+      journey: this.journey,
       hero: this.physics.hero,
       chapter: this.chapter,
       visualEra: this.effectiveVisualEra(),
@@ -1090,6 +1119,8 @@ class LightAtLargeApp {
     snap.attempt = this.attempt;
     snap.bestProgress = this.bestProgress;
     snap.beat = this.clock.currentBeat;
+    snap.releasedPages = h.releasedPages;
+    snap.scoreMiss = this.currentEra === 7 && hasMissedNote(h.lightTrace, snap.beat);
     snap.beatPhase = this.clock.beatPhase;
     snap.cameraRoll = this.currentEra === 6 && !this.reducedMotion ? gravityRoll(this.clock.currentBeat) : 0;
     snap.timeScale = h.timeScale;
@@ -1147,12 +1178,12 @@ class LightAtLargeApp {
       const value = p.get(key);
       if (value === '0') return 0;
       const n = Number(value);
-      return Number.isInteger(n) && n >= 1 && n <= 6 ? n as EraId : null;
+      return Number.isInteger(n) && n >= 1 && n <= 7 ? n as EraId : null;
     };
     const clo = previewEra('closure');
     if (clo !== null) {
       this.synth.unlock();
-      this.playMode = clo === 0 ? 'chapter' : 'walk';
+      this.playMode = 'walk';
       this.loadChapter(clo);
       const h = this.physics.hero;
       h.x = this.chapter.lengthX;
@@ -1162,7 +1193,6 @@ class LightAtLargeApp {
     }
     const inter = previewEra('interlude');
     if (inter !== null) {
-      if (inter === 0) this.playMode = 'chapter';
       this.enterChapterInterlude(inter);
       return;
     }

@@ -234,6 +234,7 @@ export class CameraRig {
         const align = smooth01((heroBeat - 56.5) / 11.5);
         look.y *= 1 - align;
         fov += align * 8;
+        if (!this.reducedMotion) pos.z += 4.8 * smooth01((heroBeat - 96) / 8);
       }
     } else if (features.chrono) {
       // Ch V (THE VEIL): crisp Photon Frame zoom + wider inverted horizon framing + wider Stargate framing in Phase 5.4
@@ -243,6 +244,13 @@ export class CameraRig {
       pos.set(hero.x + 4.0, 3.9 + hero.y * 0.22, 16.4 + chronoZoom + rollK * 2.4 + stargate * 1.5);
       look.set(hero.x + this.veilLookAhead(rollK), 3.5 + hero.y * 0.16, -1.2);
       fov = (hero.chronoActive ? 41 + rollK * 5 : 46) + rollK * 3.5 + stargate * 4.5 + bass * 2.6;
+    } else if (f.chapter.meta.id === 7) {
+      // Draw the second stave directly above the player, with both launch and landing in view.
+      const fold = this.reducedMotion ? 0 : smooth01((heroBeat - 8) / 3) * (1 - smooth01((heroBeat - 13) / 3));
+      const x = hero.x + 5.2 * (1 - fold);
+      pos.set(x, 4.0, 17.6 + fold * 10);
+      look.set(x, 3.65, 0);
+      fov = 46;
     } else if (visualEra === 1) {
       pos.set(hero.x + 5.2, 3.6, 17.5);
       look.set(hero.x + 5.2, 3.6, 0);

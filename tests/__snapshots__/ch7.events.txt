@@ -1,0 +1,54 @@
+   5.000 jump y=0.00
+   6.367 land y=0.00
+   8.000 jump y=0.00
+   8.400 qualia y=3.60
+   9.367 land y=0.00
+  12.900 trace_contact y=0.00
+  24.000 jump y=0.00
+  25.367 land y=0.00
+  28.000 jump y=0.00
+  29.367 land y=0.00
+  34.717 trace_contact unlock y=5.20
+  36.400 jump y=0.00
+  37.767 land y=0.00
+  38.717 trace_contact unlock y=5.20
+  40.850 jump y=0.00
+  41.300 qualia y=3.65
+  42.217 land y=0.00
+  47.000 jump y=0.00
+  48.367 land y=0.00
+  52.000 jump y=0.00
+  53.367 land y=0.00
+  56.000 jump y=0.00
+  57.367 land y=0.00
+  58.750 jump y=0.00
+  60.117 land y=0.00
+  63.717 trace_contact unlock y=5.20
+  64.900 jump y=0.00
+  66.017 trace_contact unlock y=5.20
+  66.267 land y=0.00
+  68.717 trace_contact unlock y=5.20
+  69.300 jump y=0.00
+  70.667 land y=0.00
+  72.900 trace_contact y=0.00
+  79.150 jump y=0.00
+  80.517 land y=0.00
+  81.150 trace_contact y=0.00
+  87.300 jump y=0.00
+  88.667 land y=0.00
+  89.150 trace_contact y=0.00
+ 100.000 trace_contact release y=0.50
+ 103.700 jump y=0.00
+ 105.067 land y=0.00
+ 106.000 trace_contact release y=0.50
+ 109.500 jump y=0.00
+ 110.000 qualia y=3.55
+ 110.867 land y=0.00
+ 112.000 trace_contact release y=0.50
+ 127.250 jump y=0.00
+ 127.817 chapter_complete y=3.03
+--
+result PASS
+qualia 3/3
+beat 127.817
+hero x=613.520 y=3.033 twinY=0.000

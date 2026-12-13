@@ -5,7 +5,7 @@
  *
  * Prints one PASS / FAIL line per chapter and exits non-zero if any chapter fails.
  */
-import { compileChapter } from '../src/chapters';
+import { CAMPAIGN, compileChapter } from '../src/chapters';
 import type { EraId } from '../src/core/types';
 import type { RouteStep } from './routes/types';
 import { formatResult, runSim } from './sim-core';
@@ -16,19 +16,13 @@ import { route as ch3 } from './routes/ch3';
 import { route as ch4 } from './routes/ch4';
 import { route as ch5 } from './routes/ch5';
 import { route as ch6 } from './routes/ch6';
+import { route as ch7 } from './routes/ch7';
 
-const ROUTES: [EraId, RouteStep[]][] = [
-  [0, ch0],
-  [1, ch1],
-  [2, ch2],
-  [3, ch3],
-  [4, ch4],
-  [5, ch5],
-  [6, ch6]
-];
+const ROUTES: Record<EraId, RouteStep[]> = { 0: ch0, 1: ch1, 2: ch2, 3: ch3, 4: ch4, 5: ch5, 6: ch6, 7: ch7 };
 
 let failed = 0;
-for (const [n, route] of ROUTES) {
+for (const n of CAMPAIGN) {
+  const route = ROUTES[n];
   const chapter = compileChapter(n);
   const result = runSim(chapter, route, { verbose: false, log: () => {} });
   if (!result.pass) failed++;

@@ -40,6 +40,7 @@ import {
 } from './veil';
 import { bladeBox, inFreefall, VOID_LIMIT, trackInset, tunnelSection, wellAcceleration } from './quantumFlight';
 import { assertNever } from './util';
+import { SEALS, SHUTTERS, RELEASE_WINDOW, struck } from './palimpsest';
 import { lightIsSolid, lightSurface, recordLight } from './persistence';
 import { observerBridgeOffset, recordObserverTrace } from './observerBridges';
 
@@ -68,6 +69,7 @@ export function getItemY(item: LevelItem, musicTime: number, trace?: HeroState['
 
 export function createInitialHero(zenMode: boolean): HeroState {
   return {
+    releasedPages: 0,
     lightTrace: [],
     flightPath: [],
     chapterRelays: 0,
@@ -142,6 +144,7 @@ export class PhysicsEngine {
       const h = this.hero;
       const trace = checkpoint.observerTrace;
       h.observerTrace = trace ? { heights: trace.heights.slice(), observedAt: trace.observedAt } : null;
+      h.releasedPages = checkpoint.releasedPages ?? 0;
       h.lightTrace = checkpoint.lightTrace?.slice() ?? [];
       h.flightPath = checkpoint.flightPath?.slice() ?? [];
       h.chapterRelays = checkpoint.chapterRelays ?? 0;
@@ -190,6 +193,7 @@ export class PhysicsEngine {
     const h = this.hero;
     const trace = h.observerTrace;
     return {
+      releasedPages: h.releasedPages,
       lightTrace: h.lightTrace.slice(),
       flightPath: h.flightPath.slice(),
       chapterRelays: h.chapterRelays,
@@ -251,6 +255,7 @@ export class PhysicsEngine {
     // releasing SHIFT springs `veilTime` elastically forward back onto `musicTime`.
     h.timeScale = 1.0;
     const simDt = dt;
+    const prevTime = this.musicTime;
     this.musicTime += simDt;
     if (chapter.features.chrono) {
       if (!h.chronoActive) {
@@ -376,10 +381,14 @@ export class PhysicsEngine {
     }
     this.resolveItems(chapter, prevX, prevY, prevVeilTime, events, wasGrounded);
     if (h.alive) this.updateTwin(dt, simDt, chapter, prevX, events);
-    if (chapter.features.persistence && h.alive) {
-      recordLight(h.lightTrace, beat, beat - simDt * chapter.meta.bpm / 60, prevY, h.y);
+    // The CRT still draws the recent flight even without any recorded platforms.
+    if (h.alive && (era === 1 || chapter.features.persistence)) {
+      recordLight(h.lightTrace, beat, prevTime * chapter.meta.bpm / 60, prevY, h.y);
     }
-    if (era === 6 && h.alive && beat * 4 + 1e-8 >= h.flightPath.length) {
+    if (era === 7 && h.alive) {
+      this.playScore(beat, prevTime * chapter.meta.bpm / 60, input, events);
+    }
+    if (h.alive && beat * 4 + 1e-8 >= h.flightPath.length) {
       h.flightPath.push(h.y);
     }
     if (era === 6 && h.alive && h.mirrorActive && h.waveForm) {
@@ -1270,6 +1279,30 @@ export class PhysicsEngine {
         assertNever(item.gateKind, 'PhysicsEngine.applyGate');
     }
     events.push({ type: 'gate', x: item.x, y: h.y, z: h.z, detail: item.gateKind });
+  }
+
+  // A note is tested once, at the same sample the player sees on the upper staff.
+  // Unlocking precedes contact so the doors can visibly part before the crossing.
+  private playScore(beat: number, prev: number, input: FrameInput, events: SimEvent[]): void {
+    const h = this.hero;
+    const crosses = (at: number) => prev < at && at <= beat;
+    for (const note of SHUTTERS) {
+      if (crosses(note.replayAt) && struck(h.lightTrace, note)) {
+        events.push({ type: 'trace_contact', detail: 'unlock', x: h.x, y: 5.2, z: 0 });
+      } else if (crosses(note.wall) && !struck(h.lightTrace, note)) {
+        this.handleCollapse(events, 'hero', null, 'missed_note');
+        return;
+      }
+    }
+    const seal = SEALS[h.releasedPages];
+    if (seal === undefined) return;
+    if (input.secondaryPressed && beat >= seal - RELEASE_WINDOW && prev < seal) {
+      h.releasedPages++;
+      events.push({ type: 'trace_contact', detail: 'release', x: h.x, y: h.y + 0.5, z: 0 });
+    } else if (crosses(seal)) {
+      this.handleCollapse(events, 'hero', null, 'sealed_page');
+      if (h.alive) h.releasedPages++; // Zen Shield absorbed the wall.
+    }
   }
 
   private handleCollapse(

@@ -273,21 +273,8 @@ vec3 shade2038Cosmos(vec2 uv) {
   col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
   col *= (1.0 - dot(dir, dir) * 0.36);
 
-  // Ch V Climax (after Surrender Wall): a crackling vertical 1974 CRT fracture splits deep space open!
-  if (uVeilRiftCrack > 0.005) {
-    float jag = (hash12(vec2(floor(uv.y * 58.0), floor(uTime * 18.0))) - 0.5) * 0.016;
-    float cx = 0.5 + jag;
-    float halfW = uVeilRiftCrack * 0.088;
-    float dEdge = abs(uv.x - cx);
-    if (dEdge < halfW) {
-      vec3 crt = shade1974CRT(uv, 0.06) * 1.25 + vec3(0.03, 0.14, 0.05);
-      col = mix(col, crt, smoothstep(halfW, halfW * 0.45, dEdge) * min(1.0, uVeilRiftCrack * 1.4));
-    }
-    float rim = abs(dEdge - halfW);
-    col += vec3(0.24, 1.0, 0.48) * exp(-rim * 44.0) * uVeilRiftCrack * 0.9;
-    col += vec3(0.95, 1.0, 0.95) * exp(-rim * 190.0) * uVeilRiftCrack * 1.15;
-  }
-
+  // The aperture closes on a silent, unlit interval. Keep the final jump visible.
+  col *= 1.0 - 0.48 * uVeilRiftCrack * smoothstep(0.13, 0.68, length(uv - 0.5));
   return col;
 }
 
@@ -403,7 +390,11 @@ void main() {
   }
 
   vec3 col = vec3(0.0);
-  if (uEra < 0.5) {
+  if (uEra > 6.5) {
+    float fade = smoothstep(0.835, 0.918, uProgress);
+    col = texture2D(tScene, uv).rgb + 0.63 * (1.0-fade) * glowTap(uv);
+    col *= 1.0 - 0.6 * dot(uv - 0.5, uv - 0.5);
+  } else if (uEra < 0.5) {
     col = texture2D(tScene, uv).rgb + 0.85 * glowTap(uv);
     col *= 1.0 - 0.48 * dot(uv - 0.5, uv - 0.5);
   } else if (uEra < 1.5) {
@@ -496,6 +487,13 @@ void main() {
     col = mix(col, vec3(0.95, 1.0, 0.96), smoothstep(0.84, 1.0, fPinpoint) * 0.75);
   }
 
+  if (uEra < 0.5) {
+    float returnStroke = smoothstep(0.88, 0.994, uProgress);
+    vec2 glass = abs(uv - 0.5) * 2.0;
+    float rim = max(glass.x + 0.115 * glass.y * glass.y, glass.y + 0.115 * glass.x * glass.x);
+    col *= 1.0 - returnStroke * (0.13 + 0.12 * sin(uv.y * uResolution.y * 1.57) + 0.66 * smoothstep(0.88, 1.06, rim));
+    col += vec3(0.15, 0.9, 0.37) * returnStroke * (0.18 * exp(-abs(rim-0.965)*90.0) + 0.22 * exp(-abs(uv.y-0.5)*220.0));
+  }
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;

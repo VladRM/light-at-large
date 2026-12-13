@@ -168,7 +168,21 @@ The mirror invites the player to close the one-beat gap. Once synchronized, read
 
 ---
 
-## Chapter V — `THE VEIL` (`2038 · Cosmic Horizon & The Reducing Valve`) — *Approved Redesign Spec*
+## Chapter V — THE PALIMPSEST (2030 · Optical Archive)
+
+At 120 BPM the chapter lasts 64 seconds. The line above the player, the light bridges, the piano and the locks all read the same movement. A missed phrase can be played again from its beginning.
+
+- **Imprint, beats 0–22.** Draw freely on beats 3–11. The camera pulls back and the line becomes a solid bridge over the first field of shards. A blank line also works.
+- **Recollection, beats 22–44.** Two jumps over glass become high notes. The upper voice opens two shutters while the player jumps below.
+- **Intention, beats 44–72.** Compose a leap, a rest and a leap. Sixteen beats later the shutters check the heights at the marked instants. A jump on the second pass cannot repair a missed note.
+- **Reconstruction, beats 72–96.** Cross the last phrase backwards, the middle phrase upside down and the first and last phrases superimposed.
+- **Letting Go, beats 96–128.** Tap Shift once in each gold band. Each release removes one line and one voice. The page turns white and a final jump carries the light into the Veil.
+
+Run `npm run sim -- 7` or open `?interlude=7`. The era IDs in `CAMPAIGN` follow the order `1, 2, 3, 4, 7, 5, 0, 6`. The IDs keep existing routes and preview links working.
+
+---
+
+## Chapter VI — `THE VEIL` (`2038 · Cosmic Horizon & The Reducing Valve`) — *Approved Redesign Spec*
 
 - **BPM / Speed**: `140 BPM` / `12.8 u/s` (`~39.4 s`, `92` beats; `1 beat = 5.486 u`). **Zero hero speed changes (`clockBoost = 1.0`)** — `hero.x` and `musicTime` stay 100% locked to the song so every shutter, clock-hand, orbital bridge, and aperture sits at a fixed musical point.
 - **Controls**:
@@ -252,23 +266,39 @@ The mirror invites the player to close the one-beat gap. Once synchronized, read
   1. `71.0`: Elevated Double-Slit Aperture (`double_slit`) → Grand Cosmic Wave Form with wider Stargate camera framing.
   2. `74.0, 77.5, 81.0`: Three Concentric Stargate Rings (`4.5 → 4.3 → 4.1 u`) — align & freeze each breathing aperture on the beat.
   3. `84.0 – 88.5`: **The Surrender Wall** (`surrender_wall` at `86.5`) — drums drop to a single suspended chord; holding `SHIFT` flips the finite Chrono halo into infinite gold-white (`∞`) and melts the unbroken wall of light into transparent open space.
-  4. `88.5 – 92.0`: Ring 3 dissolves (`◎` → `OPEN`); a razor-sharp vertical **1974 green CRT crack** (`uVeilRiftCrack`) splits deep space with a 1-bit phosphor ping → elevated **Horizon Rift Exit Aperture** (`92.0`) directly into Chapter VI (`MIND AT LARGE`).
+  4. `88.5 – 92.0`: Ring 3 dissolves (`◎` → `OPEN`); a razor-sharp vertical **1974 green CRT crack** (`uVeilRiftCrack`) splits deep space with a 1-bit phosphor ping → elevated **Horizon Rift Exit Aperture** (`92.0`) into darkness before Chapter VII.
 
 ---
 
-## Chapter VI — `MIND AT LARGE` (∞ · Undivided Light)
+## Chapter VII — THE AFTERIMAGE
+
+Between two frames of the 1974 CRT, the beam returns to the start of the screen. Two lights cross an ocean during that interval. Only at the end does the glass of the monitor come into view.
+
+The walk enters the duet after the Veil. Advanced Studio lists it as Chapter VII from the start.
+
+- **Open Water, beats 0–22.** The rose ring starts recording ground jumps. At 120 BPM the echo delay is 960 physics ticks. The optional jump on beat 16 can earn two Qualia, one now and one on playback.
+- **Second Voice, beats 22–38.** The lower sky repeats the first phrase. Each dotted arc shows an actual queued takeoff. Answer one beat later on the upper rail. Both recorded phrases use flat ground so the twin can reproduce the player's timing exactly.
+- **Undertow, beats 38–60.** Ride the recorded opening leap as the camera rolls. The second phrase plays above the player while the live part descends a staircase. The gold gate clears the queue and restores simultaneous jumps. Reduced motion keeps the camera upright.
+- **Zero Delay, beats 60–88.** Shared jumps lead to a double slit. Hold to lift both waves away from the glass, then release to bring them together. The final Qualia sits beneath the horizon.
+- **Standing Wave, beats 88–104.** Four more bars of shared flight bring the run to 52 seconds. Let the waves settle between the alternating lenses. The second crest climbs higher, the third takes a short pulse, and the last rise carries both voices into the exit.
+
+Run `npm run sim -- 0` for the reference route or open `?era=0&autoplay=1` for a live preview. Use `?interlude=0` for the playable introduction.
+
+---
+
+## Chapter VIII — `MIND AT LARGE` (∞ · Undivided Light)
 
 At 144 BPM the base speed of 13.4 units per second gives 5.5833 units per beat. The aperture sits at map beat 139. Overclock accelerates the last sprint, so the reference run reaches it at music beat 135.06, about 56.3 seconds in.
 
 - **Jump** (Space or click) clears spikes, links a relay or raises the wave while held.
 - **Shift** (or right-click) switches between cyan Cosmic and green 1974. Objects in the selected phase are solid. Red hazards affect both phases. Each switch sends a wavefront out from the hero.
-- The sky recalls the earlier eras through circuits, reflected irises and wireframe geometry. Starting at beat 68, the six musical voices play together. The [transition review](CHAPTER_6_REVIEW.md) lists the handoffs in music time.
+- The outer ring of the cathedral follows the heights played in the preceding chapters of this walk. The sky recalls the earlier eras through circuits, reflected irises and wireframe geometry. Starting at beat 68, the six musical voices play together. The [transition review](CHAPTER_6_REVIEW.md) lists the handoffs in music time.
 
 ### Phase 6.1 — `TWO SIDES OF ONE LIGHT` · Beats 0–28
 
 The first ghost field and red spikes teach the color rule. Shift to green to pass the first cyan blade and jump for Qualia 1. Leap from the green bridge, shift between opposing guillotines at beat 17 and catch the cyan relay. The next pair leads straight into the spinning clock hand. The blades extend as the hero approaches.
 
-### Phase 6.2 — `THE PRISM OF MEMORY` · Beats 28–68
+### Phase 6.2 — `THE PRISM` · Beats 28–68
 
 1. **Impossible Tunnel**. Enter the slit at map beat 29. Follow the bright ribbon. Split diamonds mark the two exchanges between channels. Ride the cyan crest for Qualia 2 and return to green as the paths cross again.
 2. **Mirrored Wave**. The twin appears across the glass at 42.2. Both paths use the selected phase for collisions. Clear the low knot and twin wall together, phase through the paired cyan walls and thread the iris at 51.8.
@@ -289,17 +319,3 @@ Overclock increases speed to 1.24×. The capacitor launches the hero through the
 The cathedral samples the run every quarter beat. Its stained glass and filaments follow the player's heights and the mirrored wave. During the 8.6-second finale (3.4 seconds in reduced motion), the window fractures, 18,000 particles burst outward, gather into an eye and collapse to a point. The 1974 ping leads into the cosmic eye and epilogue.
 
 ---
-
-## Hidden Chapter 0 — THE AFTERIMAGE
-
-Between two frames of the 1974 CRT, the beam returns to the start of the screen. The blank interval contains an ocean that remembers the player's jumps.
-
-Press `0` or activate the signal readout on the title screen. The chapter appears as `00` in Advanced Studio for the rest of the session once discovered. The regular walk still begins at Chapter I.
-
-- **Exposure, beats 0–22.** The rose ring starts recording ground jumps. At 120 BPM the echo delay is 960 physics ticks. The optional jump on beat 16 can earn two Qualia, one now and one on playback.
-- **Second Voice, beats 22–38.** The lower sky repeats the first phrase. Each dotted arc shows an actual queued takeoff. Answer one beat later on the upper rail. Both recorded phrases use flat ground so the twin can reproduce the player's timing exactly.
-- **Undertow, beats 38–60.** Ride the recorded opening leap as the camera rolls. The second phrase plays above the player while the live part descends a staircase. The gold gate clears the queue and restores simultaneous jumps. Reduced motion keeps the camera upright.
-- **Zero Delay, beats 60–88.** Shared jumps lead to a double slit. Hold to lift both waves away from the glass, then release to bring them together. The final Qualia sits beneath the horizon.
-- **Standing Wave, beats 88–104.** Four more bars of shared flight bring the run to 52 seconds. Let the waves settle between the alternating lenses. The second crest climbs higher, the third takes a short pulse, and the last rise carries both voices into the exit.
-
-Run `npm run sim -- 0` for the reference route or open `?era=0&autoplay=1` for a live preview. Use `?interlude=0` for the playable introduction.

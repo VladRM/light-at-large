@@ -117,6 +117,10 @@ export class EventFx {
           break;
         }
         case 'trace_contact':
+          if (ev.detail === 'release' || ev.detail === 'unlock') {
+            particles.burst(ev.x + 0.5, ev.y, z, 32, 0xffdc99, 6.5, 0.4, 0.68);
+            pulses.spawnWave(ev.x + 0.5, ev.y, z, 0xffe6be, 'ripple', 0.6, 0.4, 4.5, 0.68);
+          }
           pulses.spawnWave(ev.x + 0.5, ev.y, z, theme.palette.accent, 'ripple', 0.34, 0.12, 1.65, 0.66);
           break;
         case 'land':

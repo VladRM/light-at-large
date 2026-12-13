@@ -3,21 +3,21 @@ import { ChapterBuilder } from './ChapterBuilder';
 
 export const CH0_META: ChapterMeta = {
   id: 0,
-  chapterNum: 'CHAPTER 0',
+  chapterNum: 'CHAPTER VII',
   title: 'THE AFTERIMAGE',
   year: '00',
-  eraName: 'VERTICAL BLANKING',
-  subtitle: 'The light between frames',
-  tagline: 'An ocean hides in the instant the beam takes to return. Play a duet with your own past.',
+  eraName: 'BETWEEN MOMENTS',
+  subtitle: 'Two Lights on Open Water',
+  tagline: 'Follow a second light across an ocean with no horizon.',
   bpm: 120,
   baseSpeed: 10,
   accentHex: '#8fffea',
   interludeProse:
-    'Between two frames of 1974, the screen goes dark. The beam travels home. In that sliver of time, an ocean has learned to remember every step you take.',
+    'Water rises out of the dark. Your foot touches the surface. Somewhere beneath it, a second light starts to move.',
   controls: [
     {
       keys: 'SPACE / CLICK', action: 'Jump', key: 'SPACE', mouse: 'left', mode: 'press', anim: 'twin',
-      legend: 'Jump as the *mint* light. The rose light repeats your jumps *16 beats later*.', isNew: true
+      legend: 'Jump as the *mint* light. The rose light follows your jumps after *16 beats*. Watch both sides.', isNew: true
     },
     {
       keys: 'HOLD SPACE / CLICK', action: 'Rise', key: 'SPACE', mouse: 'left', mode: 'hold', anim: 'wave',
@@ -52,37 +52,33 @@ export function buildChapter0(): CompiledChapter {
     b.hazard(start + 11.6, 0, 2, side);
   };
 
-  b.phase('0.1', 'EXPOSURE', 0, 22, 'In the blank interval the phosphor writes a memory of the player.', () => {
-    b.transmit(0.25, 7.5, 'CRT_74', 'Beam off. Returning to the first line.');
-    b.transmit(8, 15, 'LIGHT', 'I can hear my feet on the water.');
-    b.transmit(15.25, 21.75, 'LIGHT', 'How deep is a moment of darkness?');
+  b.phase('0.1', 'OPEN WATER', 0, 22, 'Enter the water and establish the first phrase of the duet.', () => {
+    b.transmit(8, 17.5, 'LIGHT', 'I can hear my feet on the water.');
     b.hint(0.5, 'JUMP THROUGH THE ROSE RING');
-    b.hint(6.5, 'THE WATER REMEMBERS EACH JUMP');
-    b.hint(13.5, 'TAKE THE GOLD LIGHT TO LEAVE AN ECHO');
+    b.hint(13.5, 'JUMP FOR THE GOLD SPARK');
     b.gate(4.75, 'mirror_sync', 1.3, 3.6, true, 'up', { twinDelay: ECHO_BEATS });
     phrase(8);
     b.qualia(16.7, 3);
   });
 
   b.phase('0.2', 'SECOND VOICE', 22, 38, 'The first four bars play back underfoot. Answer one beat later.', () => {
-    b.transmit(22, 29.5, 'ECHO', 'I was you, eight seconds ago.');
-    b.transmit(30, 37, 'ECHO', 'You left something here for me.');
-    b.hint(21.5, 'FOLLOW THE ROSE JUMPS ONE BEAT LATER');
-    b.hint(30, 'THE LOWER GOLD LIGHT BELONGS TO YOUR PAST');
+    b.transmit(22, 30, 'ROSE LIGHT', 'I can hear you from under here.');
+    b.hint(21.5, 'WATCH ROSE · JUMP ONE BEAT AFTER IT');
+    b.hint(30, 'ROSE IS HEADING FOR THE LOWER SPARK');
     phrase(8 + ECHO_BEATS, true);
     b.qualia(16.7 + ECHO_BEATS, 3, below);
     phrase(25);
     b.hazard(33.7, 0);
   });
 
-  b.phase('0.3', 'UNDERTOW', 38, 60, 'Trade places with the recorded light while its next phrase unfolds.', () => {
+  b.phase('0.3', 'UNDERTOW', 38, 60, 'Trade sides as the second phrase unfolds.', () => {
     b.transmit(38, 46, 'LIGHT', 'We traded skies.');
-    b.transmit(46.5, 55.5, 'ECHO', 'From here, you look like my reflection.');
-    b.hint(37.4, 'YOUR FIRST LEAP RETURNS · RIDE THE MINT ARC');
+    b.transmit(46.5, 55.5, 'ROSE LIGHT', 'From here, you look like my reflection.');
+    b.hint(37.4, 'STAY ON THE MINT ARC');
     b.lightBridge(38, 41.55, 7.5, 10.1, { gain: 0.62, lift: 1.15 });
     b.hazard(38.85, 0, 9);
     b.hint(48.5, 'JUMP OFF THE LAST STEP');
-    b.hint(54, 'JUMP THROUGH GOLD TO MEET YOUR ECHO');
+    b.hint(54, 'JUMP THROUGH GOLD TO SYNC BOTH LIGHTS');
     phrase(25 + ECHO_BEATS, true);
     b.hazard(33.7 + ECHO_BEATS, 0, 1, below);
     // Answer the second voice on a rising staircase, then fall back to the seam.
@@ -96,9 +92,8 @@ export function buildChapter0(): CompiledChapter {
 
   b.phase('0.4', 'ZERO DELAY', 60, 88, 'The two voices lock, then draw the same waveform on opposite sides of the horizon.', () => {
     b.transmit(60, 67.5, 'LIGHT', 'One footfall. Two skies.');
-    b.transmit(68, 76, 'ECHO', 'When the beam comes back, where do we go?');
-    b.transmit(77, 83, 'LIGHT', 'You stay behind my eyelids.');
-    b.transmit(83.25, 87.8, 'ECHO', 'Once more. Together.');
+    b.transmit(77, 83, 'LIGHT', 'There is a low hum beneath the water.');
+    b.transmit(83.25, 87.8, 'ROSE LIGHT', 'Once more. Together.');
     b.hint(59.5, 'BOTH JUMP NOW · WATCH BOTH SIDES');
     b.hint(65.5, 'JUMP THROUGH CYAN TO BECOME A WAVE');
     b.hint(69.75, 'HOLD TO RISE · RELEASE TO GLIDE DOWN');
@@ -123,11 +118,10 @@ export function buildChapter0(): CompiledChapter {
     b.waveChannel(86.5, 1.8, 4.9, 1.3, reflection);
   });
   b.phase('0.5', 'STANDING WAVE', 88, 104, 'Three answering swells and one last climb through both apertures.', () => {
-    b.transmit(88, 94, 'LIGHT', 'Which one of us is the echo?');
-    b.transmit(94.25, 99.5, 'ECHO', 'Listen. There is only one note.');
-    b.transmit(99.75, 104, 'LIGHT', 'There. The first green pixel.');
-    b.hint(87.5, 'RETURN TO THE GLASS · SECOND SWELL HIGHER');
-    b.hint(94.8, 'SHORT PULSE · RETURN TO THE GLASS');
+    b.transmit(94.25, 99.5, 'ROSE LIGHT', 'Listen. There is only one note.');
+    b.transmit(100.5, 104, 'LIGHT', 'There. A green line.');
+    b.hint(87.5, 'RELEASE TO SINK · RISE FOR THE NEXT LENS');
+    b.hint(94.8, 'SHORT PULSE · RELEASE TO SINK');
     b.hint(100, 'ONE LAST SWELL THROUGH BOTH RINGS');
 
     // The near lip belongs to one voice, the far lip to the other.

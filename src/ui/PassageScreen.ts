@@ -40,13 +40,14 @@ type TeleVoice = 'type' | 'latch' | 'dither' | 'stars';
 type HeadVoice = 'type' | 'stars' | 'fade';
 
 const ERA_VOICE: Record<EraId, { tele: TeleVoice; charSec: number; head: HeadVoice; upperLog: boolean }> = {
-  0: { tele: 'stars', charSec: 0, head: 'stars', upperLog: true },
+  0: { tele: 'type', charSec: 0.036, head: 'stars', upperLog: true },
   1: { tele: 'type', charSec: 0.03, head: 'type', upperLog: true },
   2: { tele: 'latch', charSec: 0, head: 'type', upperLog: true },
   3: { tele: 'dither', charSec: 0.024, head: 'type', upperLog: true },
   4: { tele: 'type', charSec: 0.02, head: 'type', upperLog: false },
   5: { tele: 'stars', charSec: 0, head: 'stars', upperLog: false },
-  6: { tele: 'type', charSec: 0.026, head: 'fade', upperLog: false }
+  6: { tele: 'type', charSec: 0.026, head: 'fade', upperLog: false },
+  7: { tele: 'stars', charSec: 0, head: 'fade', upperLog: false }
 };
 
 /** Seconds; they match the CSS animations / transitions in style.css (PASSAGE section). */
@@ -72,8 +73,7 @@ const HEAD_YEAR_CHAR = 0.034;
 /** Inline custom properties the passage may set on the canvas (all removed by hide()). */
 const CANVAS_VARS = ['--pass-x', '--pass-y', '--pass-R', '--pass-ap-delay', '--pass-hx', '--pass-hy'];
 
-const PROMPT_CLOSURE = 'click or press space';
-const PROMPT_INTERLUDE = 'click or press space to begin';
+const TOUCH_INPUT = '(pointer: coarse) and (hover: none)';
 
 /** Deterministic jitter so typing rhythm does not depend on Math.random (stable between runs). */
 function jitter(i: number): number {
@@ -356,7 +356,7 @@ export class PassageScreen {
     this.thesisText.textContent = c?.thesis ?? '';
     this.question.textContent = c?.question ?? '';
     this.mirror.textContent = era === 4 ? (c?.question ?? '') : '';
-    this.promptLabel.textContent = PROMPT_CLOSURE;
+    this.promptLabel.textContent = matchMedia(TOUCH_INPUT).matches ? 'tap to continue' : 'click or press space';
     this.buildRecord(era, record);
     this.prepareTelemetry(c?.telemetry ?? '');
 
@@ -552,7 +552,9 @@ export class PassageScreen {
     const hasEpi = morph && !!this.closure;
 
     // Content of the interlude layer.
-    this.epiSrc.textContent = hasEpi ? `— left open in ${CHAPTER_CATALOG[this.fromEra].year}` : '';
+    this.epiSrc.textContent = hasEpi
+      ? this.fromEra === 0 ? '— left open in The Afterimage' : `— left open in ${CHAPTER_CATALOG[this.fromEra].year}`
+      : '';
     this.title.textContent = m.title;
     this.buildProse(m.interludeProse);
     this.buildLegend(m.controls);
@@ -625,7 +627,7 @@ export class PassageScreen {
   }
 
   private showBeginPrompt(): void {
-    this.promptLabel.textContent = PROMPT_INTERLUDE;
+    this.promptLabel.textContent = matchMedia(TOUCH_INPUT).matches ? 'tap to begin' : 'click or press space to begin';
     this.prompt.classList.add('on');
     this.revealDone = true;
   }
@@ -699,6 +701,12 @@ export class PassageScreen {
       keys.appendChild(el('kbd', `pass-key${c.mode === 'hold' ? ' held' : ''}`, c.key));
       keys.appendChild(el('span', 'pass-or', '/'));
       keys.insertAdjacentHTML('beforeend', mouseSvg(c.mouse === 'right' ? 'right' : 'left'));
+      const touchKeys = el('span', 'pass-touch-keys');
+      const touchMode = c.mode === 'hold' ? 'Hold' : 'Tap';
+      touchKeys.append(
+        el('span', 'pass-mode', touchMode),
+        el('kbd', 'pass-key', c.key === 'SHIFT' ? 'SHIFT' : 'SCREEN')
+      );
       const verb = el('p', 'pass-verb');
       // NEW leads the line so it can never be orphaned on a wrapped last line.
       if (c.isNew) verb.appendChild(el('span', 'pass-new', 'new'));
@@ -708,7 +716,7 @@ export class PassageScreen {
         if (i % 2 === 1) verb.appendChild(el('span', 'term', part));
         else verb.appendChild(document.createTextNode(part));
       });
-      row.append(keys, verb);
+      row.append(keys, touchKeys, verb);
       row.insertAdjacentHTML('beforeend', animSvg(c.anim));
       this.legend.appendChild(row);
     }

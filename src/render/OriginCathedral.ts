@@ -1,3 +1,4 @@
+import { CAMPAIGN } from '../chapters';
 import { Photon, PHOTON_TINT } from './Photon';
 import * as THREE from 'three';
 import { CathedralBloom } from './CathedralBloom';
@@ -132,7 +133,7 @@ function smooth01(t: number): number {
  */
 export class OriginCathedral {
   public readonly group = new THREE.Group();
-  private forms = [1, 2, 3, 4, 5, 6].map(() => new Photon());
+  private forms = CAMPAIGN.map(() => new Photon());
   private bloom = new CathedralBloom();
   private coreMat: THREE.ShaderMaterial;
   private rings: THREE.Group[] = [];
@@ -334,7 +335,8 @@ export class OriginCathedral {
     finaleBlast = 0,
     hero?: Readonly<HeroState>,
     finale = 0,
-    reduced = false
+    reduced = false,
+    journey?: readonly number[]
   ): void {
     if (!visible) {
       this.group.visible = false;
@@ -355,16 +357,16 @@ export class OriginCathedral {
       this.basePos.y + 0.095 * distance,
       this.basePos.z - 0.73 * distance
     );
-    if (hero) this.bloom.update(hero, time, beat, finale, reduced);
-    // Six incarnations retrace their orbits just before the glass bursts.
+    if (hero) this.bloom.update(hero, time, beat, finale, reduced, journey);
+    // All eight incarnations retrace their orbits just before the glass bursts.
     const arrival = smooth01((beat - 130) / 4);
     const home = smooth01((finale - 0.065) / 0.109);
     for (let i = 0; i < this.forms.length; i++) {
       const form = this.forms[i];
       form.visible = arrival > 0 && home < 1;
       if (!form.visible) continue;
-      const era = (i + 1) as 1 | 2 | 3 | 4 | 5 | 6;
-      const angle = i * Math.PI / 3 + (reduced ? 0 : time * 0.9 + home * 2.4);
+      const era = CAMPAIGN[i];
+      const angle = i * Math.PI * 2 / this.forms.length + (reduced ? 0 : time * 0.9 + home * 2.4);
       const radius = (reduced ? 5 : 8 - 3 * arrival) * (1 - home);
       form.position.set(radius * Math.cos(angle), radius * Math.sin(angle), 1.65);
       form.scale.setScalar(arrival * (1 - home) * 1.36);

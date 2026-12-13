@@ -1,6 +1,7 @@
-import type { EraId, SimEvent } from '../core/types';
+import type { EraId, HeroState, SimEvent } from '../core/types';
 import { LEITMOTIF_TRACKS, midiToFreq } from './LeitmotifTracks';
 import { InterludeAmbience } from './InterludeAmbience';
+import { PalimpsestScore } from './PalimpsestScore';
 import { SfxEngine } from './SfxEngine';
 import { releaseVoice } from './voice';
 
@@ -25,6 +26,7 @@ export class SynthEngine {
   private analyser: AnalyserNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private sfx: SfxEngine | null = null;
+  private palimpsest: PalimpsestScore | null = null;
   private bins = new Uint8Array(64);
   private spectrum: SpectrumData = {
     bass: 0,
@@ -82,6 +84,7 @@ export class SynthEngine {
 
       this.noiseBuffer = this.makeNoise(this.ctx);
       this.sfx = new SfxEngine(this.ctx, this.sfxBus, this.noiseBuffer);
+      this.palimpsest = new PalimpsestScore(this.ctx, this.musicBus, this.sfxBus);
       this.ambience = new InterludeAmbience(this.ctx, this.ambienceBus);
 
       // Ch V Photon Frame: continuous glassy D-Dorian sustain pad (silent until SHIFT is held)
@@ -245,24 +248,39 @@ export class SynthEngine {
     stepIndex: number,
     eraId: EraId,
     quantumPhase: 'cosmic' | 'retro',
-    symphony = false
+    symphony = false,
+    hero?: Readonly<HeroState>
   ): void {
     if (!this.ctx || !this.musicBus || !this.noiseBuffer || this.ctx.state !== 'running') return;
+
+    if (eraId === 7) {
+      this.palimpsest?.step(stepIndex, hero);
+      return;
+    }
+
+    const beat = stepIndex / 4;
+    const afterimage = eraId === 0;
+    const now = this.ctx.currentTime;
+    // Let the final membrane close on silence. The first notes in the ocean
+    // can then arrive alone, without the Veil's percussion under them.
+    if (eraId === 5 && beat >= 88) return;
+    if (afterimage && (beat < 1.5 || beat >= 100)) {
+      if (beat === 101.5) this.playRetrace(now);
+      if (beat === 103) this.playLead(now, midiToFreq(62), 1);
+      return;
+    }
 
     const symAll = eraId === 6 && symphony;
     const synthEra: EraId = eraId === 6 && !symAll && quantumPhase === 'retro' ? 1 : eraId;
     const track = LEITMOTIF_TRACKS[eraId];
-    const now = this.ctx.currentTime;
     const s16 = ((stepIndex % 16) + 16) % 16;
     const s32 = ((stepIndex % 32) + 32) % 32;
     const s64 = ((stepIndex % 64) + 64) % 64;
     const bar = Math.floor(s64 / 16);
 
     // During Ch V Surrender Wall (chronoInfinite), strip percussion so only the transcendent harmonic chord floats!
-    const beat = stepIndex / 4;
-    const afterimage = eraId === 0;
     const stripDrums = (eraId === 5 && this.chronoInfinite) ||
-      (afterimage && (beat < 4 || (beat >= 37.5 && beat < 41) || (beat >= 56 && beat < 60) || beat >= 100));
+      (afterimage && (beat < 4 || (beat >= 37.5 && beat < 41) || (beat >= 56 && beat < 60)));
     if (!stripDrums) {
       if (track.kick[s16] > 0) {
         this.playKick(now, track.kick[s16], synthEra);
@@ -299,15 +317,45 @@ export class SynthEngine {
       this.playArp(now, midiToFreq(arp) * this.pitchFactor, symAll ? 2 : synthEra);
     }
 
-    if (s16 === 0 && (synthEra >= 3 || afterimage)) {
+    if (s16 === 0 && (synthEra >= 3 || afterimage) && !(eraId === 5 && beat >= 84)) {
       const chord = track.chords[bar];
       if (chord) this.playChord(now, chord, synthEra);
     }
   }
 
-  public playSfx(ev: SimEvent, era: EraId, quantumPhase: 'cosmic' | 'retro'): void {
+  public playSfx(
+    ev: SimEvent,
+    era: EraId,
+    quantumPhase: 'cosmic' | 'retro',
+    beat?: number,
+    releasedPages?: number
+  ): void {
     if (!this.sfx || !this.ctx || this.ctx.state !== 'running') return;
+    if (era === 7 && this.palimpsest?.playEvent(ev, beat, releasedPages)) return;
+    if ((era === 0 || era === 5) &&
+      (ev.type === 'chapter_complete' || (ev.type === 'gate' && ev.detail === 'chapter_aperture'))) return;
     this.sfx.play(ev, era, quantumPhase);
+  }
+
+  private playRetrace(now: number): void {
+    if (!this.ctx || !this.musicBus) return;
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1150, now);
+    osc.frequency.exponentialRampToValueAtTime(2380, now + 0.39);
+    filter.type = 'lowpass';
+    filter.frequency.value = 2300;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.028, now + 0.22);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.musicBus);
+    osc.start(now);
+    osc.stop(now + 0.5);
+    releaseVoice(osc, [filter, gain]);
   }
 
   public playFinaleStage(stage: 'align' | 'implode' | 'ping' | 'awaken'): void {

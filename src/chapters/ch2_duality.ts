@@ -8,12 +8,12 @@ export const CH2_META: ChapterMeta = {
   year: '1987',
   eraName: 'MICROCHIP DIE',
   subtitle: 'Silicon Traces & Wave-Particle Awakening',
-  tagline: 'Slip beneath locked logic gates and uncollapse into a living wave.',
+  tagline: 'Cross the chip as a point of light and a traveling wave.',
   bpm: 128,
   baseSpeed: 10.6,
   accentHex: '#ffd24c',
   interludeProse:
-    'Beyond the tube waits a 1987 silicon die—an etched labyrinth of gold traces and binary 5-volt clocks. Blocked by locked gates, you drop onto a hidden layer beneath the surface and cross a double slit, discovering you are both discrete Particle and uncollapsed Wave.',
+    'A chip catches the stray signal. A clock pulses through a maze of gold. Somewhere ahead, a single track divides.',
   controls: [
     {
       keys: 'SPACE / CLICK',
@@ -26,13 +26,13 @@ export const CH2_META: ChapterMeta = {
     },
     {
       keys: 'HOLD SPACE / CLICK',
-      action: 'Crest smoothly upward in Uncollapsed Wave Form (release to trough)',
+      action: 'Hold to rise in Wave Form. Release to fall.',
       key: 'SPACE',
       mouse: 'left',
       mode: 'hold',
       anim: 'wave',
       isNew: true,
-      legend: 'Hold to crest as an uncollapsed *Wave*; release to trough.'
+      legend: 'As a *Wave*, hold to rise and release to fall.'
     }
   ]
 };
@@ -54,7 +54,8 @@ export function buildChapter2(): CompiledChapter {
     22,
     'The 1987 microchip recaptures the escaped spark onto a rising voltage clock—escalating from a 5V trace through pulsing bus registers and relays.',
     () => {
-      b.transmit(0.5, 21.0, 'DIE_87', 'SIGNAL CAPTURED ON 8-BIT BUS. ENFORCING BINARY CLOCK (0V / 5V).');
+      b.transmit(0.5, 9.0, 'DIE_87', 'SIGNAL CAPTURED ON 8-BIT BUS. CLOCK LOCKED.');
+      b.transmit(12.5, 18.5, 'DIE_87', 'SIGNAL PRESENT AT BOTH SLITS.');
       b.hint(1.5, 'CLIMB THE PULSING 5V CLOCK TRACES');
 
       // 1. Establish the 0V / 5V binary clock once (grounded 5V trace + 0V thermal valley)
@@ -88,7 +89,7 @@ export function buildChapter2(): CompiledChapter {
     'Impassable closed transistor gates block Trace A; a Silicon Via drops the signal onto Parallel Trace B over live substrate short-circuits.',
     () => {
       b.transmit(22.0, 41.5, 'DIE_87', 'TRACE A LOCKED. SIGNAL DROPPED THROUGH SILICON VIA TO LAYER B.');
-      b.hint(22.0, 'JUMP THROUGH THE VIA ONTO PARALLEL LAYER B');
+      b.hint(21.3, 'JUMP THROUGH THE VIA TO LAYER B');
 
       // Silicon Via (elevated jump-through portal) drops hero cleanly to z = BUS_B_Z (Layer B, src/core/constants.ts)
       b.gate(22.5, 'trace_b', 1.25, 2.9, true);
@@ -141,10 +142,10 @@ export function buildChapter2(): CompiledChapter {
     69,
     'Crossing the Double-Slit Aperture uncollapses the particle into a sinusoidal Light Wave weaving tight interference fringes.',
     () => {
-      b.transmit(44.75, 53.5, 'DIE_87', 'DOUBLE-SLIT APERTURE CROSSED. ERROR: STATE NEITHER 0 NOR 1.');
-      b.transmit(54.0, 66.0, 'SIGNAL', 'I am not a point. I am a ripple moving through every path at once.');
-      b.transmit(66.5, 70.5, 'DIE_87', 'PHOTON DETECTOR TRIGGERED. WAVEFORM COLLAPSED TO PARTICLE.');
-      b.hint(41, 'JUMP THROUGH THE DOUBLE SLIT · HOLD TO CREST');
+      b.transmit(44.75, 53.5, 'DIE_87', 'WHICH PATH? TWO OVERLAPPING SIGNALS.');
+      b.transmit(54.0, 64.0, 'SIGNAL', 'I can feel the ripples meet.');
+      b.transmit(66.5, 70.5, 'DIE_87', 'PHOTON DETECTOR LOGGED ONE HIT.');
+      b.hint(41, 'JUMP THROUGH THE DOUBLE SLIT · HOLD TO RISE');
 
       // Jump through the open Double Slit above the pedestal to enter Wave Form.
       b.gate(43.0, 'double_slit', 1.35, 3.5, true);

@@ -2,7 +2,7 @@
  * Shared helpers for the headless-sim tests: the committed reference routes, and a compact,
  * deterministic text serialisation of a sim run (the golden "event log").
  */
-import { compileChapter } from '../src/chapters';
+import { CAMPAIGN, compileChapter } from '../src/chapters';
 import type { EraId } from '../src/core/types';
 import type { FrameInput } from '../src/core/InputManager';
 import type { PhysicsEngine } from '../src/core/PhysicsEngine';
@@ -16,13 +16,14 @@ import { route as ch3 } from '../scripts/routes/ch3';
 import { route as ch4 } from '../scripts/routes/ch4';
 import { route as ch5 } from '../scripts/routes/ch5';
 import { route as ch6 } from '../scripts/routes/ch6';
+import { route as ch7 } from '../scripts/routes/ch7';
 
-export const CHAPTERS: readonly EraId[] = [0, 1, 2, 3, 4, 5, 6];
+export const CHAPTERS = CAMPAIGN;
 
-export const ROUTES: Record<EraId, RouteStep[]> = { 0: ch0, 1: ch1, 2: ch2, 3: ch3, 4: ch4, 5: ch5, 6: ch6 };
+export const ROUTES: Record<EraId, RouteStep[]> = { 0: ch0, 1: ch1, 2: ch2, 3: ch3, 4: ch4, 5: ch5, 6: ch6, 7: ch7 };
 
 /** Qualia each reference route is expected to collect. */
-export const EXPECTED_QUALIA: Record<EraId, number> = { 0: 3, 1: 5, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3 };
+export const EXPECTED_QUALIA: Record<EraId, number> = { 0: 3, 1: 5, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 3 };
 
 /** Builds a fresh chapter and runs its reference route silently. */
 export function simChapter(n: EraId): SimResult {

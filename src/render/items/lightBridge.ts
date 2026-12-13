@@ -26,9 +26,9 @@ function filament() {
       void main() {
         float x=v.x*lengthX;
         float y=v.y-0.70;
-        float width=max(0.026,fwidth(y)*0.63);
+        float width=max(trail?0.009:0.026,fwidth(y)*0.63);
         float beam=1.0-smoothstep(width,width*1.7,abs(y));
-        float hot=exp(-abs(y)*12.0);
+        float hot=exp(-abs(y)*(trail?25.0:12.0));
         float dash=smoothstep(-0.15,0.12,cos(6.7*x));
         float echo=exp(-abs(y+0.18+0.042*sin(3.0*x-5.0*t))*42.0);
         float rails=echo*(0.6+0.3*dash)+exp(-abs(y+0.32)*30.0)*dash*0.36;
@@ -74,7 +74,7 @@ function bridgeHeight(u: number) {
 export const lightBridge: ItemVisualModule<'light_bridge'> = {
   build(_item, ctx) {
     const mesh = filament();
-    mesh.material.uniforms.tint.value.setHex(ctx.era === 1 ? 0x7aff97 : ctx.era === 6 ? 0xffc260 : 0x69fff2);
+    mesh.material.uniforms.tint.value.setHex(ctx.era === 1 ? 0x7aff97 : ctx.era === 6 || ctx.era === 7 ? 0xffcf78 : 0x69fff2);
     mesh.position.z = -0.02;
     return { mesh, field: mesh.material };
   },
@@ -87,10 +87,10 @@ export const lightBridge: ItemVisualModule<'light_bridge'> = {
       item.x + item.w > f.hero.x - 30 && item.x < f.hero.x + 60;
     if (!mesh.visible) return;
     const u = field!.uniforms;
-    const carry = f.reducedMotion || span.end + 6 < item.x / (f.baseSpeed * f.secPerBeat) ? 1 : THREE.MathUtils.smoothstep(beat, span.end, span.end + 0.47);
+    const carry = f.reducedMotion || span.end + 6 < item.x / (f.baseSpeed * f.secPerBeat) ? 1 : THREE.MathUtils.smoothstep(beat, span.end, span.end + (span.end - span.start >= 8 ? 1.65 : 0.47));
     u.t.value = f.reducedMotion ? 0 : f.musicTime;
     u.solid.value = lightIsSolid(item, f.hero) ? 1 : 0;
-    u.ignite.value = f.reducedMotion ? 0 : Math.max(0, 1 - Math.abs(beat - span.end - 0.47) * 3);
+    u.ignite.value = f.reducedMotion ? 0 : Math.max(0, 1 - Math.abs(beat - span.end - (span.end - span.start >= 8 ? 1.65 : 0.47)) * 3);
     // The strip only changes while it is still flying in (carry < 1) or while the recorded path grows/changes.
     const last = lastShape.get(mesh);
     if (last && last.carry === carry && last.path === path && last.pathLength === path.length &&
@@ -117,14 +117,28 @@ export class PhosphorTrail {
     this.mesh.position.z = -0.1;
   }
 
-  update(f: FrameContext) {
+  update(f: Pick<FrameContext, 'hero' | 'chapter' | 'musicTime'>) {
     const { hero, chapter } = f;
-    this.mesh.visible = chapter.meta.id === 1 && hero.alive && !hero.finished;
+    this.mesh.visible = (chapter.meta.id === 1 || (chapter.meta.id === 7 && hero.releasedPages < 3)) && hero.alive && !hero.finished;
     if (!this.mesh.visible) return;
     const beat = f.musicTime * chapter.meta.bpm / 60;
-    const duration = Math.min(beat, 3.25);
+    this.mesh.material.uniforms.tint.value.setHex(chapter.meta.id === 7 ? 0xffcd6c : 0x54f999);
+    // Keep the CRT trail close to the moving photon so each jump leaves a fine,
+    // readable phosphor line instead of a broad platform-like band.
+    const path = hero.lightTrace;
+    const duration = Math.min(beat, chapter.meta.id === 7 ? 8 : 1.1);
     const length = duration * chapter.meta.baseSpeed * 60 / chapter.meta.bpm * hero.speedMultiplier;
-    shape(this.mesh, hero.x + 0.5 - length, length, u =>
-      0.5 + traceHeight(hero.lightTrace, beat - duration * (1 - u)));
+    const lastSampleBeat = (path.length - 1) / TRACE_RATE;
+    const lastHeight = path.at(-1) ?? hero.y;
+    shape(this.mesh, hero.x + 0.5 - length, length, u => {
+      const sampleBeat = beat - duration * (1 - u);
+      if (chapter.meta.id === 1 && sampleBeat >= lastSampleBeat) {
+        // Join the latest recorded height to the live photon between samples.
+        const span = beat - lastSampleBeat;
+        const t = span > 1e-8 ? (sampleBeat - lastSampleBeat) / span : 1;
+        return 0.5 + THREE.MathUtils.lerp(lastHeight, hero.y, t);
+      }
+      return 0.5 + traceHeight(path, sampleBeat);
+    });
   }
 }

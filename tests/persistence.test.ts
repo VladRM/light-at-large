@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compileChapter } from '../src/chapters';
 import { resetChapterRuntimeState } from '../src/chapters/ChapterBuilder';
 import { PhysicsEngine } from '../src/core/PhysicsEngine';
-import { lightSurface } from '../src/core/persistence';
+import { PhosphorTrail } from '../src/render/items/lightBridge';
 import { RouteFeeder } from '../scripts/route-feeder';
 import { runSim } from '../scripts/sim-core';
 import { ROUTES, EXPECTED_QUALIA, stepTo } from './sim-harness';
@@ -10,28 +10,26 @@ import { ROUTES, EXPECTED_QUALIA, stepTo } from './sim-harness';
 const quiet = { verbose: false, log: () => {} };
 
 describe('Persistence of Light', () => {
-  it('moves the first crest with the takeoff and carries the hero on the drawn curve', () => {
-    const ride = (beat: number) => {
-      const chapter = compileChapter(1);
-      const route = ROUTES[1].map(s => s.beat === 3.25 ? { ...s, beat } : s);
-      const engine = new PhysicsEngine();
-      const feeder = new RouteFeeder(route, chapter.meta.bpm);
-      stepTo(6.75, chapter, engine, feeder);
-      const bridge = chapter.items.find(i => i.kind === 'light_bridge')!;
-      const h = engine.hero;
-      const u = (h.x + 0.5 - bridge.x) / bridge.w;
-      expect(h.grounded).toBe(true);
-      expect(h.y).toBeCloseTo(lightSurface(bridge, h.lightTrace, u), 6);
-      const y = h.y;
-      stepTo(10.5, chapter, engine, feeder);
-      expect(h.alive).toBe(true);
-      expect(h.qualiaCollected).toBe(1);
-      return y;
-    };
-    expect(ride(3.1)).toBeGreaterThan(ride(3.4) + 0.65);
+  it('draws the CRT jump and joins the trail to the live photon between samples', () => {
+    const chapter = compileChapter(1);
+    const engine = new PhysicsEngine();
+    const feeder = new RouteFeeder(ROUTES[1], chapter.meta.bpm);
+    const trail = new PhosphorTrail();
+    const positions = trail.mesh.geometry.attributes.position;
+    const tip = positions.count / 2 - 1;
+    expect(chapter.features.persistence).toBe(false);
+    for (const beat of [3.7, 4.3]) {
+      stepTo(beat, chapter, engine, feeder);
+      const { hero, musicTime } = engine;
+      trail.update({ hero, chapter, musicTime });
+      expect(hero.y).toBeGreaterThan(1);
+      expect(hero.lightTrace.some(height => height > 1)).toBe(true);
+      expect(positions.getX(tip)).toBeCloseTo(hero.x + 0.5, 5);
+      expect(positions.getY(tip)).toBeCloseTo(hero.y + 0.5 + 0.6, 5);
+    }
   });
 
-  it.each([[1, 4], [1, 16.75], [1, 31.7], [5, 54.4], [6, 126.9], [0, 39.5]] as const)(
+  it.each([[1, 4], [1, 16.75], [1, 31.7], [5, 54.4], [6, 126.9], [0, 39.5], [7, 44], [7, 105.5]] as const)(
     'restores the recorded path and contacts in chapter %i at beat %s', (n, beat) => {
       const chapter = compileChapter(n);
       const engine = new PhysicsEngine();

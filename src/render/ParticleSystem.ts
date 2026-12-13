@@ -217,7 +217,8 @@ export class ParticleSystem {
       3: 0x00e5ff,
       4: 0xffb84d,
       5: 0x5ef2ff,
-      6: 0xffffff
+      6: 0xffffff,
+      7: 0xffdb94
     };
     const p = this.pool[this.cursor];
     this.cursor = (this.cursor + 1) % MAX_PARTICLES;

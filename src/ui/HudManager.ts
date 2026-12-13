@@ -1,4 +1,5 @@
 import { inFreefall } from '../core/quantumFlight';
+import { RELEASE_WINDOW, SEALS } from '../core/palimpsest';
 import type { EraId, RuntimeSnapshot } from '../core/types';
 import { SYNC_BEAT } from '../chapters/ch0_afterimage';
 import { CHAPTER_CATALOG, EPILOGUE_LINES } from '../chapters';
@@ -135,12 +136,12 @@ export class HudManager {
       <!-- SPOILER-FREE 1974 STORY TITLE SCREEN -->
       <div class="title-overlay" id="title-overlay">
         <div class="title-hero">
-          <button type="button" class="title-eyebrow" aria-label="Tune to signal zero" aria-keyshortcuts="0">SIGNAL_0<span>1</span> // YEAR 1974</button>
+          <div class="title-eyebrow">SIGNAL_01 // YEAR 1974</div>
           <div class="logo-title">LIGHT AT LARGE</div>
           <div class="logo-subtitle">FRAME BY FRAME</div>
           <p class="prologue-block">
-            A single quantized photon wakes on a 1974 phosphor screen,<br />
-            bound to a clock line it was never meant to leave.
+            A green dot crosses a phosphor screen.<br />
+            This time, it leaves the line.
           </p>
           <button class="primary-cta" id="btn-begin-walk">BEGIN THE WALK</button>
           <div class="title-secondary-row">
@@ -202,7 +203,6 @@ export class HudManager {
     this.epilogueClosing = this.root.querySelector('#epilogue-closing')!;
 
     this.root.querySelector('#btn-begin-walk')!.addEventListener('click', () => this.cb.onBeginWalk());
-    this.titleOverlay.querySelector('.title-eyebrow')!.addEventListener('click', () => this.cb.onSelectChapter(0));
     this.titleZenBtn.addEventListener('click', () => this.cb.onToggleZen());
     this.root.querySelector('#btn-open-advanced')!.addEventListener('click', () => this.cb.onOpenAdvanced());
 
@@ -377,6 +377,9 @@ export class HudManager {
     // Status badges
     const badges: string[] = [];
     let echoLefts: string[] | null = null;
+    const releaseSeal = snap.eraId === 7 ? SEALS[snap.releasedPages] : undefined;
+    const letGo = releaseSeal !== undefined && snap.beat >= 96.8 && snap.beat <= SEALS[SEALS.length - 1];
+    const canRelease = letGo && snap.beat >= releaseSeal - RELEASE_WINDOW && snap.beat <= releaseSeal;
     if (snap.zenMode && shieldCharges > 0) {
       badges.push(`<div class="status-badge" style="border-color:#44ff77">SHIELD ${'◆'.repeat(shieldCharges)}</div>`);
     }
@@ -439,11 +442,18 @@ export class HudManager {
         badges.push(`<div class="status-badge" style="${veilStyle}">VEIL · ${rings}</div>`);
       }
     }
-    const turn = Math.round(snap.cameraRoll * 4 / Math.PI);
+    if (snap.eraId === 7) {
+      if (snap.scoreMiss) {
+        badges.push('<div class="status-badge palimpsest-miss">MISSED A NOTE</div>');
+      } else if (letGo) {
+        badges.push(`<div class="status-badge palimpsest-pages${canRelease ? ' ready' : ''}">PAGES LEFT · ${SEALS.length - snap.releasedPages}${canRelease ? ' · TAP SHIFT' : ''}</div>`);
+      }
+    }
+    const turn = Math.min(4, Math.max(0, Math.round(snap.cameraRoll * 4 / Math.PI)));
     const green = ['↓', '↙', '←', '↖', '↑'][turn];
     const cyan = ['↑', '↗', '→', '↘', '↓'][turn];
+    const falling = snap.eraId === 6 && snap.quantumGravity && inFreefall(snap.beat);
     if (snap.eraId === 6) {
-      const falling = snap.quantumGravity && inFreefall(snap.beat);
       const mode = falling ? 'FREEFALL' : snap.waveForm ? (snap.mirrorActive ? 'MIRRORED WAVE' : 'WAVE · HOLD TO RISE')
         : snap.mirrorActive ? 'TWIN JUMP' : snap.quantumGravity ? 'GRAVITY' : '';
       const retro = snap.quantumPhase === 'retro';
@@ -451,7 +461,7 @@ export class HudManager {
         <div class="phase-switch">
           ${mode ? `<span>${mode}</span>` : ''}
           <b class="retro" aria-current="${retro}">□ 1974${snap.quantumGravity ? ' ' + green : ''}</b>
-          <span>⇄ SHIFT</span>
+          <span>${falling ? 'TAP SHIFT' : '⇄ SHIFT'}</span>
           <b class="cosmic" aria-current="${!retro}">○ COSMIC${snap.quantumGravity ? ' ' + cyan : ''}</b>
         </div>
       `);
@@ -501,7 +511,7 @@ export class HudManager {
     }
 
     const hasSecondary = m.controls.some((c) => c.key === 'SHIFT');
-    const showShift = this.hudVisible && hasSecondary;
+    const showShift = this.hudVisible && hasSecondary && (snap.eraId !== 7 || letGo);
     this.mobileShiftBtn.hidden = !showShift;
     if (!showShift) {
       this.resetMobileShift();
@@ -510,18 +520,26 @@ export class HudManager {
       let shiftLabel = 'PHASE';
       let shiftMode = 'phase-cosmic';
       let shiftFill = '0%';
+      let actionLabel = 'Switch phase';
 
       if (snap.eraId === 3) {
         shiftLabel = 'LANE';
         shiftMode = snap.inCorridor3D ? 'corridor-on' : 'corridor-idle';
+        actionLabel = 'Switch lanes';
       } else if (snap.eraId === 5) {
         shiftLabel = snap.chronoInfinite ? 'STILL ∞' : snap.chronoActive ? 'STILL' : 'HOLD';
         shiftMode = snap.chronoInfinite ? 'veil-inf' : snap.chronoActive ? 'veil-on' : 'veil-ready';
         shiftFill = `${snap.chronoInfinite ? 100 : Math.round(snap.chronoEnergy * 100)}%`;
+        actionLabel = 'Hold to freeze the Veil';
       } else if (snap.eraId === 6) {
         shiftKey = snap.quantumGravity ? 'SHIFT ' + (snap.quantumPhase === 'retro' ? cyan : green) : 'SHIFT';
-        shiftLabel = 'PHASE';
+        shiftLabel = falling ? 'REVERSE' : 'PHASE';
         shiftMode = snap.quantumPhase === 'retro' ? 'phase-retro' : 'phase-cosmic';
+        if (falling) actionLabel = 'Reverse your fall';
+      } else if (snap.eraId === 7) {
+        shiftLabel = 'RELEASE';
+        shiftMode = canRelease ? 'palimpsest-ready' : 'palimpsest-release';
+        actionLabel = 'Let go of a memory';
       }
 
       if (shiftKey !== this.lastShiftKey) {
@@ -531,6 +549,7 @@ export class HudManager {
       if (shiftLabel !== this.lastShiftLabel) {
         this.lastShiftLabel = shiftLabel;
         this.mobileShiftLabel.textContent = shiftLabel;
+        this.mobileShiftBtn.setAttribute('aria-label', actionLabel);
       }
       if (shiftMode !== this.lastShiftMode) {
         this.lastShiftMode = shiftMode;

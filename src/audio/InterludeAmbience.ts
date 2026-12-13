@@ -24,11 +24,14 @@ interface EraTint {
   bellWave: OscillatorType;
   bellCutoff: number;
   padCutoff: number;
+  level?: number;
 }
 
 function tintFor(era: EraId): EraTint {
+  if (era === 0) return { bellWave: 'sine', bellCutoff: 2300, padCutoff: 700, level: 0.19 };
   if (era === 1) return { bellWave: 'triangle', bellCutoff: 1800, padCutoff: 900 };
   if (era === 2) return { bellWave: 'triangle', bellCutoff: 3200, padCutoff: 1000 };
+  if (era === 7) return { bellWave: 'triangle', bellCutoff: 2000, padCutoff: 880, level: 0.26 };
   return { bellWave: 'sine', bellCutoff: 6000, padCutoff: 1250 };
 }
 
@@ -85,6 +88,7 @@ export class InterludeAmbience {
         if (this.nextBell < now) this.nextBell = now;
       }
       const g = this.g!;
+      g.level.gain.setTargetAtTime(this.tint.level ?? OUTPUT_LEVEL, now, 0.4);
       g.padFilter.frequency.setTargetAtTime(this.tint.padCutoff, now, 1.5);
       const p = g.fade.gain;
       p.cancelScheduledValues(now);
@@ -132,7 +136,7 @@ export class InterludeAmbience {
     const fade = ctx.createGain();
     fade.gain.value = 0;
     const level = ctx.createGain();
-    level.gain.value = OUTPUT_LEVEL;
+    level.gain.value = this.tint.level ?? OUTPUT_LEVEL;
     fade.connect(level);
     level.connect(this.destination);
 

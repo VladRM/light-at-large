@@ -74,6 +74,7 @@ export function hazardReach(item: LevelItem, heroX: number, time: number) {
     case 6: return 1 - 0.5 * approach;
     case undefined:
     case 0:
+    case 7:
     case 5: return 1;
   }
 }

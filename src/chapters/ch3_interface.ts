@@ -8,12 +8,12 @@ export const CH3_META: ChapterMeta = {
   year: '1998',
   eraName: '3D ENGINE',
   subtitle: 'Observer Geometry & Constructed Space',
-  tagline: 'Polygons materialize only where you look; gravity is just a signed number.',
+  tagline: 'Wireframes turn solid as you approach. Then the camera swings behind you.',
   bpm: 136,
   baseSpeed: 11.6,
   accentHex: '#00e5ff',
   interludeProse:
-    'Flat silicon unfolds into a 1998 rendering engine. Here, wireframe outlines solidify only as your light nears them, "down" flips with a minus sign, and depth pivots around an unseen camera—revealing space as a picture computed for an eye.',
+    'The chip draws a floor in wire. The lines fill in as you approach. Somewhere behind you, a camera turns.',
   controls: [
     {
       keys: 'SPACE / CLICK',
@@ -48,7 +48,7 @@ export function buildChapter3(): CompiledChapter {
     20,
     'Ghostly cyan wireframes solidify into shaded 3D polygons as your light observes them—above unrendered floor shards.',
     () => {
-      b.transmit(0.5, 19.5, 'RENDER_98', 'Z-BUFFER ONLINE. GEOMETRY MATERIALIZES ONLY UNDER OBSERVATION.');
+      b.transmit(0.5, 9.5, 'RENDER_98', 'Z-BUFFER ONLINE. DRAWING NEAR GEOMETRY.');
       b.hint(1.5, 'WIREFRAMES SOLIDIFY AS YOUR LIGHT APPROACHES');
 
       // Crisp opening vector shard wake-up jump
@@ -81,9 +81,9 @@ export function buildChapter3(): CompiledChapter {
     'SIGNED GRAVITY',
     20,
     40,
-    'Inverting the Y-axis proves "up" and "down" are only signed variables in memory—with inverted Observer Platforms and a ceiling Restore Portal.',
+    'Invert the Y-axis to ride the ceiling platforms, then restore gravity at the next portal.',
     () => {
-      b.transmit(20.0, 39.5, 'RENDER_98', 'Y-AXIS INVERTED (g = -g). "DOWN" WAS ONLY A SIGN IN MEMORY.');
+      b.transmit(20.0, 29.5, 'RENDER_98', 'Y-AXIS INVERTED (g = -g). "DOWN" WAS ONLY A SIGN.');
       b.hint(20.0, 'SIGN-FLIP APERTURE — JUMP DOWNWARD FROM THE CEILING');
 
       // Elevated Coordinate Sign-Flip Portal (jump through to invert g = -1!)
@@ -126,8 +126,7 @@ export function buildChapter3(): CompiledChapter {
     70,
     'The flat screen pivots 90° behind you into an escalating 2-lane 3D vector speedway culminating in the vanishing-point Qualia.',
     () => {
-      b.transmit(40.5, 55.0, 'RENDER_98', 'CAMERA PIVOT ENGAGED. WAIT — WHO STEPPED BEHIND THE FRAME?');
-      b.transmit(55.5, 69.5, 'RENDER_98', 'DEPTH IS NOT OUT THERE. IT IS COMPUTED FOR AN EYE.');
+      b.transmit(40.5, 49.0, 'RENDER_98', 'CAMERA LOCATED. VIEWER UNKNOWN.');
       b.hint(40.0, 'SHIFT SWITCHES LANES · SPACE JUMPS LASER BARS');
 
       // Elevated Z-Axis Fold Portal (jump through -> smooth 90° camera orbit onto Left lane -1 with 4.6-beat runway!)
@@ -161,7 +160,7 @@ export function buildChapter3(): CompiledChapter {
     90,
     'Uncollapse into Wave Form to weave through 5 tight receding 1998 Viewport Frames straight out of the monitor glass.',
     () => {
-      b.transmit(70.5, 89.5, 'SIGNAL', 'The polygons are thinning. Someone is watching from the other side of the glass.');
+      b.transmit(77.0, 89.5, 'SIGNAL', 'There is a light on the other side of the glass.');
       b.hint(70.5, 'BECOME A WAVE — THREAD THE VIEWPORT FRAMES');
 
       // Elevated Viewport Double-Slit Aperture (jump through to uncollapse into dual-strand cyan-violet Wave!)

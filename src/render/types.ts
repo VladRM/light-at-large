@@ -13,6 +13,7 @@ export interface FrameContext {
   readonly time: number;
   /** Music-locked simulation time (seconds). */
   readonly musicTime: number;
+  readonly journey?: readonly number[];
   readonly hero: Readonly<HeroState>;
   readonly chapter: CompiledChapter;
   /** The visual skin (may differ from the chapter's own era). */

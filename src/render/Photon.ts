@@ -71,6 +71,13 @@ const body = /* glsl */ `
       ink=stroke(horizon,0.023)+dust;
       col=(tint+0.37)*ink+tint*glow(horizon,13.0)*(0.86+0.57*cos(a*3.0-t*5.0));
       col+=vec3(1.0,0.57,0.18)*dust*1.6;
+    }else if(era>6.5){
+      vec2 q=rotate(0.12*sin(t*2.0))*p;
+      float cut=abs(q.x)*1.32+abs(q.y)-0.47;
+      float arc=r-0.44;
+      ink=stroke(cut,0.022)+stroke(arc,0.012)*step(0.24,abs(q.x));
+      col=pearl*glow(cut+0.18,13.0)+tint*(ink+glow(cut,9.0)+1.4*glow(r,8.0));
+      col+=pearl*stroke(q.x,0.012)*step(r,0.38);
     }else{
       // The former boundaries separate into phase-colored petals around white light.
       float corona=r-0.398-0.065*cos(a*6.0-2.2*t);
@@ -128,4 +135,4 @@ export class Photon extends THREE.Group {
   }
 }
 
-export const PHOTON_TINT = [0x57ffef, 0x55ff85, 0xffae24, 0x51caff, 0xffc15c, 0x72eaff, 0x58edff] as const;
+export const PHOTON_TINT = [0x57ffef, 0x55ff85, 0xffae24, 0x51caff, 0xffc15c, 0x72eaff, 0x58edff, 0xffd27a] as const;

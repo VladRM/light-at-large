@@ -1,4 +1,4 @@
-export type EraId = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export type EraId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type PlayMode = 'walk' | 'chapter';
 export type BusLayer = 'a' | 'b' | 'both';
 export type RealityPhase = 'any' | 'retro' | 'cosmic';
@@ -120,7 +120,7 @@ export interface LevelItem {
   corridorLane?: CorridorLane;
   corridorKind?: 'wall' | 'low_bar';
   observerMaterialize?: boolean;
-  recording?: { start: number; end: number; gain: number; lift: number; freeze: boolean };
+  recording?: { start: number; end: number; gain: number; lift: number; freeze: boolean; reverse?: boolean; blendFrom?: number };
   observerBridge?: 0 | 1 | 2;
   visualStyle?: SubstrateVisualStyle;
   openingHeight?: number;
@@ -235,6 +235,7 @@ export interface ObserverTrace {
 }
 
 export interface CheckpointState {
+  releasedPages?: number;
   lightTrace?: number[];
   flightPath?: number[];
   chapterRelays?: number;
@@ -274,8 +275,9 @@ export interface CheckpointState {
 }
 
 export interface HeroState {
+  releasedPages: number;
   lightTrace: number[];
-  /** Chapter VI height samples, four per beat, for the cathedral. */
+  /** Height samples for the cathedral, four per beat for every chapter in the walk. */
   flightPath: number[];
   chapterRelays: number;
   observerTrace: ObserverTrace | null;
@@ -366,6 +368,8 @@ export interface GhostSample {
 }
 
 export interface RuntimeSnapshot {
+  scoreMiss: boolean;
+  releasedPages: number;
   eraId: EraId;
   visualOverride: EraId | null;
   playMode: PlayMode;

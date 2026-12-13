@@ -24,6 +24,7 @@ uniform float uVeilXray;
 uniform float uQuantumRetro;
 uniform float uSymEra;
 uniform float uSymBlend;
+uniform float uPaper;
 uniform float uEpilogue;
 uniform float uEpilogueOpening;
 uniform vec2 uEpilogueFocus;
@@ -288,7 +289,37 @@ void main() {
   else if (uEra < 3.5) col = renderEra3Void(vUv);
   else if (uEra < 4.5) col = renderEra4Retina(vUv);
   else if (uEra < 5.5) col = renderEra5Cosmos(vUv);
-  else col = renderMind();
+  else if (uEra < 6.5) col = renderMind();
+  else {
+    vec2 p = (gl_FragCoord.xy - 0.5 * uMind.xy) / uMind.y;
+    float t = uTime * 0.12;
+    vec2 q = p - vec2(0.17,0.12);
+    float r = length(q);
+    float a = atan(q.y,q.x+0.00001);
+    vec3 pearl = vec3(0.73,0.77,1.0), gold = vec3(1.0,0.68,0.31);
+    float silk = noise(p * vec2(5.0,2.0) + vec2(t,0.0));
+    col = mix(vec3(0.017,0.019,0.087),vec3(0.15,0.128,0.36),silk*silk);
+    col += vec3(0.2,0.155,0.33) * exp(-3.9*r);
+    // Silver leaf discs, concentric engraved rulings and a moving occultation.
+    float crescent = smoothstep(0.142,0.146,length(q+vec2(0.06*cos(t),0.032)));
+    float disc = 1.0-smoothstep(0.142,0.144,r);
+    col += disc * (0.065+0.38*crescent)*mix(pearl,gold,0.23+0.28*sin(a+t));
+    col += gold*(0.5*exp(-abs(r-0.144)*470.0)+0.085*exp(-abs(r-0.144)*31.0));
+    float ticks = pow(0.5+0.5*cos(120.0*a+t),12.0);
+    col += pearl*(0.18*exp(-abs(r-0.171)*520.0)+0.22*ticks*exp(-abs(r-0.165)*95.0));
+    for(int i=0;i<5;i++){
+      float k=float(i);
+      float y=p.y+0.13+0.055*k+0.09*sin(3.4*p.x+k*0.57+t+silk*1.7);
+      float ridge=abs(y);
+      col+=mix(vec3(0.17,0.20,0.45),gold,0.12*k)*(0.35*exp(-ridge*290.0)+0.095*exp(-ridge*18.0));
+    }
+    vec2 cells = p*vec2(37.0,26.0)+vec2(t,0.1*t);
+    float seed=hash(floor(cells));
+    vec2 star=fract(cells)-vec2(0.18+0.64*seed,0.2+0.58*fract(seed*29.0));
+    col+=mix(gold,pearl,seed)*step(0.75,seed)*exp(-length(star)*24.0)*(0.65+0.3*sin(24.0*t+seed*88.0));
+    vec3 ivory=mix(vec3(0.8,0.81,0.98),vec3(1.0,0.935,0.8),silk);
+    col=mix(col,ivory+0.07-0.065*length(p),uPaper);
+  }
   gl_FragColor = vec4(col, 1.0);
 }
 `;

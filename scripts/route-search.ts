@@ -1,7 +1,7 @@
 /**
  * Brute-force route finder for the headless simulator (dev tool, not part of CI).
  *
- *   npm run route-search -- <chapter 1-6> [--beam 24] [--grid 0.5] [--window 6] [--levels 60] [--from <route>]
+ *   npm run route-search -- <chapter 0-7> [--beam 24] [--grid 0.5] [--window 6] [--levels 60] [--from <route>]
  *     [--holds 0,0.5,1] [--sec-holds 0,2] [--no-secondary] [--focus <fromBeat>,<toBeat>] [--qualia-weight 25]
  *
  * Beam search over appended inputs: run the route, look at where the hero dies, try adding one
@@ -56,8 +56,8 @@ function fmt(route: RouteStep[]): string {
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const n = Number(args.find((a) => !a.startsWith('--') && /^\d$/.test(a)));
-  if (!(n >= 1 && n <= 6)) {
-    console.error('usage: npm run route-search -- <chapter 1-6> [--beam K] [--grid G] [--window W] [--levels L]');
+  if (!(n >= 0 && n <= 7)) {
+    console.error('usage: npm run route-search -- <chapter 0-7> [--beam K] [--grid G] [--window W] [--levels L]');
     process.exit(2);
   }
   const beam = argNum(args, '--beam', 24);

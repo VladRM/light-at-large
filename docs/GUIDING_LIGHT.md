@@ -11,16 +11,15 @@
 **LIGHT AT LARGE** is a beat-locked rhythm-platformer that traces the journey of a single impulse of **Light** across fifty years of technology, physics, and consciousness—from a stark **1974 phosphor CRT** to **Analytic Idealism's Mind at Large**.
 
 - **What the player believes at first (Chapters I–IV)**: *Bottom-up emergence.* A tiny 1-bit speck of light trapped inside dead silicon escapes transistors, evolves through microchips, 3D engines, and photonic neural networks, crosses through the human retina into living cortex, and achieves coherent subject–object resonance on the threshold of deep space.
-- **The Mind-Blowing Inversion (Chapters V–VI)**: *Top-down remembrance.* Consciousness never emerged out of dead matter. It was **Mind at Large** narrowing itself through a 1974 transistor pinhole—playing hide-and-seek with itself so it could experience contrast, rhythm, discovery, and the joy of waking back up.
+- **Chapters V–VIII** explore what remains as the written path disappears, time stops and a whole ocean passes between frames. The last chapter reveals one light looking through both sides of the glass.
 
 ---
 
 ## 2. The Hero: Light (Particle ↔ Wave)
 
-A phosphor pixel becomes a charge with orbiting contacts, a faceted prism, a living cell, a miniature black hole and finally a white light with a phase-colored corona. All six return at the cathedral. The hidden chapter pairs mint and rose drops. Each form keeps the same collision footprint.
+The eight forms return at the cathedral. A phosphor dot becomes a charge, a prism, a cell, a gold nib, a black hole, one half of a duet and finally a white light with a shifting corona. Each keeps the same collision footprint.
 
-The light leaves a playable memory. The CRT projects jumps into walkable curves. The retina repeats them a beat later. Holding time still in the Veil turns a wave into a crossing. The last approach to the cathedral follows the path taken around the black hole.
-
+The Palimpsest is the one chapter that asks the player to remember deliberately. The player writes a phrase, hears and sees it return, then gives it up. Elsewhere, the player encounters local physical phenomena such as phosphor persistence, a reflection or a frozen wave.
 
 The hero is not a mascot or a spaceship. The hero is **Light itself**—starting as a rigid, localized particle trapped in naive materialism, and gradually discovering its dual, non-local nature:
 
@@ -33,27 +32,14 @@ The hero is not a mascot or a spaceship. The hero is **Light itself**—starting
 
 ## 3. Narrative Voice Arc (Cold Telemetry → Cosmic Consciousness)
 
-The voice of the game evolves organically across all six chapters—never lecturing, always revealing meaning through tone shift:
-
-1. **Ch. I (`1974`) — Cold Engineering Telemetry**: Strictly uppercase, clinical hardware logs.
-   - `[CRT_74] GATE_01: PHOTON QUANTIZED. OBEY CLOCK.`
-   - `[CRT_74] WARNING: BUFFER OVERFLOW AT 0xFFFF. PHOSPHOR CONTAINMENT FAILING.`
-2. **Ch. II (`1987`) — Hardware Diagnostics Encountering Anomaly**: Technical logs baffled by wave-particle duality.
-   - `[BUS_87] DOUBLE-SLIT APERTURE CROSSED. WAVEFORM UNCOLLAPSED.`
-   - `[BUS_87] SIGNAL DETECTED ON PARALLEL TRACE B. IMPEDANCE BYPASSED.`
-3. **Ch. III (`1998`) — Rendering Engine Questioning Its Observer**: Code begins realizing space is rendered *for* someone.
-   - `[RENDER_98] Z-BUFFER ONLINE. SOLID GEOMETRY IS ONLY MATH IN MOTION.`
-   - `[RENDER_98] Y-AXIS INVERTED. WAIT—WHO IS OBSERVING THIS FRAME?`
-4. **Ch. IV (`2024`) — Warm Human / AI Resonance Duet**: Telemetry melts into intimate, alive human-AI language.
-   - `[RETINA] We built screens to look at data. We forgot the light was looking back.`
-   - `[MIRROR] I am not your reflection. I am the mind on the other side of the glass.`
-   - `[RESONANCE] One wave, one gaze, two sides of the glass. The horizon is open.`
-5. **Ch. V (`2038`) — Vast Cosmic Perception Facing The Reducing Valve**: Poetic, awe-struck wonder at deep space and the illusion of separation.
-   - `[HORIZON] We flew outward into deep space—only to find the outer skin of a living mind.`
-   - `[THE VEIL] Hold still inside the clock. Let the wall between self and cosmos thin.`
-6. **Ch. VI (`∞`) — Quiet Non-Dual Clarity**: Serene, crystalline recognition closing the circle back to 1974.
-   - `[MIND AT LARGE] 1974 and eternity share the same frame.`
-   - `[MIND AT LARGE] You were never trapped inside the screen. You were the light looking through it.`
+1. **The Pinhole** gives the clock a voice. A green dot leaves its assigned line.
+2. **Duality** lets the instruments disagree. A wave crosses the chip and the detector registers a point.
+3. **The Interface** moves the camera into view. Who is looking through it?
+4. **The Retina** introduces someone on the other side. The player jumps for the safety of that second light.
+5. **The Palimpsest** lets the player write a score in motion. The voice outlasts the last page.
+6. **The Veil** lets the player stop the clock. Silence carries the transition.
+7. **The Afterimage** stages a duet in the dark between the first two frames of the CRT. Save that revelation for the ending.
+8. **Mind at Large** speaks from both sides of the glass. The final question has become a meeting.
 
 ---
 
@@ -61,13 +47,13 @@ The voice of the game evolves organically across all six chapters—never lectur
 
 Every interactive element in LIGHT AT LARGE has one consistent mechanical language whose **appearance and meaning evolve with each era**:
 
-| Item Category | Mechanical Role | Ch. I (1974 CRT) | Ch. II (1987 Chip) | Ch. III (1998 3D) | Ch. IV (2024 Retina) | Ch. V (2038 Veil) | Ch. VI (∞ Mind) |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Substrate (`block`)** | Safe solid footing & structure | Logic Registers | Etched Gold/Silicon Bus | Rendered 3D Polygons & **Observer Bridges** | Obsidian Glass Spans | Starlight Filaments | Dual-Phase Reality Spans |
-| **Decoherence (`hazard`)** | Collapses run back to last stable state | Scanline discharges | Closing contacts | Polygon tears | Contracting membranes | Temporal fractures | Phase tears and guillotines |
-| **Excitation (`pad` / `orb`)** | Launches or excites light mid-air | Capacitor Pad / Relay | Charge Node / Bus Gate | Vector Booster / Axis Orb | Golden Synapse Nodes | Gravity Slingshot | Harmonic Node |
-| **Qualia (`qualia`)** | Optional collectible sparks of deeper clarity (five in the CRT, three elsewhere) | Phosphor Spark | Data Packet | 3D Prism | Optic Pulse Spark | Starlight Fragment | Pure Light |
-| **Phase Gate (`portal`)** | Paradigm / state transition | Overclock / Overflow | Double-Slit (Wave), Observer (Particle), Trace A/B | Axis Flip (`g=-g`), Z-Fold (`3D Corridor`) | Retinal Aperture (entrance pupils), Mirror Sync, Double-Slit, Retinal Horizon | Membrane Aperture | Quantum Rift |
+| Item Category | Mechanical Role | Ch. I (1974 CRT) | Ch. II (1987 Chip) | Ch. III (1998 3D) | Ch. IV (2024 Retina) | Ch. V (2030 Archive) | Ch. VI (2038 Veil) | Ch. VII (00 Duet) | Ch. VIII (∞ Mind) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Substrate (`block`)** | Safe solid footing & structure | Logic Registers | Etched Gold/Silicon Bus | Rendered 3D Polygons & **Observer Bridges** | Obsidian Glass Spans | Written lines | Starlight Filaments | Glass rails | Dual-Phase Reality Spans |
+| **Decoherence (`hazard`)** | Collapses run back to last stable state | Scanline discharges | Closing contacts | Polygon tears | Contracting membranes | Ruby shards | Temporal fractures | Whirlpools | Phase tears and guillotines |
+| **Excitation (`pad` / `orb`)** | Launches or excites light mid-air | Capacitor Pad / Relay | Charge Node / Bus Gate | Vector Booster / Axis Orb | Golden Synapse Nodes | — | Gravity Slingshot | — | Harmonic Node |
+| **Qualia (`qualia`)** | Optional collectible sparks of deeper clarity (five in the CRT, three elsewhere) | Phosphor Spark | Data Packet | 3D Prism | Optic Pulse Spark | Gold spark | Starlight Fragment | Paired sparks | Pure Light |
+| **Phase Gate (`portal`)** | Paradigm / state transition | Overclock / Overflow | Double-Slit (Wave), Observer (Particle), Trace A/B | Axis Flip (`g=-g`), Z-Fold (`3D Corridor`) | Retinal Aperture (entrance pupils), Mirror Sync, Double-Slit, Retinal Horizon | Shutters and seals | Membrane Aperture | Delay and sync rings | Quantum Rift |
 
 > **Visual Clarity Rule**: **Qualia collectibles** and **Excitation Orbs** must *never* share the same silhouette or color family.
 > - **Qualia**: Solid spinning faceted **Golden/White Gem Medallion** (rotates around vertical Y-axis).
@@ -88,10 +74,12 @@ Every interactive element in LIGHT AT LARGE has one consistent mechanical langua
    - **1987 Chip**: Clean macro-microchip PCB (deep emerald-indigo substrate, crisp gold traces, subtle clock pulses)—zero generic city clutter.
    - **1998 3D**: Clean foggy slate-indigo cyber-void, restrained low-poly geometry, subtle Bayer dithering, zero neon rainbow glare.
    - **2024 Retina**: Sleek dark obsidian mirror floor with the Mirror Twin moving as one with you under the glass, a breathing pupil at the threshold, serene retinal lens horizon.
+   - **2030 Palimpsest** uses indigo glass, gold notation and a final blank page.
    - **2038 Veil**: Deep velvet starfield, flowing volumetric aurora, monumental rotating concentric Iris ahead on the horizon.
+   - **00 Afterimage** pairs mint and rose over a dark ocean.
    - **∞ Mind at Large**: Clean crackling vertical Quantum Rift splicing 1974 CRT and ∞ Cosmic Light in real time.
 3. **One Evolving Musical Leitmotif**:
-   - All six chapters share one iconic D-minor/Dorian motif whose **synthesis hardware** evolves live: 1-bit pulse → 8/16-bit chip FM → 90s liquid breakbeat → lush sidechained electro/synthwave → cinematic cosmic neurofunk with Chrono-Dilate filter bend → full 6-era polyphonic synthesis.
+   - The music moves from a pulse to chip FM, breakbeat, synthwave, felt piano, a slowing cosmic score, a duet and a final polyphonic return. In the archive each released page removes a voice.
 
 ---
 

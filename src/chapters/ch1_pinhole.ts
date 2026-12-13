@@ -8,12 +8,12 @@ export const CH1_META: ChapterMeta = {
   year: '1974',
   eraName: 'PHOSPHOR CRT',
   subtitle: '1-Bit Phosphor Terminal',
-  tagline: 'Your first leap burns a path into the glass. Walk on its light.',
+  tagline: 'A green point breaks rank with the clock.',
   bpm: 120,
   baseSpeed: 9.6,
   accentHex: '#44ff77',
   interludeProse:
-    'Cold current surges through a 1974 phosphor terminal. One quantized point of green light blinks awake on a dark scanline—bound to a rigid clock, knowing nothing beyond the glass.',
+    'A phosphor terminal draws one green line at a time. The beam races across the screen, then returns to begin the next scan.',
   controls: [
     {
       keys: 'SPACE / CLICK',
@@ -22,7 +22,7 @@ export const CH1_META: ChapterMeta = {
       mouse: 'left',
       mode: 'press',
       anim: 'hop',
-      legend: 'Jump to leave a *light trail*. Ride its echo, tap Relays in midair or hold to hop.'
+      legend: 'Tap to jump or trigger a *Relay* in midair. Hold to keep hopping.'
     }
   ]
 };
@@ -34,17 +34,15 @@ export function buildChapter1(): CompiledChapter {
     b.substrate(beat, y, width, 0.55);
   };
 
-  b.phase('1.1', 'BOOT & CLOCK', 0, 5, 'Clear the first short circuit and draw a path in phosphor.', () => {
+  b.phase('1.1', 'BOOT & CLOCK', 0, 5, 'Clear the first short circuit and break the beam from its assigned line.', () => {
     b.transmit(0.5, 5, 'CRT_74', 'SIGNAL_01: PHOTON QUANTIZED. OBEY HORIZONTAL CLOCK.');
     b.hint(0, 'SPACE OR CLICK TO JUMP');
     b.hazard(4);
   });
 
-  b.phase('1.2', 'LEAVING THE LINE', 5, 15.5, 'Ride the first recorded jump and learn to tap an airborne relay.', () => {
-    b.transmit(5.5, 15.5, 'CRT_74', 'PHOSPHOR PERSISTENCE DETECTED. YOUR LAST JUMP IS STILL HERE.');
-    b.hint(4.5, 'LET GO · RIDE THE LIGHT YOU LEFT BEHIND');
-    b.lightBridge(5.85, 8.45, 2.5, 5.25, { gain: 0.78, lift: 0.72 });
-    b.hazard(7.05);
+  b.phase('1.2', 'LEAVING THE LINE', 5, 15.5, 'Clear the scanline discharge and learn to tap an airborne relay.', () => {
+    b.transmit(5.5, 10.5, 'CRT_74', 'SCANLINE DISCHARGE ACTIVE.');
+    b.hint(4.5, 'CLEAR THE DISCHARGE · JUMP FOR THE SPARK');
     b.hint(7.8, 'JUMP FOR THE SPARK');
     b.qualia(9.5, 2.3);
 
@@ -63,11 +61,11 @@ export function buildChapter1(): CompiledChapter {
     b.hazard(26.5);
   });
 
-  b.phase('1.4', 'PERSISTENCE', 27, 48, 'Follow the last jump across the burned scanline.', () => {
-    b.transmit(28, 46, 'CRT_74', 'THE TUBE REMEMBERS EACH DEFLECTION. SIGNAL IS BECOMING STRUCTURE.');
-    b.hint(27, 'STAY LOW · YOUR LAST JUMP WILL CARRY YOU');
+  b.phase('1.4', 'BURNED SCANLINE', 27, 48, 'Cross the damaged scanline using the fixed CRT ledges.', () => {
+    b.transmit(28, 38, 'CRT_74', 'SCAN LINE DAMAGED. FIXED LEDGES ONLINE.');
+    b.hint(27, 'JUMP BETWEEN THE FIXED LEDGES');
     b.substrate(28.25, 1.7, 7.2, 0.55);
-    b.lightBridge(30, 34.8, 25, 27.8, { gain: 0.68, lift: 1.05 });
+    b.substrate(30, 0.85, 23, 0.55);
     b.hazard(30.95, 0, 14);
 
     shelfOverSpikes(36.25, 1.4, 6.4, 2);
@@ -87,7 +85,7 @@ export function buildChapter1(): CompiledChapter {
     b.relay(49.75, 2.3, 'excite');
     b.hazard(49.5, 0, 7);
     b.qualia(50.7, 5);
-    b.lightBridge(50.9, 54.65, 12, 15.4, { base: 1.35, gain: 0.2 });
+    b.substrate(50.9, 1.35, 18, 0.55);
     b.hazard(51.4, 0, 12);
     shelfOverSpikes(54.875, 1.8, 6.4, 3);
     b.substrate(56.5, 0.95, 6.4, 0.55);
@@ -108,8 +106,8 @@ export function buildChapter1(): CompiledChapter {
     b.substrate(69.75, 1.15, 6.4, 0.55);
     shelfOverSpikes(71.375, 2, 6.4, 4);
     b.substrate(73, 1.1, 6.4, 0.55);
-    b.hint(74.5, 'THE RELAY LEFT A SECOND ARC · RIDE IT');
-    b.lightBridge(75, 81.6, 48.4, 51.8, { gain: 0.52, lift: 1.1 });
+    b.hint(74.5, 'JUMP THE FIXED BRIDGE OVER THE BREAK');
+    b.substrate(75, 1, 31.7, 0.55);
     b.hazard(76.4, 0, 18);
 
     b.hazard(82.65, 0, 4);

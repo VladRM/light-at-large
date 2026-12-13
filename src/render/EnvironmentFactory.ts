@@ -439,7 +439,10 @@ export class EnvironmentFactory {
       const cap = features.quantumPhase ? 0.24 : 0.14;
       overlayOpacity = Math.max(0, Math.min(overlayOpacity, cap) - 0.12 * mirrorBlend);
     }
-    oMat.opacity = overlayOpacity;
+    const page = era === 7 ? THREE.MathUtils.smoothstep(beat, 114, 121) : 0;
+    fMat.opacity *= 1 - page;
+    oMat.opacity = overlayOpacity * (1 - page);
+    if (page === 1) this.floorMesh.visible = this.floorOverlay.visible = this.floorEdge.visible = false;
     // A translucent glass slab must not write depth, or it hides the Echo Twin living under it (Ch IV).
     fMat.depthWrite = !fMat.transparent;
     // three.js bakes `#define OPAQUE` (alpha forced to 1) into the program while transparent is false and does not

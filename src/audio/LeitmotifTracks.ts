@@ -47,7 +47,7 @@ const CHORDS: (number[] | null)[] = [
   [48, 55, 60, 64]
 ];
 
-export const LEITMOTIF_TRACKS: Record<EraId, TrackPattern> = {
+export const LEITMOTIF_TRACKS: Record<Exclude<EraId, 7>, TrackPattern> = {
   // The return stroke. Leave room between the notes for a second, delayed voice.
   0: {
     kick:  [1, 0, 0, 0,  0.6, 0, 0, 0,  0.85, 0, 0, 0,  0.6, 0, 0, 0],
