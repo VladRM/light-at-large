@@ -111,6 +111,23 @@ export class PostPipeline {
     (this.mat.uniforms.uResolution.value as THREE.Vector2).set(w, h);
   }
 
+  /**
+   * Starts building the shader programs of `scene` (every material, hidden objects included) so they don't compile on
+   * the frame they first appear. Bound to an offscreen target, as the world is drawn: three keys programs on the output
+   * colorspace, so compiling against the canvas would build variants that are never used.
+   * compile() only issues compile/link (three checks link status lazily on first use, and the driver works in the
+   * background), so it doesn't block. compileAsync would add nothing but a readiness poll, which throws from a timer
+   * if a material is disposed before it is ready (e.g. a quick chapter restart).
+   */
+  public precompile(scene: THREE.Object3D, camera: THREE.Camera): void {
+    const prev = this.renderer.getRenderTarget();
+    const face = this.renderer.getActiveCubeFace();
+    const mip = this.renderer.getActiveMipmapLevel();
+    this.renderer.setRenderTarget(this.rt);
+    this.renderer.compile(scene, camera);
+    this.renderer.setRenderTarget(prev, face, mip);
+  }
+
   public render(worldScene: THREE.Scene, worldCamera: THREE.Camera, state: PostState): void {
     this.renderer.setRenderTarget(this.rt);
     this.renderer.clear();

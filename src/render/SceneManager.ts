@@ -284,6 +284,7 @@ export class SceneManager {
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.post.resize(w * dpr, h * dpr);
+    this.afterimage.resize(this.canvas.width, this.canvas.height);
   }
 
   /** Dev tooling: attach/detach a world-space object (e.g. the debug overlay) to the live scene. */
@@ -503,6 +504,13 @@ export class SceneManager {
     this.ambient.intensity = lights.ambient;
     this.sunLight.intensity = lights.sun;
     this.hero.applyTheme(theme);
+
+    // Warm every shader of the new chapter now, not on the frame a material first shows up (hidden objects
+    // included). The sky plane's material is swapped per frame, so put this chapter's one on it first.
+    this.skyMesh.material = visualEra === 0 ? this.afterimage.backdrop : this.skyMat;
+    this.post.precompile(this.scene, this.camera);
+    if (visualEra === 0) this.post.precompile(this.afterimage.skyScene, this.afterimage.skyCamera);
+    else this.afterimage.dispose();
   }
 
   public processEvents(events: SimEvent[], visualEra: EraId, hero?: HeroState): void {
@@ -592,7 +600,7 @@ export class SceneManager {
     this.skyMesh.position.copy(this.camera.position).addScaledVector(camDir, 95);
     this.skyMesh.quaternion.copy(this.camera.quaternion);
     this.afterimage.group.visible = f.chapter.meta.id === 0;
-    this.skyMesh.material = visualEra === 0 ? this.afterimage.sky : this.skyMat;
+    this.skyMesh.material = visualEra === 0 ? this.afterimage.backdrop : this.skyMat;
     if (f.chapter.meta.id === 0) {
       this.skyMesh.scale.setScalar(Math.max(2.2, 0.65 * this.camera.aspect) / this.camera.zoom);
       this.afterimage.update(f, this.camera, this.canvas, this.reducedMotion);
@@ -789,6 +797,8 @@ export class SceneManager {
 
     const photonLens = !this.reducedMotion && visualEra === 5 && hero.alive && !hero.waveForm
       ? this.projTmp.copy(this.hero.worldPosition).project(this.camera) : undefined;
+    // Ch 0 sky: shaded at reduced size into its own target, sampled by the backdrop on the sky plane.
+    if (visualEra === 0) this.afterimage.renderSky(this.renderer, this.canvas);
     this.post.render(this.scene, this.camera, {
       trace: visualEra === 1 ? hero.lightTrace : undefined,
       photonLens,

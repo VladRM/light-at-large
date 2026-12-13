@@ -173,6 +173,7 @@ export class TwinRenderer {
             ? 0.14 + 0.1 * beatPulse
             : 0.08
         : 0;
+      this.halo.visible = haloMat.opacity > 0;
       this.halo.scale.setScalar(lead ? 1.0 + 0.12 * beatPulse : 0.88);
     }
 

@@ -56,6 +56,13 @@ export class HudManager {
   private epilogueClosing!: HTMLElement;
 
   private lastStoryKey = '';
+  private lastBadgeKey = '';
+  private echoNotesEl: HTMLElement | null = null;
+  private echoNotePool: HTMLElement[] = [];
+  private lastEra = '';
+  private lastAccent = '';
+  private lastProgressWidth = '';
+  private readonly textCache = new WeakMap<Node, string>();
   private hudVisible = false;
   private shiftTouchCount = 0;
   private shiftPointerIds = new Set<number>();
@@ -283,6 +290,9 @@ export class HudManager {
       this.storyBox.classList.remove('visible');
       this.worldHint.classList.remove('visible');
       this.statusStrip.innerHTML = '';
+      this.lastBadgeKey = '';
+      this.echoNotesEl = null;
+      this.echoNotePool = [];
       this.mobileShiftBtn.hidden = true;
       this.resetMobileShift();
     }
@@ -321,34 +331,52 @@ export class HudManager {
     active.querySelector('h1')!.focus({ preventScroll: true });
   }
 
+  private setText(el: HTMLElement, value: string): void {
+    if (this.textCache.get(el) === value) return;
+    this.textCache.set(el, value);
+    el.textContent = value;
+  }
+
   public update(snap: RuntimeSnapshot, muted: boolean, shieldCharges: number): void {
     const visualEra = snap.visualOverride ?? snap.eraId;
     const m = CHAPTER_CATALOG[snap.eraId];
-    this.root.dataset.era = String(visualEra);
-    document.documentElement.style.setProperty('--accent', m.accentHex);
+    const eraStr = String(visualEra);
+    if (eraStr !== this.lastEra) {
+      this.lastEra = eraStr;
+      this.root.dataset.era = eraStr;
+    }
+    if (m.accentHex !== this.lastAccent) {
+      this.lastAccent = m.accentHex;
+      document.documentElement.style.setProperty('--accent', m.accentHex);
+    }
 
     const att = String(snap.attempt).padStart(3, '0');
-    this.eraLabel.textContent = `${m.year} // ${m.title}`;
+    this.setText(this.eraLabel, `${m.year} // ${m.title}`);
     const qStr = snap.totalQualia > 0 ? `  ·  ★ ${snap.qualiaCollected}/${snap.totalQualia}` : '';
-    this.attemptLabel.textContent = `ATT ${att}${qStr}`;
+    this.setText(this.attemptLabel, `ATT ${att}${qStr}`);
 
-    this.phaseLabel.textContent = `${m.chapterNum} · ${snap.activePhaseName}`;
+    this.setText(this.phaseLabel, `${m.chapterNum} · ${snap.activePhaseName}`);
     const pct = Math.min(100, Math.max(0, Math.round(snap.progress * 100)));
-    this.progressFill.style.width = `${pct}%`;
-    this.progressPct.textContent = `${pct}%`;
+    const widthStr = `${pct}%`;
+    if (widthStr !== this.lastProgressWidth) {
+      this.lastProgressWidth = widthStr;
+      this.progressFill.style.width = widthStr;
+    }
+    this.setText(this.progressPct, widthStr);
 
     this.practiceBtn.classList.toggle('active', snap.practiceMode);
-    this.practiceBtn.textContent = snap.practiceMode ? `PRAC (${snap.checkpointCount})` : 'PRAC';
-    this.muteBtn.textContent = muted ? 'MUTED' : 'SOUND';
+    this.setText(this.practiceBtn, snap.practiceMode ? `PRAC (${snap.checkpointCount})` : 'PRAC');
+    this.setText(this.muteBtn, muted ? 'MUTED' : 'SOUND');
     this.muteBtn.classList.toggle('active', !muted);
 
     this.titleZenBtn.classList.toggle('active', snap.zenMode);
-    this.titleZenBtn.textContent = `ZEN SHIELD: ${snap.zenMode ? 'ON (3 HITS)' : 'OFF'}`;
+    this.setText(this.titleZenBtn, `ZEN SHIELD: ${snap.zenMode ? 'ON (3 HITS)' : 'OFF'}`);
 
     this.advanced.update(snap);
 
     // Status badges
     const badges: string[] = [];
+    let echoLefts: string[] | null = null;
     if (snap.zenMode && shieldCharges > 0) {
       badges.push(`<div class="status-badge" style="border-color:#44ff77">SHIELD ${'◆'.repeat(shieldCharges)}</div>`);
     }
@@ -370,13 +398,14 @@ export class HudManager {
     }
     if ((snap.eraId === 0 || snap.eraId === 4) && snap.mirrorActive) {
       if (snap.twinDelayBeats > 0) {
-        const notes = snap.twinPendingJumps.map(time => {
+        echoLefts = [];
+        for (const time of snap.twinPendingJumps) {
           const due = time * m.bpm / 60;
-          if (snap.eraId === 0 && due >= SYNC_BEAT) return '';
+          if (snap.eraId === 0 && due >= SYNC_BEAT) continue;
           const left = (due - snap.beat) / snap.twinDelayBeats * 100;
-          return `<i style="left:${left.toFixed(2)}%"></i>`;
-        });
-        badges.push(`<div class="echo-score">ECHO <span>${notes.join('')}</span> +${snap.twinDelayBeats} BEAT${snap.twinDelayBeats === 1 ? '' : 'S'}</div>`);
+          echoLefts.push(`${left.toFixed(2)}%`);
+        }
+        badges.push(`<div class="echo-score">ECHO <span data-echo-notes></span> +${snap.twinDelayBeats} BEAT${snap.twinDelayBeats === 1 ? '' : 'S'}</div>`);
       } else {
         badges.push('<div class="echo-score">IN SYNC</div>');
       }
@@ -427,7 +456,30 @@ export class HudManager {
         </div>
       `);
     }
-    this.statusStrip.innerHTML = badges.join('');
+    const badgeKey = badges.join('');
+    if (badgeKey !== this.lastBadgeKey) {
+      this.lastBadgeKey = badgeKey;
+      this.statusStrip.innerHTML = badgeKey;
+      this.echoNotesEl = echoLefts ? this.statusStrip.querySelector<HTMLElement>('[data-echo-notes]') : null;
+      this.echoNotePool = [];
+    }
+    if (echoLefts && this.echoNotesEl) {
+      const pool = this.echoNotePool;
+      for (let i = 0; i < echoLefts.length; i++) {
+        let note = pool[i];
+        if (!note) {
+          note = document.createElement('i');
+          this.echoNotesEl.appendChild(note);
+          pool[i] = note;
+        } else if (note.hidden) {
+          note.hidden = false;
+        }
+        if (note.style.left !== echoLefts[i]) note.style.left = echoLefts[i];
+      }
+      for (let i = echoLefts.length; i < pool.length; i++) {
+        if (!pool[i].hidden) pool[i].hidden = true;
+      }
+    }
 
     if (snap.activeStory) {
       const key = `${snap.activeStory.speaker}:${snap.activeStory.text}`;
@@ -442,7 +494,7 @@ export class HudManager {
     }
 
     if (snap.activeHint) {
-      this.worldHint.textContent = snap.activeHint;
+      this.setText(this.worldHint, snap.activeHint);
       this.worldHint.classList.add('visible');
     } else {
       this.worldHint.classList.remove('visible');

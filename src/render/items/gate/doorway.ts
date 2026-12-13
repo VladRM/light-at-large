@@ -141,14 +141,19 @@ export function buildDoorwayGate(item: LevelItem, ctx: ItemBuildContext, col: nu
     const hair = new THREE.Mesh(new THREE.TorusGeometry(r + 0.26, 0.016, 6, 56), glowMat);
     const tickMat = new THREE.MeshBasicMaterial({ color: 0xffe6d6 });
     const tick = new THREE.BoxGeometry(0.045, 0.12, 0.05);
+    const marks = new THREE.InstancedMesh(tick, tickMat, 16);
+    const markObj = new THREE.Object3D();
     for (let i = 0; i < 16; ++i) {
       const a = i * Math.PI / 8;
-      const mark = new THREE.Mesh(tick, tickMat);
-      mark.position.set(-Math.sin(a) * (r + 0.2), Math.cos(a) * (r + 0.2), 0);
-      mark.rotation.z = a;
-      mark.scale.y = i % 4 === 0 ? 2 : 1;
-      dial.add(mark);
+      markObj.position.set(-Math.sin(a) * (r + 0.2), Math.cos(a) * (r + 0.2), 0);
+      markObj.rotation.z = a;
+      markObj.scale.set(1, i % 4 === 0 ? 2 : 1, 1);
+      markObj.updateMatrix();
+      marks.setMatrixAt(i, markObj.matrix);
     }
+    marks.instanceMatrix.needsUpdate = true;
+    marks.computeBoundingSphere();
+    dial.add(marks);
     doorway.add(rim, hair, dial);
   } else if (era === 5) {
     // Ch V (2038 Veil): Concentric 3D Cosmic Membrane Aperture

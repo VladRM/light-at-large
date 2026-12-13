@@ -16,12 +16,14 @@ export function buildItemVisual(item: LevelItem, ctx: ItemBuildContext, group: T
     (item.kind === 'hazard' || item.kind === 'qualia' || item.kind === 'substrate');
 
   // Ch IV Retina: faint reflections of the hero's world under the obsidian glass.
-  // Twin-space items are NOT reflected (they live under the glass for real).
+  // Twin-space items are NOT reflected (they live under the glass for real). Chapter 0 (The Afterimage) only
+  // sets features.mirror for its mirror_sync gate, so it skips the (useless, transparent) reflection clones.
   let mirrorMesh: THREE.Object3D | undefined;
   let mirrorMat: THREE.MeshBasicMaterial | undefined;
   let mirrorBaseOpacity = 0;
   if (
     ctx.features.mirror &&
+    ctx.era !== 0 &&
     !twinSpace &&
     (item.kind === 'substrate' || item.kind === 'hazard')
   ) {
