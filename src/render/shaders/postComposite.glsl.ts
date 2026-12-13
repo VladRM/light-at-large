@@ -12,6 +12,8 @@ precision highp float;
 varying vec2 vUv;
 
 uniform sampler2D tScene;
+uniform vec3 uPhoton;
+uniform sampler2D uScope;
 uniform vec2 uResolution;
 uniform float uTime;
 uniform float uEra;
@@ -93,15 +95,36 @@ vec3 shade1974CRT(vec2 uv, float bleed) {
   if (cuv.x < 0.0 || cuv.x > 1.0 || cuv.y < 0.0 || cuv.y > 1.0) {
     return vec3(0.008, 0.015, 0.01);
   }
-  vec2 pix = vec2(240.0, 135.0);
+  vec2 pix = vec2(360.0, 202.0);
   vec2 puv = (floor(cuv * pix) + 0.5) / pix;
   vec3 raw = texture2D(tScene, puv).rgb;
   float lum = dot(raw, vec3(0.299, 0.587, 0.114));
 
-  float q = smoothstep(0.17, 0.29, lum);
-  vec3 col = mix(vec3(0.015, 0.045, 0.022), vec3(0.25, 1.0, 0.45), q);
+  float q = smoothstep(0.075, 0.58, lum);
+  vec3 col = mix(vec3(0.008, 0.029, 0.018), vec3(0.19, 0.95, 0.44), q);
+  col += vec3(0.68,0.24,0.49)*smoothstep(0.61,0.95,lum);
   vec3 halo = sampleGlow(puv, 3.0, 0.25);
   col += vec3(0.12, 0.65, 0.28) * dot(halo, vec3(0.33)) * 0.5;
+
+  if (uEra < 1.5 && uEra > 0.5) {
+    // Etched graticule and a dim secondary trace. The bright white beam
+    // remains reserved for the playable surface and the live electron.
+    vec2 grid=(cuv-0.5)*vec2(16.0,9.0);
+    vec2 d=abs(fract(grid+0.5)-0.5);
+    float axes=1.0-smoothstep(0.005,0.023,min(d.x,d.y));
+    float cross=1.0-smoothstep(0.065,0.095,max(d.x,d.y));
+    float ticks=step(0.87,cos(31.4159*grid.x))*step(abs(cuv.y-0.752),0.008);
+    float guide=0.024*axes+0.09*cross*axes+0.10*ticks;
+    float x=(cuv.x-0.12)/0.76;
+    float signal=texture2D(uScope,vec2(clamp(x,0.0,1.0),0.5)).r;
+    float y=cuv.y-0.752-signal*0.154;
+    float pen=length(vec2((x-1.0)*1.3,y));
+    float aa=max(0.0016,fwidth(y));
+    float line=(1.0-smoothstep(0.0007,0.0007+aa,abs(y)))*smoothstep(0.0,0.58,x)*step(x,1.0);
+    float path=0.34*line+0.15*exp(-abs(y)*100.0)*smoothstep(0.0,0.72,x)*step(x,1.0);
+    vec3 screen=vec3(0.13,0.96,0.47)*(guide+path+0.88*exp(-pen*100.0));
+    col+=screen*(1.0-q)*(1.0-bleed);
+  }
 
   float scan = 0.84 + 0.16 * sin(cuv.y * 135.0 * 6.28318);
   col *= scan;
@@ -294,6 +317,12 @@ void main() {
   vec2 uv = vUv;
   float aspect = uResolution.x / max(1.0, uResolution.y);
 
+  if (uPhoton.z > 0.0) {
+    vec2 d=uv-uPhoton.xy;
+    float r=length(d*vec2(aspect,1.0));
+    uv-=d*0.16*smoothstep(0.034,0.07,r)*(1.0-smoothstep(0.07,0.165,r));
+  }
+
   // Ch VI Grand Finale Stage 2: Reverse Big Bang radial vacuum implosion pulling the entire cosmos inward!
   float fSupernova = uFinaleFx.x;
   float fImplode = uFinaleFx.y;
@@ -337,8 +366,11 @@ void main() {
   if (uEra < 0.5) {
     col = texture2D(tScene, uv).rgb + 0.85 * sampleGlow(uv, 4.0, 0.5);
     col *= 1.0 - 0.48 * dot(uv - 0.5, uv - 0.5);
-  } else if (uEra < 1.5) col = shade1974CRT(uv, smoothstep(0.82, 0.99, uProgress));
-  else if (uEra < 2.5) col = shade1987Chip(uv);
+  } else if (uEra < 1.5) {
+    col = shade1974CRT(uv, smoothstep(0.82, 0.99, uProgress));
+    // Soften the green phosphor while preserving the white beam and dim grid.
+    col *= 1.0 - 0.05 * smoothstep(0.15, 0.45, col.g - max(col.r, col.b));
+  } else if (uEra < 2.5) col = shade1987Chip(uv);
   else if (uEra < 3.5) col = shade19983dfx(uv);
   else if (uEra < 4.5) col = shade2024Retina(uv);
   else if (uEra < 5.5) col = shade2038Cosmos(uv);

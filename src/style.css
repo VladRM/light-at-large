@@ -99,13 +99,17 @@ body,
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
 }
 
+#hud-root[data-era='1'] {
+  --accent: #41f271;
+}
+
 #hud-root[data-era='1'] .hud-pill {
   font-family: 'Courier New', Courier, monospace;
   background: rgba(2, 10, 4, 0.92);
-  border: 2px solid #44ff77;
+  border: 2px solid var(--accent);
   border-radius: 0;
   backdrop-filter: none;
-  color: #44ff77;
+  color: var(--accent);
   box-shadow: none;
   text-transform: uppercase;
 }
@@ -170,7 +174,7 @@ body,
 
 #hud-root[data-era='1'] .progress-track {
   border-radius: 0;
-  border: 1px solid #44ff77;
+  border: 1px solid var(--accent);
   background: #020803;
 }
 
@@ -182,7 +186,7 @@ body,
 }
 
 #hud-root[data-era='1'] .progress-fill {
-  background: #44ff77;
+  background: var(--accent);
 }
 
 .hud-btn {
@@ -297,7 +301,7 @@ body,
 }
 
 #hud-root[data-era='1'] .story-text {
-  color: #44ff77;
+  color: var(--accent);
   font-size: 13px;
 }
 
@@ -456,8 +460,8 @@ body,
   font-family: 'Courier New', Courier, monospace;
   backdrop-filter: none;
   background: rgba(2, 10, 4, 0.88);
-  border-color: #44ff77;
-  color: #44ff77;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 @media (max-width: 720px) {

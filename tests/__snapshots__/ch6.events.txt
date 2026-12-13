@@ -41,32 +41,49 @@
   70.440 land y=0.00
   72.000 phase_shift cosmic y=0.00
   72.940 land y=7.60
-  76.700 jump y=7.60
-  78.340 land y=7.60
-  79.200 phase_shift retro y=7.60
-  80.140 land y=0.00
-  83.200 phase_shift cosmic y=0.00
-  83.680 qualia y=5.10
-  84.140 land y=7.60
-  87.200 phase_shift retro y=7.60
-  88.140 land y=0.00
-  91.700 jump y=0.00
-  92.240 gate quantum_gravity_off y=2.78
-  92.840 land y=0.00
-  94.500 jump y=0.00
-  95.040 gate overclock y=2.78
-  96.140 land y=0.00
-  97.660 capacitor high y=0.00
-  99.200 relay excite y=3.80
-  99.800 phase_shift cosmic y=6.59
- 100.660 relay excite y=4.30
- 102.500 land y=3.20
- 105.160 land y=0.00
- 105.400 phase_shift retro y=0.00
- 110.400 jump y=0.00
- 111.060 chapter_complete y=3.01
+  75.400 jump y=7.60
+  77.040 land y=7.60
+  78.700 phase_shift retro y=7.59
+  79.600 land y=0.25
+  81.560 jump y=2.28
+  82.300 phase_shift cosmic y=5.35
+  82.300 land y=5.23
+  85.400 jump y=7.59
+  87.060 land y=7.60
+  88.500 phase_shift retro y=7.60
+  89.440 land y=0.00
+  91.200 phase_shift cosmic y=0.00
+  93.260 phase_shift retro y=7.69
+  95.260 phase_shift cosmic y=0.14
+  97.260 phase_shift retro y=7.43
+  99.260 phase_shift cosmic y=0.17
+ 101.260 phase_shift retro y=7.43
+ 103.000 phase_shift cosmic y=1.21
+ 104.740 qualia y=7.60
+ 104.900 phase_shift retro y=7.39
+ 106.300 phase_shift cosmic y=0.13
+ 108.460 phase_shift retro y=7.84
+ 110.460 land y=0.00
+ 112.500 jump y=0.00
+ 114.140 land y=0.00
+ 115.700 jump y=0.00
+ 116.240 gate quantum_gravity_off y=2.78
+ 116.840 land y=0.00
+ 118.500 jump y=0.00
+ 119.040 gate overclock y=2.78
+ 120.140 land y=0.00
+ 121.660 capacitor high y=0.00
+ 123.200 relay excite y=3.80
+ 123.800 phase_shift cosmic y=6.59
+ 124.660 relay excite y=4.30
+ 126.500 land y=2.88
+ 126.500 trace_contact y=2.88
+ 129.080 land y=0.00
+ 129.400 phase_shift retro y=0.00
+ 134.400 jump y=0.00
+ 135.060 chapter_complete y=3.01
 --
 result PASS
 qualia 3/3
-beat 111.060
-hero x=641.257 y=3.008 twinY=0.000
+beat 135.060
+hero x=775.257 y=3.008 twinY=0.000

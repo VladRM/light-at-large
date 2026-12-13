@@ -5,13 +5,13 @@ import type { RouteStep } from './types';
  * One button; holding it auto-hops up the steps, while a fresh press activates a nearby jump orb.
  */
 export const route: RouteStep[] = [
-  { beat: 3.25, action: 'jump' }, // single spike, then ride the automatic pad
+  { beat: 3.25, action: 'jump' }, // record the first arc and release to ride its projection
   { beat: 8.75, action: 'jump' }, // collect the first coin after landing
   { beat: 12.5, action: 'jump' }, // jump toward the practice orb
   { beat: 13.25, action: 'jump' }, // tap again for the second coin
 
   { beat: 16.75, action: 'jump', hold: 3 }, // climb, then release to drop onto the coin's boost pad
-  { beat: 25.75, action: 'jump' }, // clear the spike beyond the landing shelf
+  { beat: 25.75, action: 'jump' }, // write the crossing over the burned line
   { beat: 35.5, action: 'jump' }, // land on the descending shelves
   { beat: 40.7, action: 'jump' }, // leap to the raised boost pad
 
@@ -23,7 +23,7 @@ export const route: RouteStep[] = [
 
   { beat: 67.9, action: 'jump' },
   { beat: 69.6, action: 'jump' }, // jump again from the landing shelf
-  { beat: 78.95, action: 'jump' }, // jump out of the low passage
+  { beat: 78.95, action: 'jump' }, // jump from the projected relay flight
   { beat: 81.05, action: 'jump' },
   { beat: 85.6, action: 'jump' },
   { beat: 87.6, action: 'jump' },

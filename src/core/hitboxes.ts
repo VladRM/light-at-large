@@ -60,16 +60,31 @@ export function heroHurtbox(x: number, y: number): Aabb {
 
 // ---- Items -------------------------------------------------------------------------------------
 
-/**
- * Lethal core of a spike (`hazard`) at bobbed y `iy`: middle half on x; on y the tip-side 72 % for
- * `dir: 'up'`, or the hanging 72 % for `dir: 'down'` (0.04 trimmed at the base).
- */
-export function spikeHitbox(item: LevelItem, iy: number): Aabb {
+// A charged contact closes as you approach. Retinal tissue contracts in
+// travelling pulses. Their maximum extension stays inside the authored cell.
+export function hazardReach(item: LevelItem, heroX: number, time: number) {
+  if (item.visualStyle === 'caustic_knot') return 1;
+  const distance = Math.abs(item.x - heroX);
+  const approach = Math.min(1, Math.max(0, (distance - 0.8) / 7));
+  switch (item.faultEra) {
+    case 1: return 1 - 0.34 * approach;
+    case 2: return 1 - 0.62 * approach;
+    case 3: return 1 - 0.45 * approach;
+    case 4: return 0.82 + 0.18 * Math.cos(time * 4.8 - item.x * 0.81);
+    case 6: return 1 - 0.5 * approach;
+    case undefined:
+    case 0:
+    case 5: return 1;
+  }
+}
+
+export function hazardHitbox(item: LevelItem, iy: number, heroX: number, time: number): Aabb {
+  const height = item.h * hazardReach(item, heroX, time);
   return {
     minX: item.x + item.w * 0.25,
     maxX: item.x + item.w * 0.75,
-    minY: iy + (item.dir === 'down' ? item.h * 0.28 : 0.04),
-    maxY: iy + (item.dir === 'down' ? item.h - 0.04 : item.h * 0.72)
+    minY: iy + (item.dir === 'down' ? item.h - height * 0.72 : height * 0.04),
+    maxY: iy + (item.dir === 'down' ? item.h - height * 0.04 : height * 0.72)
   };
 }
 

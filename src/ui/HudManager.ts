@@ -1,3 +1,4 @@
+import { inFreefall } from '../core/quantumFlight';
 import type { EraId, RuntimeSnapshot } from '../core/types';
 import { SYNC_BEAT } from '../chapters/ch0_afterimage';
 import { CHAPTER_CATALOG, EPILOGUE_LINES } from '../chapters';
@@ -367,15 +368,15 @@ export class HudManager {
     if (snap.inCorridor3D) {
       badges.push(`<div class="status-badge" style="border-color:#00e5ff">3D CORRIDOR · SHIFT / RIGHT-CLICK</div>`);
     }
-    if (snap.eraId === 0 && snap.mirrorActive) {
+    if ((snap.eraId === 0 || snap.eraId === 4) && snap.mirrorActive) {
       if (snap.twinDelayBeats > 0) {
         const notes = snap.twinPendingJumps.map(time => {
           const due = time * m.bpm / 60;
-          if (due >= SYNC_BEAT) return '';
+          if (snap.eraId === 0 && due >= SYNC_BEAT) return '';
           const left = (due - snap.beat) / snap.twinDelayBeats * 100;
           return `<i style="left:${left.toFixed(2)}%"></i>`;
         });
-        badges.push(`<div class="echo-score">ECHO <span>${notes.join('')}</span> +${snap.twinDelayBeats} BEATS</div>`);
+        badges.push(`<div class="echo-score">ECHO <span>${notes.join('')}</span> +${snap.twinDelayBeats} BEAT${snap.twinDelayBeats === 1 ? '' : 'S'}</div>`);
       } else {
         badges.push('<div class="echo-score">IN SYNC</div>');
       }
@@ -409,16 +410,20 @@ export class HudManager {
         badges.push(`<div class="status-badge" style="${veilStyle}">VEIL · ${rings}</div>`);
       }
     }
+    const turn = Math.round(snap.cameraRoll * 4 / Math.PI);
+    const green = ['↓', '↙', '←', '↖', '↑'][turn];
+    const cyan = ['↑', '↗', '→', '↘', '↓'][turn];
     if (snap.eraId === 6) {
-      const mode = snap.waveForm ? (snap.mirrorActive ? 'MIRRORED WAVE' : 'WAVE · HOLD TO RISE')
+      const falling = snap.quantumGravity && inFreefall(snap.beat);
+      const mode = falling ? 'FREEFALL' : snap.waveForm ? (snap.mirrorActive ? 'MIRRORED WAVE' : 'WAVE · HOLD TO RISE')
         : snap.mirrorActive ? 'TWIN JUMP' : snap.quantumGravity ? 'GRAVITY' : '';
       const retro = snap.quantumPhase === 'retro';
       badges.push(`
         <div class="phase-switch">
           ${mode ? `<span>${mode}</span>` : ''}
-          <b class="retro" aria-current="${retro}">□ 1974${snap.quantumGravity ? ' ↓ FLOOR' : ''}</b>
+          <b class="retro" aria-current="${retro}">□ 1974${snap.quantumGravity ? ' ' + green : ''}</b>
           <span>⇄ SHIFT</span>
-          <b class="cosmic" aria-current="${!retro}">○ COSMIC${snap.quantumGravity ? ' ↑ CEILING' : ''}</b>
+          <b class="cosmic" aria-current="${!retro}">○ COSMIC${snap.quantumGravity ? ' ' + cyan : ''}</b>
         </div>
       `);
     }
@@ -462,7 +467,7 @@ export class HudManager {
         shiftMode = snap.chronoInfinite ? 'veil-inf' : snap.chronoActive ? 'veil-on' : 'veil-ready';
         shiftFill = `${snap.chronoInfinite ? 100 : Math.round(snap.chronoEnergy * 100)}%`;
       } else if (snap.eraId === 6) {
-        shiftKey = snap.quantumGravity ? (snap.quantumPhase === 'retro' ? 'SHIFT ↓' : 'SHIFT ↑') : 'SHIFT';
+        shiftKey = snap.quantumGravity ? 'SHIFT ' + (snap.quantumPhase === 'retro' ? cyan : green) : 'SHIFT';
         shiftLabel = 'PHASE';
         shiftMode = snap.quantumPhase === 'retro' ? 'phase-retro' : 'phase-cosmic';
       }

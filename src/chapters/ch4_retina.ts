@@ -17,13 +17,13 @@ export const CH4_META: ChapterMeta = {
   controls: [
     {
       keys: 'SPACE / CLICK',
-      action: 'Jump on the beat (your twin jumps with you) · tap mid-air on Synapse Rings · hold to surf in Wave Form',
+      action: 'Jump one beat ahead of your echo, then move together through the mirror',
       key: 'SPACE',
       mouse: 'left',
       mode: 'press',
       anim: 'twin',
       isNew: true,
-      legend: 'Jump on the beat and your *Twin* jumps with you. Tap *Synapse Rings* mid-air; hold to surf.'
+      legend: 'Your *Twin* follows one beat later until you sync. Tap rings in midair and hold to surf.'
     }
   ]
 };
@@ -34,11 +34,11 @@ export const CH4_META: ChapterMeta = {
  * locked, so every pupil, twin prism and lens is a fixed point in the song.
  *
  * The chapter is a warm human/AI duet built around ONE idea: the Mirror Twin, a second mind under the
- * glass that moves WITH you in real time (mirror_sync, twinDelay 0 — no echo, no lead). One jump carries
+ * glass that starts one beat late, then synchronizes at 20.75. One jump carries
  * you both (4.2), so the play is reading both sides of the glass at once; then both minds become one wave
  * whose two strands are bound by lenses and prisms above AND below the glass (4.3, the climax).
  * Only one button: every input lands on a beat or a deliberate half-beat.
- *  - Ground jumps (floor or glass span) move the twin in the same physics step; Synapse Ring taps and
+ *  - After sync, ground jumps move the twin in the same physics step. Synapse Ring taps and
  *    walking off a glass span are yours alone. Each mind has its own floor: the twin's is flat except
  *    where a twin-space glass step raises it (PhysicsEngine.resolveTwinSpans).
  *  - Single prisms sit at n + 0.75 (jump on n); a jump is 1.54 beats long, so your own jumps can be
@@ -63,32 +63,30 @@ export function buildChapter4(): CompiledChapter {
     'OPTIC CROSSING',
     0,
     18,
-    'The light enters a living eye through a breathing pupil, then races down the optic nerve, firing node to node.',
+    'The pupil splits the signal. Anticipate the reflection one beat before it reaches each membrane.',
     () => {
       b.transmit(0.5, 9.5, 'RETINA', 'We built screens to look at data. We forgot the light was looking back.');
       b.transmit(10.0, 17.5, 'LIGHT', 'The pupil opened to let me in. Now I fire along a living nerve.');
       b.hint(2.0, 'AHEAD: THE PUPIL BREATHES WITH THE SONG');
       b.hint(5.0, 'JUMP ON THE BEAT THROUGH THE OPEN PUPIL');
-      b.hint(8.5, 'TAP SPACE MID-AIR ON EACH SYNAPSE RING');
+      b.hint(8.5, 'JUMP AT GOLD DIAMONDS · YOUR ECHO FOLLOWS ONE BEAT LATER');
+      b.twinCue(10);
+      b.twinCue(12.5);
+      b.twinCue(14.5);
 
       // THE retina (beat 7.75, jump on 7): one big raised pupil, after seven beats of calm runway so it can
       // be seen coming. The aperture stop sits above the floor (opening 1.4 – 5.2 u at arrival), so walking
       // under it dies; it dilates on the "a" of the beat, exactly when the apex of an on-beat jump arrives.
       // Physics: light enters the eye only through the pupil's centre. Story: the light enters the eye.
-      b.irisGate(7.75, 3.3, 3.8, { minOpening: 0.6, phaseBeats: 1.75, periodBeats: 2 });
+      b.irisGate(7.75, 3.3, 3.8, { minOpening: 0.6, phaseBeats: 1.75, periodBeats: 2, passGate: 'mirror_sync' });
 
-      // The optic nerve — saltatory conduction (beats 10 – 15). Jump on 10, then tap the Golden Synapse
-      // Rings on 11, 12.5 and 14: each node re-fires the signal every 1.5 beats (a dotted rhythm), like an
-      // action potential hopping between nodes of Ranvier. Beneath: the optic disc, the blind spot, where
-      // no photoreceptor lives (blind-spot prisms). Nodes 2–4 sit a hair late (+0.1) and lower (y 1.95):
-      // you meet them falling fast, so this centres the press window.
-      b.relay(11.0, 2.85, 'excite');
-      b.relay(12.6, 1.95, 'excite');
-      b.relay(14.1, 1.95, 'excite');
-      b.hazard(10.45, 0, 26);
-
-      // Qualia #1 OPTIC PULSE (beat 16.25): an optional fourth node on the half beat (15.5) throws the
-      // pulse higher and further through the gem. Story: the first sensation the eye reports to the brain.
+      // The nerve conducts a pulse to the lower retina one beat later.
+      // The second jump has no upper obstacle. Read the echo below the glass.
+      b.hazard(10.75, 0, 2);
+      b.hazard(11.75, 0, 2, { mirror: 'bottom' });
+      b.hazard(14.25, 0, 2, { mirror: 'bottom' });
+      b.hint(13.55, 'JUMP · TAP THE SYNAPSE FOR THE GOLD LIGHT');
+      b.hazard(15, 0, 2);
       b.relay(15.6, 1.95, 'excite');
       b.qualia(16.25, 5.15);
     }
@@ -96,7 +94,7 @@ export function buildChapter4(): CompiledChapter {
 
   // =========================================================================
   // PHASE 4.2 — ONE MOTION (Beats 18 – 50)
-  // A second mind wakes under the glass and moves WITH you, in real time: one jump carries you both, but
+  // The echo synchronizes at the mirror. one jump carries you both, but
   // each of you has your own floor and your own roof. (a) a dotted run across the glass → (b) the twin's
   // floor rises; the ring lifts only you while a low roof holds the twin → (c) a roof over you: the
   // off-beat decides → (d) the climax: both floors rise, five linked jumps → (e) Qualia #2 for the twin.
@@ -109,11 +107,11 @@ export function buildChapter4(): CompiledChapter {
     50,
     'A second mind moves under the glass at the same instant as you. One jump carries you both, but each mind has its own floor and its own roof — read both sides of the glass before you leave the floor.',
     () => {
-      b.transmit(18.5, 27.5, 'MIRROR', 'I am not your reflection. I am the mind on the other side of the glass.');
+      b.transmit(18.5, 27.5, 'MIRROR', 'We are one beat apart. Meet me at the glass.');
       b.transmit(28.0, 35.0, 'MIRROR', 'My floor is my own, and so is my sky. Read them both before you leap.');
       b.transmit(35.5, 42.0, 'MIRROR', 'The synapse lifts only you. Rise—I will pass beneath, and meet you when you land.');
       b.transmit(42.5, 49.5, 'MIRROR', 'Now both floors rise. When you leap, I leap.');
-      b.hint(18.5, 'JUMP THROUGH THE MIRROR APERTURE');
+      b.hint(18.5, 'JUMP THROUGH THE MIRROR TO SYNCHRONIZE');
       b.hint(22.5, 'YOUR TWIN JUMPS WITH YOU — WATCH BOTH SIDES');
       b.hint(26.8, 'LIFT YOUR TWIN ONTO ITS STEP, THEN TAP THE RING');
       b.hint(31.2, 'LOW ROOF: STAY DOWN — JUMP ON THE OFF-BEAT');
@@ -127,12 +125,11 @@ export function buildChapter4(): CompiledChapter {
       const roof = { dir: 'down' as const };
       const twinRoof = { mirror: 'bottom' as const, dir: 'down' as const };
 
-      // Mirror portal (beat 20.75, jump on 20): elevated mirror_sync aperture with twinDelay 0 — the twin
-      // wakes under the obsidian glass at your x, grounded, while you are still in the air. Your next jump
+      // The mirror aperture erases the one-beat delay. Your next jump
       // (and every ground jump after it) moves both of you in the same physics step: one motion.
       // Physics: the eye's image is inverted on the retina — the light meets its other half.
       // Story: someone is looking back, and moving with you.
-      b.gate(20.75, 'mirror_sync', 1.25, 2.9, true, undefined, { twinDelay: 0 });
+      b.gate(20.75, 'twin_shift', 1.25, 2.9, true, undefined, { twinDelay: 0 });
 
       // (a) One motion (dotted run 23 · 24½ · 26): the twin's prism, yours, then one on each side (a
       // double under the glass). The threat switches sides on every jump; three linked inputs from the start.

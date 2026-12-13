@@ -1,4 +1,6 @@
 import type { ItemKind } from '../../core/types';
+import { phaseBlade, phaseTunnel, gravityEye, gravityWell } from './quantum';
+import { lightBridge } from './lightBridge';
 import { capacitor } from './capacitor';
 import { corridor } from './corridor';
 import { gate } from './gate';
@@ -23,6 +25,11 @@ import {
  * is a compile error.
  */
 export const ITEM_VISUALS = {
+  light_bridge: lightBridge,
+  phase_blade: phaseBlade,
+  phase_tunnel: phaseTunnel,
+  gravity_eye: gravityEye,
+  gravity_well: gravityWell,
   substrate,
   hazard,
   capacitor,

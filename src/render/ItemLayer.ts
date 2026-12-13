@@ -79,7 +79,7 @@ export function buildItemVisual(item: LevelItem, ctx: ItemBuildContext, group: T
     });
     v.lockMats = [...extra];
   }
-  if (item.realityMask && item.realityMask !== 'any') {
+  if (!built.field && item.realityMask && item.realityMask !== 'any') {
     const phaseMats = new Set<FadeMat>();
     built.mesh.traverse((o) => {
       const m = (o as THREE.Mesh).material as FadeMat | undefined;
@@ -105,7 +105,10 @@ export function updateItemVisuals(visuals: readonly ItemVisual[], frame: ItemFra
   const { hero, musicTime } = frame;
   for (const v of visuals) {
     const it = v.item;
-    if (it.collected) {
+    // During the camera orbit, cleared geometry is between the lens and
+    // the player. Retire it as soon as the hero clears its far face.
+    const behind = hero.inCorridor3D && it.x + it.w < hero.x;
+    if (it.collected || behind) {
       v.mesh.visible = false;
       if (v.mirrorMesh) v.mirrorMesh.visible = false;
       continue;

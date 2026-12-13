@@ -25,12 +25,20 @@ export class RouteFeeder {
     this.spb = 60 / bpm;
   }
 
-  /** Restart the cursor at `musicTime`, skipping steps whose beat is already past. */
+  /** A checkpoint includes the input on its own tick. Continue outstanding
+   * holds without injecting a second press at the restart. */
   seek(musicTime: number): void {
     this.next = 0;
-    while (this.next < this.steps.length && this.steps[this.next].beat * this.spb < musicTime - 1e-9) this.next++;
     this.primaryHoldUntil = -1;
     this.secondaryHoldUntil = -1;
+    if (musicTime <= 0) return;
+    while (this.next < this.steps.length && this.steps[this.next].beat * this.spb <= musicTime + 1e-9) {
+      const step = this.steps[this.next++];
+      if (!step.hold) continue;
+      const end = (step.beat + step.hold) * this.spb;
+      if (step.action === 'jump') this.primaryHoldUntil = Math.max(this.primaryHoldUntil, end);
+      else this.secondaryHoldUntil = Math.max(this.secondaryHoldUntil, end);
+    }
   }
 
   /** Merge the scripted flags for the step ending at `stepEnd` (music seconds) into `input`. */

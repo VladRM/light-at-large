@@ -103,31 +103,3 @@ export class Afterimage {
     }
   }
 }
-
-/** Inset on the two cubes. The bright centre stays square as the rest catches the light. */
-export function afterimageFacet(rose: boolean) {
-  const size = rose ? 0.95 : 0.97;
-  const facet = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({
-    uniforms: { uTint: { value: rose ? new THREE.Vector3(1, 0.27, 0.57) : new THREE.Vector3(0.12, 0.99, 0.90) } },
-    vertexShader: SKY_VERTEX,
-    fragmentShader: /* glsl */ `
-      varying vec2 vUv;
-      uniform vec3 uTint;
-      void main() {
-        vec2 p = vUv*2.0-1.0;
-        vec2 q = abs(p);
-        float r = max(q.x,q.y);
-        float cut = q.x+q.y;
-        float face = q.x>q.y ? p.x : p.y;
-        float light = 0.49+0.2*face+0.12*step(1.34,cut);
-        vec3 col = uTint*(light+0.31*exp(-abs(r-0.42)*6.0));
-        col += uTint*(0.26+0.21*face)*smoothstep(0.76,0.87,r);
-        col += (uTint+0.3)*exp(-abs(cut-0.76)*22.0)*0.63;
-        col += vec3(0.8,0.9,1.0)*(smoothstep(0.92,1.0,r)+1.0-smoothstep(0.34,0.43,r));
-        gl_FragColor = vec4(col,1.0);
-      }
-    `
-  }));
-  facet.position.z = 0.515;
-  return facet;
-}

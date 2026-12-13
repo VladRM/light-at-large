@@ -38,6 +38,10 @@
   50.633 land y=2.50
   51.606 chrono_release 1.97 y=2.17
   52.053 land y=0.00
+  52.714 chrono_enter y=0.00
+  52.869 trace_contact y=0.00
+  56.311 chrono_release 1.54 y=2.00
+  56.933 land y=0.00
   57.400 chrono_enter y=0.00
   57.808 jump y=0.00
   58.333 gate invert_y y=2.78

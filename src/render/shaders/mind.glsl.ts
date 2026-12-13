@@ -1,6 +1,7 @@
 // The same pinhole is an oscilloscope, a circuit, an iris, a wireframe clock
 // and finally a figure eight. All envelopes follow music time, including seeks.
 export const MIND_SKY = /* glsl */ `
+uniform vec3 uWell; // projected centre and lens strength
 uniform vec4 uMind; // physical viewport, music beat, rift position
 
 float mindStars(vec2 p, float t, float scale) {
@@ -26,10 +27,14 @@ vec3 renderMind() {
   float t = uTime;
   float retro = 1.0-smoothstep(-0.09,0.09,uv.x-uMind.w);
   float glass = smoothstep(40.2,42.4,b)*(1.0-smoothstep(54.8,57.2,b));
-  float gravity = smoothstep(67.0,70.0,b)*(1.0-smoothstep(91.0,94.0,b));
-  float sprint = smoothstep(92.0,96.0,b);
-  float origin = smoothstep(103.0,108.5,b);
+  float gravity = smoothstep(67.0,70.0,b)*(1.0-smoothstep(115.0,118.0,b));
+  float sprint = smoothstep(116.0,120.0,b);
+  float origin = smoothstep(127.0,132.5,b);
   vec2 p = (uv-0.5)*vec2(aspect,1.0);
+  if (uWell.z > 0.0) {
+    vec2 d = (uv-uWell.xy)*vec2(aspect,1.0);
+    p += (0.32*vec2(-d.y,d.x)-0.66*d)*uWell.z*exp(-dot(d,d)*19.0);
+  }
   // Reveal the reflection from the horizon without stretching stars through it.
   float lower = 1.0-step(0.0,p.y);
   p.y = abs(p.y);
@@ -105,6 +110,15 @@ vec3 renderMind() {
   p.y *= 1.0-2.0*lower;
   // Gravity opens the pinhole into an infinity knot. The lit strand
   // follows the pull toward either rail, and winds down before Overclock.
+  float voidK = smoothstep(88.0,92.0,b)*(1.0-smoothstep(110.0,115.0,b));
+  if (voidK>0.0) {
+    vec2 polar = p-vec2(0.12,0.0);
+    float rad = length(polar);
+    float az = atan(polar.y,polar.x+0.0001);
+    float curl = az+rad*1.9+t*0.15;
+    float dust = noise(vec2(110.0*curl,rad*8.0-2.0*t));
+    col = mix(col,col*vec3(0.72,0.58,0.94)+vec3(0.53,0.33,0.85)*pow(dust,6.0)*rad,voidK);
+  }
   if (gravity>0.0) {
     vec2 v = (p-vec2(min(0.10*aspect,0.20),0.035))*max(1.0,1.10/aspect);
     for(int i=0;i<3;i++) {
@@ -117,7 +131,7 @@ vec3 renderMind() {
       float spark = pow(0.5+0.5*cos(11.0*theta-side*t*1.8),6.0);
       vec3 thread = mix(emerald,ice,smoothstep(-0.06,0.06,z.y));
       float lift = mix(1.0-uQuantumRetro,uQuantumRetro,step(z.y,0.0));
-      col += gravity*thread*(0.10+0.15*lift+0.16*spark)*
+      col += gravity*(1.0-0.90*voidK)*thread*(0.10+0.15*lift+0.16*spark)*
         (exp(-band*61.0)+mindLine(band,0.65));
     }
   }

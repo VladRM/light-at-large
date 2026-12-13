@@ -1,11 +1,13 @@
 import * as THREE from 'three';
+import { FALL_CUES, VOID_LIMIT, trackInset, VOID_START, VOID_END } from '../core/quantumFlight';
 import { CEILING_Y, WORLD_TOP_Y } from '../core/constants';
 
 // The track is drawn in world units so every illuminated joint remains
 // attached to the ground during the mirror pullback and the gravity changes.
 function makeRail(ceiling: boolean) {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(200, 15), new THREE.ShaderMaterial({
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(130, 15, 320, 1), new THREE.ShaderMaterial({
     uniforms: {
+      uBeatWidth: { value: 0 },
       uCeiling: { value: ceiling ? 1 : 0 },
       uTime: { value: 0 },
       uPhase: { value: 0 },
@@ -16,15 +18,21 @@ function makeRail(ceiling: boolean) {
     },
     vertexShader: /* glsl */ `
       varying vec2 vRail;
+      uniform float uBeatWidth,uCeiling;
       void main() {
         vec4 p = modelMatrix*vec4(position,1.0);
+        if(uBeatWidth>0.0){
+          float t = smoothstep(78.0,86.0,(p.x-0.5)/uBeatWidth);
+          float swell = sin(t*3.141593);
+          p.y += (1.0-2.0*uCeiling)*2.45*swell*swell;
+        }
         vRail = vec2(p.x,-position.y);
         gl_Position = projectionMatrix*viewMatrix*p;
       }
     `,
     fragmentShader: /* glsl */ `
       varying vec2 vRail;
-      uniform float uCeiling, uTime, uPhase, uGravity, uMirror, uFade;
+      uniform float uBeatWidth, uCeiling, uTime, uPhase, uGravity, uMirror, uFade;
       uniform vec2 uLight;
       float line(float d,float w) {
         float aa = max(fwidth(d),0.008);
@@ -61,6 +69,20 @@ function makeRail(ceiling: boolean) {
         col += tint*0.22*lattice*exp(-depth*0.78)*smoothstep(0.52,0.62,y)*(1.0-uMirror);
         col = col*brightness + panel*vec3(0.019,0.045,0.091);
         float alpha = max(panel, smoothstep(0.0,0.09,max(col.b,col.g)));
+        if (uBeatWidth>0.0) {
+          float beat = (x-0.5)/uBeatWidth;
+          float gap = min(beat-${VOID_START.toFixed(2)},${VOID_END.toFixed(2)}-beat);
+          float shard = fract(sin(floor(x*5.0)*62.413)*1754.5);
+          alpha *= 1.0-smoothstep(-0.15,0.07+0.38*shard,gap);
+          col += gold*exp(-abs(gap)*4.0-abs(y)*2.0)*shard;
+          if (gap>0.0 && y>0.6) {
+            float fringe = smoothstep(0.6,${VOID_LIMIT.toFixed(2)},y);
+            float embers = 0.5+0.5*sin(6.7*x+1.6*sin(3.0*y+uTime));
+            vec3 fog = vec3(0.89,0.12,0.31)*(0.23+0.38*embers+0.3*shard);
+            col = mix(col,fog,fringe);
+            alpha = max(alpha,fringe*exp(-abs(y-${VOID_LIMIT.toFixed(2)})*1.7));
+          }
+        }
         gl_FragColor = vec4(col,alpha*uFade);
       }
     `,
@@ -82,11 +104,12 @@ export class QuantumRails {
     this.group.visible = false;
   }
 
-  update(x: number, y: number, time: number, retro: number, mirror: number, gravity: number, wave: number, fade: number) {
+  update(x: number, y: number, time: number, retro: number, mirror: number, gravity: number, wave: number, fade: number, beatWidth: number) {
     for (const mesh of [this.floor, this.ceiling]) {
       const upper = mesh === this.ceiling;
       const u = mesh.material.uniforms;
       mesh.position.x = x;
+      u.uBeatWidth.value = beatWidth;
       u.uPhase.value = retro;
       u.uTime.value = time;
       u.uLight.value.set(x+0.5, upper ? CEILING_Y - y : y);
@@ -96,4 +119,70 @@ export class QuantumRails {
       mesh.visible = u.uFade.value > 0.001;
     }
   }
+}
+
+// Two sides of the same ribbon. The leading lip follows the contact surface,
+// while its back edge makes a half turn in depth and crosses the other strand.
+export function buildTwist(beatWidth: number) {
+  const group = new THREE.Group();
+  for (const [beat, y] of FALL_CUES) {
+    const up = y < WORLD_TOP_Y / 2;
+    const glyph = new THREE.Shape();
+    glyph.moveTo(-0.49, -0.07);
+    glyph.lineTo(0, 0.28);
+    glyph.lineTo(0.49, -0.07);
+    glyph.lineTo(0.49, -0.22);
+    glyph.lineTo(0, 0.09);
+    glyph.lineTo(-0.49, -0.22);
+    glyph.closePath();
+    const geometry = new THREE.ShapeGeometry(glyph);
+    const material = new THREE.MeshBasicMaterial({ color: up ? 0x7affff : 0x83ffad });
+    for (const dy of [0, 0.36]) {
+      const chevron = new THREE.Mesh(geometry, material);
+      chevron.position.set(beat * beatWidth + 0.5, y + (up ? dy : -dy), -0.12);
+      if (!up) chevron.rotation.z = Math.PI;
+      group.add(chevron);
+    }
+  }
+  for (const sign of [-1, 1]) {
+    const geometry = new THREE.PlaneGeometry(1, 1, 350, 24);
+    const uv = geometry.attributes.uv;
+    const pos = geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const beat = 69 + uv.getX(i) * (VOID_START - 69);
+      const t = THREE.MathUtils.smoothstep(beat, 77, 87);
+      const angle = Math.PI * t;
+      const v = uv.getY(i);
+      const lip = WORLD_TOP_Y / 2 - trackInset(beat);
+      const edge = (6.6 + Math.sin(beat * 1.8) * 0.33) * Math.cos(angle);
+      const y = WORLD_TOP_Y / 2 + sign * THREE.MathUtils.lerp(lip, edge, v);
+      const z = -0.15 - v * (5.5 + sign * Math.sin(angle) * 4.3);
+      pos.setXYZ(i, beat * beatWidth + 0.5, y, z);
+    }
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { tint: { value: new THREE.Color(sign < 0 ? 0x43ffa0 : 0x5cbdff) } },
+      vertexShader: `
+        varying vec2 v;
+        void main(){
+          v=uv;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+        }`,
+      fragmentShader: `
+        varying vec2 v;
+        uniform vec3 tint;
+        void main() {
+          float y=v.y+0.013*sin(92.0*v.x+v.y*7.0);
+          float strands=pow(0.5+0.5*cos(107.0*y),11.0);
+          float wire=pow(0.5+0.5*cos(v.x*441.0+v.y*3.1),18.0);
+          float lace=pow(0.5+0.5*cos(y*31.4+sin(v.x*110.0)*2.1),6.0);
+          vec3 light=tint*(0.14+0.54*strands+0.35*wire+0.42*lace);
+          light+=vec3(1.0,0.67,0.24)*(exp(-abs(v.y-0.965)*90.0)+wire*lace);
+          float a=smoothstep(0.0,0.09,v.x)*(1.0-smoothstep(0.94,1.0,v.x));
+          gl_FragColor=vec4(light,a*(0.57-0.18*v.y));
+        }`,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+    });
+    group.add(new THREE.Mesh(geometry, mat));
+  }
+  return group;
 }

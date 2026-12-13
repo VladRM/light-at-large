@@ -1,37 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { compileChapter } from '../src/chapters';
 import { resetChapterRuntimeState } from '../src/chapters/ChapterBuilder';
-import type { FrameInput } from '../src/core/InputManager';
+import { stepTo } from './sim-harness';
 import { PhysicsEngine, getItemY } from '../src/core/PhysicsEngine';
 import { route } from '../scripts/routes/ch6';
 import { RouteFeeder } from '../scripts/route-feeder';
-import { FIXED_DT, formatResult, runSim } from '../scripts/sim-core';
+import { formatResult, runSim } from '../scripts/sim-core';
 
 const quiet = { verbose: false, log: () => {} };
-
-function stepTo(
-  beat: number,
-  chapter: ReturnType<typeof compileChapter>,
-  engine: PhysicsEngine,
-  feeder: RouteFeeder
-): void {
-  const endTime = beat * (60 / chapter.meta.bpm);
-  while (engine.musicTime < endTime - 1e-8 && engine.hero.alive && !engine.hero.finished) {
-    const input: FrameInput = {
-      primaryHeld: false,
-      primaryPressed: false,
-      secondaryHeld: false,
-      secondaryPressed: false,
-      dropCheckpointPressed: false,
-      removeCheckpointPressed: false,
-      togglePracticePressed: false,
-      restartPressed: false,
-      menuPressed: false
-    };
-    feeder.apply(engine.musicTime + FIXED_DT, input);
-    engine.step(FIXED_DT, chapter, input, []);
-  }
-}
 
 describe('Chapter 6 Observer Bridges', () => {
   it('requires a climb past the first knot even if the player shifts correctly', () => {
@@ -95,5 +71,52 @@ describe('Chapter 6 Observer Bridges', () => {
 
     engine.reset(false);
     expect(engine.hero.observerTrace).toBeNull();
+  });
+});
+
+describe('Chapter 6 phase flight and cathedral', () => {
+  it.each([-0.14, 0.14])('allows a %s beat variation on each individual press', delta => {
+    const chapter = compileChapter(6);
+    for (const press of route) {
+      const varied = route.map(step => step === press ? { ...step, beat: step.beat + delta } : step);
+      const result = runSim(chapter, varied, quiet);
+      expect(result.pass, `${press.action} at ${press.beat} — ${formatResult(result)}`).toBe(true);
+      expect(result.qualia).toBe(3);
+    }
+  });
+
+  it.each([
+    [17, 16.4, 'phase_blade'],
+    [38.4, 39, 'phase_tunnel'],
+    [103, 103.5, 'gravity_well']
+  ] as const)('punishes a mistimed Shift at beat %s', (beat, changed, kind) => {
+    const mistimed = route.map(step => step.beat === beat ? { ...step, beat: changed } : step);
+    const result = runSim(compileChapter(6), mistimed, quiet);
+    expect(result.pass).toBe(false);
+    expect(result.cause).toMatchObject({ who: 'hero', kind });
+  });
+
+  it.each([104.2, 123.24])('replays the same cathedral after a midair checkpoint at %s', beat => {
+    const chapter = compileChapter(6);
+    const engine = new PhysicsEngine();
+    const feeder = new RouteFeeder(route, chapter.meta.bpm);
+    stepTo(beat, chapter, engine, feeder);
+    const checkpoint = engine.captureCheckpoint(chapter);
+    expect(checkpoint.grounded).toBe(false);
+    stepTo(136, chapter, engine, feeder);
+    const path = engine.hero.flightPath.slice();
+    expect(engine.hero.finished).toBe(true);
+    expect(path.length).toBeGreaterThan(530);
+    resetChapterRuntimeState(chapter, checkpoint);
+    engine.reset(false, checkpoint);
+    feeder.seek(engine.musicTime);
+    expect(chapter.items.filter(item => item.collected)).toHaveLength(checkpoint.qualiaCollected!);
+    expect(chapter.items.filter(item => item.kind === 'relay' && item.triggered))
+      .toHaveLength(1 + checkpoint.chapterRelays!);
+    stepTo(136, chapter, engine, feeder);
+    expect(engine.hero.finished).toBe(true);
+    expect(engine.hero.qualiaCollected).toBe(3);
+    expect(engine.hero.chapterRelays).toBe(2);
+    expect(engine.hero.flightPath).toEqual(path);
   });
 });

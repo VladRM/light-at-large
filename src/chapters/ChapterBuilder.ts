@@ -95,6 +95,47 @@ export class ChapterBuilder {
     return this;
   }
 
+  /** Project a recorded interval of music onto a later span of world space. */
+  public lightBridge(start: number, end: number, from: number, to: number,
+    { gain = 1, lift = 0, base = 0, freeze = false } = {}): void {
+    this.items.push({
+      id: this.nextId++, phaseId: this.currentPhaseId, kind: 'light_bridge',
+      x: this.bx(start), w: this.bx(end - start), y: base, h: 0.1,
+      recording: { start: from, end: to, gain, lift, freeze }
+    });
+  }
+
+  public phaseBlade(beat: number, phase: 'retro' | 'cosmic', dir: 'up' | 'down', reach = 6.8): void {
+    this.items.push({
+      id: this.nextId++, phaseId: this.currentPhaseId, kind: 'phase_blade',
+      x: this.bx(beat), y: dir === 'up' ? 0 : WORLD_TOP_Y - reach, w: 1.18, h: reach,
+      dir, realityMask: phase
+    });
+  }
+
+  public phaseTunnel(start: number, end: number): void {
+    for (const phase of ['cosmic', 'retro'] as const) {
+      this.items.push({
+        id: this.nextId++, phaseId: this.currentPhaseId, kind: 'phase_tunnel',
+        x: this.bx(start), y: 0, w: this.bx(end - start), h: WORLD_TOP_Y, realityMask: phase
+      });
+    }
+  }
+
+  public gravityEye(beat: number, center: number, opening: number): void {
+    this.items.push({
+      id: this.nextId++, phaseId: this.currentPhaseId, kind: 'gravity_eye',
+      x: this.bx(beat) - 0.18, y: center, w: 0.36, h: opening
+    });
+  }
+
+  public gravityWell(beat: number, center: number, radius: number): void {
+    this.items.push({
+      id: this.nextId++, phaseId: this.currentPhaseId, kind: 'gravity_well',
+      x: this.bx(beat) - radius, y: center, w: radius * 2, h: radius * 2
+    });
+  }
+
   public substrateAtX(x: number, y: number, w = 2.8, h = 1.0, opts: ItemOpts = {}): this {
     if (opts.mirror === 'bottom' && y < 0) {
       throw new Error(
@@ -143,6 +184,7 @@ export class ChapterBuilder {
         id: this.nextId++,
         phaseId: this.currentPhaseId,
         kind: 'hazard',
+        faultEra: this.meta.id,
         x: x + i * 1.0,
         y,
         w: 1.0,
@@ -631,6 +673,7 @@ export function deriveChapterFeatures(
   }
 
   return {
+    persistence: hasKind('light_bridge'),
     mirror: hasGate('mirror_sync'),
     mirrorAtExit: lastMirrorGate?.gateKind === 'mirror_sync',
     twinSpace: items.some(
@@ -677,9 +720,14 @@ export function isOneShotItemKind(kind: ItemKind): boolean {
     case 'relay':
     case 'capacitor':
     case 'twin_cue':
+    case 'light_bridge': // only the contact chime is consumed
     case 'surrender_wall':
     case 'event_horizon':
       return true;
+    case 'phase_blade':
+    case 'phase_tunnel':
+    case 'gravity_eye':
+    case 'gravity_well':
     case 'substrate':
     case 'hazard':
     case 'qualia':
@@ -706,19 +754,16 @@ export const CHECKPOINT_CONSUMED_MARGIN = 0.5;
 
 /**
  * Single source of truth for per-attempt item runtime state (`triggered`, `collected`).
- * Clears every flag (qualia become collectable again); with `checkpoint`, additionally marks the
- * one-shot items (isOneShotItem) lying more than CHECKPOINT_CONSUMED_MARGIN behind its x as
- * triggered, so a practice-mode resume does not replay gates / relays / capacitors / twin cues.
+ * New runs clear all flags. Practice restores exact item state, including relays
+ * activated just ahead of the hero. Older checkpoints only have a position.
  */
 export function resetChapterRuntimeState(
   chapter: CompiledChapter,
-  checkpoint?: Pick<CheckpointState, 'x'>
+  checkpoint?: Pick<CheckpointState, 'x' | 'collectedIds' | 'triggeredIds'>
 ): void {
   for (const item of chapter.items) {
-    item.triggered = false;
-    item.collected = false;
-    if (checkpoint && item.x < checkpoint.x - CHECKPOINT_CONSUMED_MARGIN && isOneShotItem(item)) {
-      item.triggered = true;
-    }
+    item.collected = checkpoint?.collectedIds?.includes(item.id) ?? false;
+    item.triggered = checkpoint?.triggeredIds?.includes(item.id) ??
+      (!!checkpoint && item.x < checkpoint.x - CHECKPOINT_CONSUMED_MARGIN && isOneShotItem(item));
   }
 }

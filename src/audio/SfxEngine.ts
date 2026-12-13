@@ -28,6 +28,11 @@ export class SfxEngine {
       case 'jump':
         this.tone(now, e <= 2 ? 'square' : 'sine', e === 1 ? 260 : 320, e === 1 ? 520 : 680, 0.09, 0.12);
         break;
+      case 'trace_contact':
+        // Answer the takeoff with a quieter descending fifth as its arc returns.
+        this.tone(now, e === 1 ? 'square' : 'sine', 880, 587.33, 0.13, 0.055);
+        this.tone(now + 0.07, 'sine', 587.33, 587.33, 0.27, 0.068);
+        break;
       case 'twin_jump':
         // Soft, slightly lower echo of the jump sound
         this.tone(now, 'sine', 240, 510, 0.12, 0.055);

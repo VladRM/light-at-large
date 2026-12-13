@@ -27,7 +27,7 @@ import {
   qualiaSweepHit,
   RELAY_REACH,
   solidBox,
-  spikeHitbox,
+  hazardHitbox,
   veilHitbox,
   veilShutterApertureBox
 } from './hitboxes';
@@ -38,7 +38,9 @@ import {
   VEIL_CATCHUP_GAIN,
   VEIL_CATCHUP_MIN_SPEED
 } from './veil';
+import { bladeBox, inFreefall, VOID_LIMIT, trackInset, tunnelSection, wellAcceleration } from './quantumFlight';
 import { assertNever } from './util';
+import { lightIsSolid, lightSurface, recordLight } from './persistence';
 import { observerBridgeOffset, recordObserverTrace } from './observerBridges';
 
 export { getIrisOpening, IRIS_FORGIVENESS };
@@ -66,6 +68,9 @@ export function getItemY(item: LevelItem, musicTime: number, trace?: HeroState['
 
 export function createInitialHero(zenMode: boolean): HeroState {
   return {
+    lightTrace: [],
+    flightPath: [],
+    chapterRelays: 0,
     observerTrace: null,
     x: 0,
     y: FLOOR_Y,
@@ -137,6 +142,14 @@ export class PhysicsEngine {
       const h = this.hero;
       const trace = checkpoint.observerTrace;
       h.observerTrace = trace ? { heights: trace.heights.slice(), observedAt: trace.observedAt } : null;
+      h.lightTrace = checkpoint.lightTrace?.slice() ?? [];
+      h.flightPath = checkpoint.flightPath?.slice() ?? [];
+      h.chapterRelays = checkpoint.chapterRelays ?? 0;
+      h.grounded = checkpoint.grounded ?? true;
+      h.coyoteTimer = checkpoint.coyoteTimer ?? COYOTE_TIME;
+      h.phaseCooldown = checkpoint.phaseCooldown ?? 0;
+      h.qualiaCollected = checkpoint.qualiaCollected ?? 0;
+      h.speedMultiplier = checkpoint.speedMultiplier ?? 1;
       h.x = checkpoint.x;
       h.y = checkpoint.y;
       h.vy = checkpoint.vy;
@@ -164,6 +177,8 @@ export class PhysicsEngine {
       h.quantumPhase = checkpoint.quantumPhase;
       h.quantumGravity = checkpoint.quantumGravity;
       h.chronoEnergy = checkpoint.chronoEnergy;
+      h.chronoActive = checkpoint.chronoActive ?? false;
+      h.chronoInfinite = checkpoint.chronoInfinite ?? false;
       this.musicTime = checkpoint.musicTime;
       h.veilTime = checkpoint.veilTime;
       this.veilMembranesLeft = checkpoint.veilMembranesLeft;
@@ -171,10 +186,20 @@ export class PhysicsEngine {
     }
   }
 
-  public captureCheckpoint(): CheckpointState {
+  public captureCheckpoint(chapter?: CompiledChapter): CheckpointState {
     const h = this.hero;
     const trace = h.observerTrace;
     return {
+      lightTrace: h.lightTrace.slice(),
+      flightPath: h.flightPath.slice(),
+      chapterRelays: h.chapterRelays,
+      grounded: h.grounded,
+      coyoteTimer: h.coyoteTimer,
+      phaseCooldown: h.phaseCooldown,
+      qualiaCollected: h.qualiaCollected,
+      speedMultiplier: h.speedMultiplier,
+      triggeredIds: chapter?.items.filter(item => item.triggered).map(item => item.id),
+      collectedIds: chapter?.items.filter(item => item.collected).map(item => item.id),
       observerTrace: trace ? { heights: trace.heights.slice(), observedAt: trace.observedAt } : null,
       x: h.x,
       y: h.y,
@@ -198,6 +223,8 @@ export class PhysicsEngine {
       veilTime: h.veilTime,
       veilMembranesLeft: this.veilMembranesLeft,
       surrenderPassed: h.surrenderPassed,
+      chronoActive: h.chronoActive,
+      chronoInfinite: h.chronoInfinite,
       chronoEnergy: h.chronoEnergy
     };
   }
@@ -261,6 +288,8 @@ export class PhysicsEngine {
     if (h.grounded) h.coyoteTimer = COYOTE_TIME;
     else if (h.coyoteTimer > 0) h.coyoteTimer = Math.max(0, h.coyoteTimer - dt);
 
+    const beat = this.musicTime * chapter.meta.bpm / 60;
+    const freefall = h.quantumGravity && inFreefall(beat);
     const prevX = h.x;
     const prevY = h.y;
     const prevTwinY = h.twinY;
@@ -278,6 +307,18 @@ export class PhysicsEngine {
 
       const targetSlope = Math.atan2(h.vy, 14.5);
       h.rotation += (targetSlope - h.rotation) * Math.min(1, dt * 14);
+    } else if (freefall) {
+      // Away from the rails, steer by reversing the fall. The well bends this arc.
+      let acceleration = -h.gravityDir * 3.2 + (3.8 - h.y) * 1.2;
+      for (const item of chapter.items) {
+        if (item.kind === 'gravity_well') {
+          acceleration += wellAcceleration(item, h.x + 0.5, h.y + 0.5, h.quantumPhase === 'retro');
+        }
+      }
+      h.vy += acceleration * dt;
+      h.y += h.vy * dt;
+      h.rotation -= 2.8 * h.gravityDir * dt;
+      h.coyoteTimer = h.jumpBufferTimer = 0;
     } else {
       let consumedOnRelay = false;
       if (input.primaryPressed || (h.jumpBufferTimer > 0 && !h.grounded)) {
@@ -323,9 +364,24 @@ export class PhysicsEngine {
     const wasGrounded = h.grounded;
     h.grounded = false;
 
-    this.resolveBounds(era, events, wasGrounded);
+    if (freefall) {
+      if (h.y < -VOID_LIMIT || h.y > CEILING_Y + VOID_LIMIT) {
+        this.handleCollapse(events, 'hero', null, 'void');
+        if (!h.alive) return;
+        h.y = Math.max(0, Math.min(CEILING_Y, h.y));
+        h.vy = 0;
+      }
+    } else {
+      this.resolveBounds(era, events, wasGrounded, h.quantumGravity ? trackInset(beat) : 0);
+    }
     this.resolveItems(chapter, prevX, prevY, prevVeilTime, events, wasGrounded);
     if (h.alive) this.updateTwin(dt, simDt, chapter, prevX, events);
+    if (chapter.features.persistence && h.alive) {
+      recordLight(h.lightTrace, beat, beat - simDt * chapter.meta.bpm / 60, prevY, h.y);
+    }
+    if (era === 6 && h.alive && beat * 4 + 1e-8 >= h.flightPath.length) {
+      h.flightPath.push(h.y);
+    }
     if (era === 6 && h.alive && h.mirrorActive && h.waveForm) {
       const trace = h.observerTrace ??= { heights: [], observedAt: null };
       const beatsPerSecond = chapter.meta.bpm / 60;
@@ -424,7 +480,10 @@ export class PhysicsEngine {
           h.gravityDir = nextDir;
           h.grounded = false;
           // Crisp immediate launch toward the newly polarized surface (1974 Floor ↓ or ∞ Cosmic Ceiling ↑)
-          h.vy = nextDir === -1 ? Math.max(h.vy * 0.35, 9.0) : Math.min(h.vy * 0.35, -9.0);
+          const beat = (this.musicTime + dt) * chapter.meta.bpm / 60;
+          // A longer crossing gets a stronger launch so timing errors don't accumulate.
+          const launch = 6.6 + Math.max(-2.2, Math.min(1.6, (h.y - 3.8) * nextDir - 3.6));
+          h.vy = -nextDir * (inFreefall(beat) ? launch : 9);
         }
       }
       events.push({
@@ -437,7 +496,7 @@ export class PhysicsEngine {
     }
   }
 
-  private resolveBounds(era: EraId, events: SimEvent[], wasGrounded: boolean): void {
+  private resolveBounds(era: EraId, events: SimEvent[], wasGrounded: boolean, inset: number): void {
     const h = this.hero;
 
     if (h.waveForm) {
@@ -453,8 +512,8 @@ export class PhysicsEngine {
     }
 
     if (h.gravityDir === 1) {
-      if (h.y <= FLOOR_Y) {
-        h.y = FLOOR_Y;
+      if (h.y <= FLOOR_Y + inset || (wasGrounded && inset > 0)) {
+        h.y = FLOOR_Y + inset;
         h.vy = 0;
         h.grounded = true;
         if (!wasGrounded) this.onLand(era, events);
@@ -464,8 +523,8 @@ export class PhysicsEngine {
         h.vy = 0;
       }
     } else {
-      if (h.y >= CEILING_Y) {
-        h.y = CEILING_Y;
+      if (h.y >= CEILING_Y - inset || (wasGrounded && inset > 0)) {
+        h.y = CEILING_Y - inset;
         h.vy = 0;
         h.grounded = true;
         if (!wasGrounded) this.onLand(era, events);
@@ -514,6 +573,7 @@ export class PhysicsEngine {
         }
         h.scaleX = 0.72;
         h.scaleY = 1.3;
+        if (chapter.meta.id === 6 && h.clockBoost > 1) h.chapterRelays++;
         events.push({ type: 'relay', x: item.x, y: iy, z: h.z, detail: item.relayKind });
         return true;
       }
@@ -616,7 +676,7 @@ export class PhysicsEngine {
       if (outsideBroadphase(item, h.x)) continue;
       if (!this.isItemActive(item)) continue;
       const iy = getItemY(item, this.musicTime);
-      if (aabbOverlap(twinHurt, spikeHitbox(item, iy))) {
+      if (aabbOverlap(twinHurt, hazardHitbox(item, iy, h.x, this.musicTime))) {
         this.handleCollapse(events, 'twin', item);
         return;
       }
@@ -699,7 +759,7 @@ export class PhysicsEngine {
         continue;
       }
 
-      if (aabbOverlap(heroHurtbox(h.x, tBottom), spikeHitbox(item, iy))) {
+      if (aabbOverlap(heroHurtbox(h.x, tBottom), hazardHitbox(item, iy, h.x, this.musicTime))) {
         this.handleCollapse(events, 'twin', item);
         return false;
       }
@@ -770,6 +830,56 @@ export class PhysicsEngine {
           continue;
         }
 
+        case 'light_bridge': {
+          const u = (h.x + 0.5 - item.x) / item.w;
+          if (u < 0 || u > 1 || h.vy > 0 || !lightIsSolid(item, h)) break;
+          const top = lightSurface(item, h.lightTrace, u);
+          // One-way ribbon. Keep contact down the back of a crest, but let
+          // a jump leave immediately and allow passage beneath a raised span.
+          const enterFrozenWave = item.recording!.freeze && wasGrounded && u <= 0.15;
+          if (enterFrozenWave || (wasGrounded && Math.abs(prevY - top) < 0.35) ||
+              (prevY >= top - 0.2 && h.y <= top)) {
+            h.y = top;
+            h.vy = 0;
+            if (!wasGrounded && !h.grounded) this.onLand(chapter.meta.id, events);
+            h.grounded = true;
+            if (!item.triggered) {
+              item.triggered = true;
+              events.push({ type: 'trace_contact', x: h.x, y: top, z: h.z });
+            }
+          }
+          break;
+        }
+        case 'phase_blade':
+          if (aabbOverlap(hurt, bladeBox(item, h.x))) {
+            this.handleCollapse(events, 'hero', item);
+            return;
+          }
+          break;
+        case 'phase_tunnel': {
+          const cx = h.x + 0.5;
+          if (cx < item.x || cx > item.x + item.w) break;
+          const beat = cx / (chapter.meta.baseSpeed * 60 / chapter.meta.bpm);
+          const opening = tunnelSection(beat, item.realityMask === 'retro');
+          if (hurt.minY < opening.low || hurt.maxY > opening.high) {
+            this.handleCollapse(events, 'hero', item);
+            return;
+          }
+          break;
+        }
+        case 'gravity_eye':
+          if (hRight > item.x && hLeft < item.x + item.w &&
+              (hurt.minY < item.y - item.h / 2 || hurt.maxY > item.y + item.h / 2)) {
+            this.handleCollapse(events, 'hero', item);
+            return;
+          }
+          break;
+        case 'gravity_well':
+          if (Math.hypot(h.x + 0.5 - item.x - item.w / 2, h.y + 0.5 - item.y) < item.w / 2 + 0.3) {
+            this.handleCollapse(events, 'hero', item);
+            return;
+          }
+          break;
         case 'substrate': {
           // mirror 'bottom' lenses live in twin space and only bind the mirrored wave (see resolveTwinWave)
           if (item.mirror === 'bottom') continue;
@@ -824,7 +934,7 @@ export class PhysicsEngine {
         case 'hazard': {
           // mirror 'bottom' hazards live in twin space and only hit the Echo Twin (see updateTwin)
           if (item.mirror === 'bottom') continue;
-          if (aabbOverlap(hurt, spikeHitbox(item, iy))) {
+          if (aabbOverlap(hurt, hazardHitbox(item, iy, h.x, this.musicTime))) {
             this.handleCollapse(events, 'hero', item);
             return;
           }

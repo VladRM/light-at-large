@@ -64,21 +64,14 @@ export function buildChapter3(): CompiledChapter {
       // Qualia #1 (OBSERVER VERTEX) crowning the materialized wireframe peak
       b.qualia(9.45, 3.55);
 
-      // Mid-Air Vector Relay over a 3-wide unrendered void onto a bobbing Observer Span
-      b.hazard(11.1, 0, 3);
-      b.relay(11.4, 2.3, 'excite');
-      b.substrate(12.9, 2.0, 3.8, 0.65, {
-        observerMaterialize: true,
-        bobAmp: 0.22,
-        bobFreq: 3.4,
-        bobPhase: 0
-      });
-      b.hazard(13.1, 0, 2);
-
-      // High Vector Capacitor launches over shards onto a high Observer Sky-Register feeding the Sign-Flip Portal
-      b.capacitor(15.8, 0, 'high');
-      b.hazard(16.5, 0, 3);
-      b.substrate(17.3, 2.4, 3.8, 0.65, { observerMaterialize: true });
+      // Walk off the last wireframe into depth. The second fold later
+      // combines these lane changes with jumps.
+      b.hint(9.6, 'JUMP THROUGH THE GRID · SHIFT TO CHANGE LANES');
+      b.gate(11.2, 'z_fold', 1.2, 4.5, true);
+      b.corridorObstacle(14.55, [-1], 'wall');
+      b.corridorObstacle(16.6, [1], 'wall');
+      b.hint(16.8, 'JUMP BACK OUT OF THE SCREEN');
+      b.gate(18.2, 'z_unfold', 1.2, 4.5, true);
     }
   );
 

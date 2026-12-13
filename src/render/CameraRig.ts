@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { gravityRoll, inFreefall } from '../core/quantumFlight';
 import { afterimageRoll } from '../chapters/ch0_afterimage';
 import { BUS_B_Z, WORLD_TOP_Y } from '../core/constants';
 import type { ChapterFeatures, EraId } from '../core/types';
@@ -43,6 +44,11 @@ export class CameraRig {
   /** 0..1 blend into the Ch IV dual-plane (Echo Twin) framing. */
   public get mirrorBlend(): number {
     return this.mirrorK;
+  }
+
+  /** Keep the lens and its charge ring clear of the screen edge at narrow widths. */
+  private veilLookAhead(roll: number): number {
+    return 7.2 + roll - 1.75 * (1 - smooth01((this.camera.aspect - 0.8) / 0.52));
   }
 
   public resetBlends(): void {
@@ -92,7 +98,7 @@ export class CameraRig {
       const stargate = smooth01((progress - 0.74) / 0.08);
       const rollK = Math.sin(Math.min(Math.PI, Math.abs(horizonRoll)) * 0.5);
       this.camPos.set(heroX + 4.0, 3.9 + heroY * 0.22, 16.4 + rollK * 2.4 + stargate * 1.5);
-      this.camLook.set(heroX + 7.2 + rollK * 1.0, 3.5 + heroY * 0.16, -1.2);
+      this.camLook.set(heroX + this.veilLookAhead(rollK), 3.5 + heroY * 0.16, -1.2);
     } else if (visualEra === 3) {
       this.camPos.set(heroX + 2.4, 4.6 + heroY * 0.2, 16.5);
       this.camLook.set(heroX + 6.8, 3.0 + heroY * 0.18, 0);
@@ -195,7 +201,7 @@ export class CameraRig {
         this.mirrorK = Math.max(0, this.mirrorK - mStep);
       }
       const mEase = this.mirrorK * this.mirrorK * (3 - 2 * this.mirrorK);
-      const symWide = features.quantumPhase ? smooth01((progress - 0.58) / 0.12) : 0;
+      const symWide = features.quantumPhase ? smooth01((heroBeat - 65) / 6) : 0;
       const cathWide = features.quantumPhase ? smooth01((progress - 0.80) / 0.16) : 0;
       pos.set(
         hero.x + 4.8 - cathWide * 1.4,
@@ -213,9 +219,15 @@ export class CameraRig {
         // headroom to the floor and ceiling before the first gravity swap.
         look.y *= 1 - mEase;
         fov += mEase * 7;
-        const gravity = smooth01((heroBeat - 67) / 2.5) * (1 - smooth01((heroBeat - 92.4) / 2.8));
+        const gravity = smooth01((heroBeat - 67) / 2.5) * (1 - smooth01((heroBeat - 116.4) / 2.8));
         look.y += (WORLD_TOP_Y / 2 - look.y) * gravity;
         pos.y += (WORLD_TOP_Y / 2 - pos.y) * gravity;
+        const arc = this.reducedMotion ? 0 : Math.sin(gravityRoll(heroBeat));
+        pos.z += 3.2 * arc + 1.8 * gravity;
+        look.x -= 2.8 * arc;
+        if (inFreefall(heroBeat)) {
+          look.y += (hero.y - 3.8) * 0.11;
+        }
       }
       if (f.chapter.meta.id === 0) {
         // Reveal both limits of the wave channel and centre the glass as the suns align.
@@ -229,7 +241,7 @@ export class CameraRig {
       const rollK = Math.sin(Math.min(Math.PI, Math.abs(this.horizonRoll)) * 0.5);
       const chronoZoom = hero.chronoActive ? -1.8 * (1 - rollK) : 0;
       pos.set(hero.x + 4.0, 3.9 + hero.y * 0.22, 16.4 + chronoZoom + rollK * 2.4 + stargate * 1.5);
-      look.set(hero.x + 7.2 + rollK * 1.0, 3.5 + hero.y * 0.16, -1.2);
+      look.set(hero.x + this.veilLookAhead(rollK), 3.5 + hero.y * 0.16, -1.2);
       fov = (hero.chronoActive ? 41 + rollK * 5 : 46) + rollK * 3.5 + stargate * 4.5 + bass * 2.6;
     } else if (visualEra === 1) {
       pos.set(hero.x + 5.2, 3.6, 17.5);
@@ -324,10 +336,12 @@ export class CameraRig {
     // Ch V Phase 5.3 Cosmic Horizon Roll (Option 1B): true 3D camera-up roll driven by veilTime!
     // Holding SHIFT freezes the spinning universe mid-roll; releasing snaps it elastically back.
     const targetRoll =
-      features.chrono && this.corridorK <= 0.001
+      features.chrono && !this.reducedMotion && this.corridorK <= 0.001
         ? getHorizonRollAngle(hero.veilTime, heroBeat, f.chapter.meta.bpm)
         : 0;
-    if (f.chapter.meta.id === 0) {
+    if (features.quantumPhase) {
+      this.horizonRoll = this.reducedMotion ? 0 : gravityRoll(heroBeat);
+    } else if (f.chapter.meta.id === 0) {
       this.horizonRoll = this.reducedMotion ? 0 : afterimageRoll(heroBeat);
     } else {
       this.horizonRoll += (targetRoll - this.horizonRoll) * Math.min(1, dt * 14);

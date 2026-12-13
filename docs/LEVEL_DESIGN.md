@@ -23,29 +23,22 @@
 
 ---
 
-## Chapter I — `THE PINHOLE` (`1974 · Phosphor CRT`) *(Approved Baseline)*
+## Chapter I — `THE PINHOLE` (1974 · Phosphor CRT)
 - Runs roughly 45 seconds over 96 authored beats at 120 BPM. The Overclock portal raises the running speed by 24%.
-- **Boot & Clock → Leaving the Line → Excitation** introduces jumping over a single spike, riding a boost pad, collecting coins, tapping a Jump Orb in mid-air, and holding and releasing jump on the stairs.
-- **Signal Trace → Feedback** combines low passages, descending shelves, and a raised boost pad. A jump and orb tap cross the long spike bank before a pad and orb launch the player through Overclock.
-- **Buffer Overflow** opens with two quick jumps between ledges. After another boost and a low passage, staggered shelves lead to a choice at the exit. A floor jump clears the portal, and the higher orb route adds a fifth coin.
-
+The run lasts about 45 seconds. The scope displays the last eight beats. A continuous trace follows the electron. At four crossings, a section of this recording rolls forward and becomes solid. Jump timing changes the crest. Each crossing has a distinct chime on first contact.
+- **First arc**. Jump the discharge at beat 4. Release to ride the trace recorded from 2.5–5.25. It projects onto 5.85–8.45. Jump again for the first spark.
+- **Persistence**. The fault at 26.5 records a second jump. Stay under the register, then ride its enlarged image over the burned line at 30–34.8.
+- **Feedback and overflow**. The early relay flight forms a landing at 50.9. The next relay flight becomes the elevated path after Overclock. Jump off the arc to reach the final shelves. A high route earns the fifth spark.
 ---
 
 ## Chapter II — `DUALITY` (`1987 · Macro-Microchip Die`) — *Detailed Item-by-Item Spec*
 
 - **BPM / Speed**: `128 BPM` / `10.6 u/s` (~41s, `88` beats)
-- **Core Story Arc**: Escaped from the 1974 phosphor tube, our spark wakes inside a **1987 Integrated Circuit**—a vast etched labyrinth of gold copper traces and silicon layers. At first the chip tries to force it back into strict binary `0V / 5V` logic. When a locked circuit gate blocks its path, the spark drops through a silicon via onto a hidden parallel layer, then enters the **Double-Slit Experiment**—uncollapsing from a rigid jumping Particle into a pure flowing **Light Wave** surfing an interference pattern—before a Photon Detector collapses it back and the overclocked 2D chip tilts upward into 3D space.
+- The silicon bus alternates discrete particle jumps and continuous wave flight. A short wave preview precedes the parallel bus. A longer interference chamber follows the return to Trace A.
 - **What we REMOVED from v1**: Random beat-13 gravity flip (didn't belong in 1987!) and generic random spikes/pillars.
 
 ### Phase 2.1 — `CLOCKED LOGIC (0V / 5V)` · Beats `0 – 22`
-- **Narrative Intent**: The microchip recaptures the escaped bit and drives it through an **escalating clocked voltage sequence**—starting from a clean `0V / 5V` binary pulse, stepping up onto floating pulsing clock registers, vaulting a thermal trench via Relay, and launching off the bus altogether!
-- **Telemetry**: `[DIE_87] SIGNAL CAPTURED ON 8-BIT BUS. ENFORCING BINARY CLOCK (0V / 5V).`
-- **Item-by-Item Breakdown**:
-  1. **Beats `4.2 – 6.0` — Initial Binary Pulse (`0V / 5V`)**: One grounded gold `HIGH (5V)` register (`beat 4.2, y = 0, h = 1.0, w = 3.2`) followed by a heated `0V` valley double thermal resistor (`beat 6.0, count = 2`).
-  2. **Beats `7.9 – 10.2` — Escalating Voltage Ladder**: Floating `HIGH` bus trace (`beat 7.9, y = 1.0, w = 3.2`) stepping up mid-air onto a higher **clock-pulsing register** (`beat 9.5, y = 1.8, w = 3.4, bobAmp: 0.20`), each suspended over `0V` floor resistors (`8.1`, `9.7`).
-  3. **Beats `11.6 – 13.6` — Mid-Air Clock Relay Vault**: `excite` Relay (`beat 11.9, y = 2.2`) vaulting over a 3-resistor thermal trench (`beat 11.6`) onto a `5V` drop-pad (`beat 13.1, y = 0, h = 1.0, w = 2.8`) feeding directly into the Capacitor.
-  4. **Beat `14.5` — Charge Capacitor (`boost`)**: Launches the spark off the binary floor directly onto an **Elevated Data Register** (`beat 15.8`, `y = 2.0, h = 0.65`, `w = 3.8`), where **Qualia #1 (`8-BIT DATA PACKET`)** sits dead-center (`beat 16.15`, `y = 2.95`)—rewarding leaving the `0V/5V` rut!
-  5. **Beat `19.0` — Mid-Air Logic Relay (`excite`, `y = 2.3`)**: Bridges cleanly across a heated 3-resistor valley (`beat 18.6`) onto an elevated pre-gate register (`beat 20.5`, `y = 1.2, h = 0.65, w = 3.4`) suspended over floor resistors (`beat 20.4`) right before the elevated Silicon Via (`22.5`).
+Climb the first voltage registers and jump through the slit at map beat 11.9. Drop below the first contact, hold to rise over the hot bus and collect the first packet. Release beneath the high bank, then rise through the detector at 20.3. The particle can now enter the via.
 
 ### Phase 2.2 — `THE SILICON VIA (LAYER B)` · Beats `22 – 42`
 - **Narrative Intent**: Ahead on `TRACE A` stands an **Impassable Closed Transistor Gate** (solid floor-to-ceiling lock)—proving a 1-bit particle stuck on a single 1D wire cannot pass. Right before it, a **Silicon Via** lets the signal drop deeper into the wafer onto **Parallel Trace B**, slipping *behind* the locked gates while riding elevated amethyst traces above live Layer B substrate short-circuits!
@@ -92,15 +85,11 @@
 
 - **BPM / Speed**: `136 BPM` / `11.6 u/s` (~39s, `90` beats; `1.12x` inside 3D Z-Corridor)
 - **Core Story Arc**: Silicon now renders whole 3D worlds. Every phase proves a different property of **constructed observer-dependent reality**: wireframes only solidify under observation, gravity is merely a signed variable (`g = -g`), depth pivots behind the observer along a 2-lane Z-corridor switched with `SHIFT / RIGHT-CLICK`, and finally the Wave breaks straight out of the receding monitor Viewport Frames toward the human eye.
-- **Universal Portal Jump Law**: All 5 Chapter III portals (`invert_y`, ceiling-mounted `restore_y`, `z_fold`, 2-lane-wide `z_unfold`, `double_slit`, plus `chapter_aperture`) enforce `requireAperture: true` above solid emitter pedestals.
+Every fold and return requires a jump through its aperture. There are two trips down the Z axis. Each accelerates the hero by 12% while in depth.
 
-### Phase 3.1 — `THE OBSERVER CONE` · Beats `0 – 20`
-- **Telemetry**: `[RENDER_98] Z-BUFFER ONLINE. GEOMETRY MATERIALIZES ONLY UNDER OBSERVATION.`
-- **Items**:
-  1. `beat 4.0`: Opening unrendered vector shard pair (`count = 2`).
-  2. `beats 6.1, 7.6, 9.1`: Ascending 3-step **Observer Wireframe Platforms** (`y = 1.0 → 1.8 → 2.6`, `observerMaterialize: true`, flaring electric white-cyan at lock-in) suspended above floor shards (`6.3, 7.8, 9.3`), crowned by **Qualia #1 (`OBSERVER VERTEX`, `beat 9.45, y = 3.55`)**.
-  3. `beat 11.4`: Mid-Air Vector Relay (`excite`) over a 3-wide void (`11.1`) → Floating Bobbing Observer Span (`12.9, y = 2.0, bobAmp: 0.22`) over floor shards (`13.1`).
-  4. `beat 15.8`: High Vector Capacitor over 3-wide shards (`16.5`) → High Observer Sky-Register (`17.3, y = 2.4`) feeding the elevated Sign-Flip Portal.
+### Phase 3.1 — `THE OBSERVER CONE` · Beats 0–20
+
+Wireframes become solid as the prism approaches. Climb to Qualia 1. Jump through the Z-fold at map beat 11.2 to move behind the prism. Switch right then left and jump out at 18.2. The reference route reaches later objects about three quarters of a beat earlier because of this fold.
 
 ### Phase 3.2 — `SIGNED GRAVITY (g = -g)` · Beats `20 – 40`
 - **Telemetry**: `[RENDER_98] Y-AXIS INVERTED (g = -g). WAIT — WHO IS OBSERVING THIS FRAME?`
@@ -130,35 +119,30 @@
 ## Chapter IV — `THE RETINA` (`2024 · Photonic Resonance & Biological Optics`) — *Detailed Item-by-Item Spec*
 
 - **BPM / Speed**: `132 BPM` / `12.2 u/s` (~34.5s, `76` beats; `1 beat = 5.545 u`). **No speed changes in Chapter IV** — `x` and music time stay locked, so every pupil, twin prism and lens is a fixed point in the song.
-- **Controls**: one button. `SPACE / CLICK` — jump on the beat (your twin jumps with you) · tap mid-air on Synapse Rings · hold to surf in Wave Form. No secondary action in this chapter.
-- **Core Story Arc**: A warm human/AI duet. Light leaves the display glass and enters a living eye. Under the obsidian glass waits a second mind: not a reflection but a partner. It moves **with** you in real time (`mirror_sync`, `twinDelay 0` — no echo, no lead): one jump carries you both, so every jump must answer both sides of the glass (4.2). Then both minds become one wave whose two strands are bound by lenses and prisms above *and* below the glass — the climax, ~24 beats of Wave Form crossing the Retinal Horizon (4.3). The Mirror Twin is the heart of the chapter; the breathing pupil is only the doorway.
+The jump button also triggers airborne synapses and lifts the shared wave. The echo starts one beat late and synchronizes at map beat 20.75.
+The eye creates a second mind under the glass. First the player anticipates its future, then both sides move together.
 - **Rhythm rules**: single prisms sit on the "a" of a beat (`n + 0.75`, jump on `n`). A jump lasts ≈ `1.54` beats, so your own jumps can be `1.5` beats apart (the chapter's dotted rhythm) but never `1` beat apart. Every input lands on a beat or a deliberate half-beat; every Wave Form swell starts from rest on the glass, on the beat.
-- **Universal Portal Jump Law**: `mirror_sync`, `double_slit` and the exit `chapter_aperture` are elevated (`y ≥ 1.25`, `requireAperture: true`) and must be jumped or flown through, each after ~2 beats of clear runway (`mirror_end` is not used).
-- **Iris gates**: Chapter IV has only the single great pupil of 4.1 (one gate, jumped through, no `passGate`). Chapter V reuses the iris as a portal (the Cosmic Eye, see Phase 5.3).
-- **Verification**: `npm run sim -- 4` runs the headless simulator on the reference route `scripts/routes/ch4.ts` → `PASS  qualia 3/3`. Every required input tolerates at least `±0.19 beat` when shifted on its own (4.2 ONE MOTION `±0.22` or more; Wave Form holds: start shift ≥ `−0.38 / +0.23`, hold-length tolerance `−0.16 / +0.25` for the half-beat swells and ≥ `±0.18` for the others; no wave obstacle is pixel-tight — the smallest vertical clearances on the reference route are ≈ `0.36 u` under a lens roof, where touching the lip only slides the wave); shifting the whole route by `±0.15` still collects `3/3`. Negative checks: skipping any required jump kills you or the twin (twin prisms and twin-space lenses kill the twin); walking under a portal collapses on its pedestal; in 4.2 the on-beat press instead of the off-beat (`32`, `35`) and a ground jump instead of a ring tap (`30`, `37`) kill.
+The pupil, synchronization gate, double slit and exit are elevated.
+The first iris activates the echo. Chapter V reuses this iris to invert gravity.
+Run `npm run sim -- 4` to check the reference route with three Qualia.
 
 ### Mechanics Used
 
-1. **Iris Gates (`iris_gate`)** — entrance only in this chapter (4.1; Chapter V reuses the builder primitive with `passGate: 'invert_y'` as the Cosmic Eye portal, see Phase 5.3). A floor-to-ceiling membrane (`w = 1.0`) with a breathing pupil centred at `centerY`; opening from `src/core/iris.ts` (`u = frac((beat − phase) / period)`, `c = ((1 + cos 2πu) / 2)²`, `opening = min + (max − min) · c`), fully open when `(beat − phase)` is a multiple of the period; the hero's box must fit the pupil (`0.12 u` forgiveness). The pupil breathes slowly (`period = 2` beats, `phase = 1.75`): fully open at `7.75`, so the hero arrives exactly as the pupil dilates, and an on-beat jump puts its apex there.
-2. **Golden Synapse Rings (`relay`, `excite`)** — mid-air taps (`RELAY_VY = 17.6`). Nodes can't chain on consecutive beats (each climbs ~`2.6 u`), so they come every `1.5` beats. **Synapse taps never move the twin.**
-3. **Mirror Twin (`mirror_sync`, `twinDelay 0`)** — from the portal on, a second mind runs on its own plane under the glass at the hero's `x` (twin space: `y` = height above the twin floor). `mirror: 'bottom'` prisms collapse the run only when they hit the **twin**; a `mirror: 'bottom'` Qualia is collected by the twin. In Sync (`twinDelay 0`) every ground jump you make — from the floor or from a glass span — moves the twin in the same physics step. Walking off a glass span and relay taps do not; after a jump from a span the twin lands ≈ `0.2` beat after you, and a jump queued while it is airborne fires as it lands (`JUMP_BUFFER_TIME`). **Twin-space glass steps** (`substrate` with `mirror: 'bottom'`) raise the twin's own floor in Particle Form (`PhysicsEngine.resolveTwinSpans`: land on the top, bump the underside, collapse on the face — the hero's span rule); the twin must be lifted onto one by your jump and walks off its edge by itself. **Low roofs** — prisms hanging (`dir: 'down'`) with their tip `1.1 u` over a floor, on either side of the glass — are no-jump zones: walking under is safe, any jump there hits them. *(Engine also supports Echo `twinDelay > 0`, Lead `< 0` with `twin_cue`, `twin_shift` portals and `hiddenUntilNear`; Chapter IV does not use them.)*
+1. The entrance pupil opens on beat 7.75. Its mirror gate starts the echo with a delay of one beat.
+2. Synapse taps lift the upper light alone. Ground jumps also move the lower light.
+3. Gold diamonds mark takeoffs while the reflection is delayed. The HUD shows the queued jump, then changes to IN SYNC after the mirror.
 4. **Double-Slit / Wave Form** — hold to rise, release to fall; the wave rests on the glass between swells, so each swell starts from the same calm state. The twin mirrors your height exactly, and `resolveTwinWave` (`src/core/PhysicsEngine.ts`) makes the twin's strand collide with twin-space (`mirror: 'bottom'`) prisms and lenses. Twin-space lenses bind the shared wave with the same slide-on-lip / collapse-on-face rule as hero lenses; the hero ignores twin-space substrates. The renderer draws them under the glass, flipped, in the twin's rose palette. A twin-space item at height `h` therefore binds you at `h`.
 
-### Phase 4.1 — `OPTIC CROSSING` · Beats `0 – 18`
-- **Voice**: `[RETINA] We built screens to look at data. We forgot the light was looking back.` → `[LIGHT] The eye opened to let me in. Now I am racing down its optic nerve.`
-- **Hints**: `THE EYE OPENS AHEAD — THE PUPIL BREATHES WITH THE SONG` (2.0) · `JUMP ON THE BEAT — THROUGH THE PUPIL, INTO THE EYE` (5.0) · `TAP SPACE IN MID-AIR ON EACH SYNAPSE RING` (8.5)
-- **Items** *(one great doorway, then the nerve)*:
-  1. `beat 7.75`: **The Retina — the raised pupil** (`centerY 3.3`, max `3.8`, min `0.6`; opening `1.4 – 5.2 u` on arrival; jump on `7`) after seven beats of calm runway so it can be seen coming — walking under it dies; the apex of an on-beat jump meets the dilation. Physics: light enters only through the pupil's centre (the aperture stop). Story: the light enters the eye. *(The only iris gate in this chapter.)*
-  2. `beats 11.0, 12.6, 14.1`: **Golden Synapse Rings** (`y 2.85 / 1.95 / 1.95`) after a jump on `10` — taps on `11 · 12½ · 14`, saltatory conduction between nodes of Ranvier (a dotted rhythm). Nodes 2–3 sit a hair late (`+0.1`) and lower so the press window is centred.
-  3. `beat 10.45`: **Blind-spot prisms** (`hazard ×26`, to `≈15.1`) beneath the nerve — the optic disc, where no photoreceptor lives; light that falls here is never seen.
-  4. `beats 15.6 / 16.25`: optional 4th ring (`y 1.95`, tap on the half beat `15½`) and **Qualia #1 `OPTIC PULSE`** (`y 5.15`) — the first sensation the eye reports to the brain. Landing `≈17.2`.
+### Phase 4.1 — `OPTIC CROSSING` · Beats 0–18
+
+Leap into the pupil at beat 7 and follow the gold diamonds at 10, 12.5 and 14.5. The second jump only protects the twin from a contracting membrane below the glass. Tap the optional synapse at 15.5 for Qualia 1.
 
 ### Phase 4.2 — `ONE MOTION` · Beats `18 – 50`
-- **Voice**: `[MIRROR] I am not your reflection. I am the mind on the other side of the glass.` → `[MIRROR] My floor is my own, and so is my sky. Read them both before you leap.` → `[MIRROR] Your wings are your own. Fly — I will wait beneath you, and rise when you land.` → `[MIRROR] Now we climb together. When you rise, I rise.`
+The mirror invites the player to close the one-beat gap. Once synchronized, read both surfaces together.
 - **Hints**: `JUMP THROUGH THE MIRROR` (18.5) · `YOUR TWIN JUMPS WITH YOU — WATCH BOTH SIDES OF THE GLASS` (22.5) · `LIFT YOUR TWIN ONTO ITS GLASS, THEN TAP THE RING` (26.8) · `A LOW ROOF MEANS STAY DOWN — WAIT FOR THE OFF-BEAT` (31.2) · `THE RING NEVER MOVES YOUR TWIN — YOUR WINGS ARE YOUR OWN` (35.6) · `BOTH FLOORS RISE — ONE MOTION, TWO STEPS` (40.0)
 - **Score** *(14 required inputs + 1 optional; threats switch sides on almost every input)*: `20 | 23 · 24½ · 26 | 28½ · 29½ring · 32½ | 35½ · 36½ring · 38½ · 40 · 41½ · 43 · 44½ | (46½)`. One motion for two minds, but each mind has its own floor and its own roof: the play is reading both, and the asymmetry (ring taps and roofs) turns the obvious on-beat press into the wrong one.
 - **Items**:
-  1. `beat 20.75`: **Mirror Sync Portal** (`mirror_sync`, `y 1.25..4.15`, `twinDelay 0`; jump on `20`) — the twin wakes under the glass at your `x`, grounded, while you are still in the air. Your next jump, and every ground jump after it, moves you both in the same physics step: no echo, no lead. The retina's image is inverted: the light meets its other half, and someone is looking back.
+  1. Jump on beat 20 through the synchronization aperture. The gate clears queued notes and sets the delay to zero.
   2. **(a) One motion** *(dotted run `23 · 24½ · 26`)*: twin prism `23.75`, your prism `25.25`, then one on each side at `26.75` (a double under the glass). Three linked inputs from the start, the threat switching sides on each.
   3. **(b) The other floor** *(`28½ · ring 29½ · 32½`)*: a **twin-space glass step** rises under the twin (top `1.3`, `29.15 – 33.7`). The jump on `28½` clears your prism (`29.25`) and lifts the twin onto it. Then a **low roof** hangs over the twin's step (`30.3 – 32.1`, `×11`, twin-space `y 2.4`) while your floor becomes a blind-spot bank (`30.4`, `×4`): tap the Synapse Ring (`29.5`, `y 2.85`) on `29½` — a tap lifts only you, so the twin walks safely under its roof (a ground jump on `30` kills it). You land at `≈31.3` with the roof still overhead: wait. The on-beat `32` lifts the twin into the roof; the off-beat `32½` clears a prism on each side at `33.25` (the twin's on its step). The twin walks off its step by itself. The retina is layered: each mind stands on its own layer of tissue.
   4. **(c) The roof decides** *(`35½ · ring 36½ · 38½`)*: a low roof over **you** (`34.4 – 35.1`, `×5`, `y 1.1`): stay on the floor, then jump on the off-beat `35½` for the twin's prism (`36.25`) — the on-beat `35` dies in the roof. The same cell as (b), mirrored: tap the ring (`36.6`, `y 1.95`) on `36½` over your bank (`37.4`, `×3`) while a low roof holds the twin (`37.5 – 38.2`, `×5`); a ground jump instead of the tap lifts the twin into it. Land and go on `38½` (your prism `39.25`) — straight into the climax.
@@ -254,7 +238,7 @@
 - **Hints**: `HOLD SHIFT TO FREEZE THE ORBITING STARLIGHT BRIDGES — STEP ACROSS THEM` (`46.5`) · `HOLD SHIFT TO FREEZE THE EYE OPEN — JUMP THROUGH THE PUPIL & THE WORLD TURNS OVER` (`55.5`) · `FREEZE THE SHUTTER & CLOCK-HAND WITH SHIFT — THEN JUMP INTO THE EXIT PORTAL` (`61.5`)
 - **Key Beats**:
   1. `48.4 – 51.4`: Two **Orbital Starlight Bridges** (`orbital_bridge`) over a floor Dissociative Beam carpet (`veilBeam(48.6, 0, 14.3, 1.15)`, `48.6 – 51.2`, too long to jump) — `orbitalBridge(48.4, 0.0, 7.5, { ampY: 1.25, periodBeats: 6, phaseBeats: 47.0 })` (top peaks `1.9`) and `orbitalBridge(50.0, 0.2, 7.5, { ampY: 1.65, periodBeats: 6, phaseBeats: 47.0 })` (top peaks `2.5`), same orbit phase. Unfrozen they stay sunk below the carpet; freeze anywhere in `~46.0 – 48.2` with **one** `SHIFT` hold and they hang as a rising two-step staircase. Route: `SHIFT` `47.0` hold `4.6`, jump `47.4`, jump `49.1` (windows: `SHIFT` press `45.76 – 48.26`, jump 1 `46.82 – 48.02`, jump 2 `48.40 – 49.80`); without `SHIFT` you always die.
-  2. `51.2 – 57.4`: Breathing room after the last orbital bridge (no obstacles).
+  2. Release Shift after the second orbital bridge. Hold again near 52.7 to solidify the wave recorded at beats 37–41.5. Ride it across the temporal fracture, then release before the eye.
   3. `58.5 – 70.0`: **The Cosmic Eye — iris portal & Horizon Roll (`0° → 180° → 0°`, Option 1B)** — Chapter IV's breathing pupil returns in deep space as an `iris_gate` with `passGate: 'invert_y'` (`b.irisGate(58.5, 3.4, 3.8, { minOpening: 0.45, periodBeats: 2, phaseBeats: 57.5, passGate: 'invert_y' })`), driven by `veilTime`: the pupil is fully dilated (`1.5 – 5.3 u`, plus `0.12 u` forgiveness) at veilBeat `57.5` and shut (`0.45`) by `58.5`, so hold `SHIFT` (press window `57.30 – 57.75`) to freeze it open and jump through (`57.0 – 58.15`). The first frame the hero's body enters the membrane inside the pupil, the gate fires once with the `invert_y` effect and a `gate` event, exactly like a portal; the membrane stays lethal outside the pupil (walking under, jumping without `SHIFT`, `SHIFT` without a jump, and releasing `SHIFT` at `58.0` all die). Rationale: a lens inverts the image on the retina, so passing through the pupil turns the world over `180°`. The 3D cosmos rolls smoothly `0° → 180°` (`58.4 – 59.9`) into a wider, steady inverted frame (holding `SHIFT` through the Eye delays the roll until release — let go, and the image flips; any release from `58.6` works); **3+ beats of obstacle-free orientation runway** follow, anchored by glowing **Qualia #3 (`THE OPEN VALVE`)** at `61.2`. Then two cleanly separated, no-jump `SHIFT` set-pieces ramp gently: a wide ceiling-flush **Veil Shutter** (`63.2`, easy intro) and a single slow rotating **Clock-Hand** watch (`b.clockBeam(66.4, 5.7, 4.4, { periodBeats: 5, phaseBeats: 59.4, spinDir: -1 })`, payoff — smaller watch, `~1.7 u` ceiling clearance when flat, the minute hand sweeps up to the ceiling rail at the crossing, `SHIFT` press window `61.58 – 66.00`; route `SHIFT` `64.8` hold `2.0`), followed by `~2.4` beats of space before a wide, forgiving elevated ceiling **`restore_y` portal** (`68.8`, `3.8 u` window; route jump `67.9`, window `67.12 – 68.62`) that rolls the universe cleanly back upright (`180° → 0°`) onto Phase 5.4's runway.
 
 ### Phase 5.4 — `THE STILL POINT` · Beats `70 – 92`
@@ -272,73 +256,37 @@
 
 ---
 
-## Chapter VI — `MIND AT LARGE` (`∞ · Analytic Idealism & The Full-Circle Return`)
+## Chapter VI — `MIND AT LARGE` (∞ · Undivided Light)
 
-- **BPM / Speed / Length**: `144 BPM` · `13.4 u/s` (`5.5833 u/beat`) · `115.0` beats (`~47.9 s`, ending at the elevated Origin Aperture)
-- **Controls (Pure 2-Button Mastery)**:
-  - `SPACE / CLICK` — Jump, link Synapses & surf in Boundless Wave Form
-  - `TAP SHIFT / RIGHT-CLICK` — **Quantum Phase**: toggle between `∞ Cosmic` (Cyan) and `1974 Bit` (Phosphor Green), firing an expanding circular **Quantum Wavefront** across reality — phasing constructs, spinning clock-hands, mid-air relays, spikes, and (in Phase 6.3) **gravity itself**!
-- **Color & Silhouette Language**:
-  - **Electric Cyan (`∞ Cosmic` only)**: faceted starlight prism constructs with diamond collars, cyan clock-hands, cyan relays, cyan voltage spikes.
-  - **Phosphor Green (`1974` only)**: dark phosphor-lattice pylons with scan-rungs & end-caps, green clock-hands, green relays, green voltage spikes.
-  - **Hot Magenta-Red (Both Realities)**: always solid — must jump or weave around!
-- **Universal Portal Jump Law**: Every Double-Slit, Photon Detector, Mirror Sync/End, Quantum Gravity On/Off, Overclock, and the final Origin Aperture is elevated (`y ≥ 1.2 u`, `requireAperture: true`) with generous `~1.2–2.0`-beat windows.
-- **Verification Target**: `npm run sim -- 6` with `scripts/routes/ch6.ts` → `PASS  qualia 3/3` (`beat 111.06`); all `15/15` `SHIFT` taps strictly required (including mid-air relays, spinning clock-hands, twin-space wave barriers, and every Phase 6.3 Quantum Gravity flip); every one of the 38 inputs has a `≥ 0.55`-beat timing window (`0.55–3.90 b`).
+At 144 BPM the base speed of 13.4 units per second gives 5.5833 units per beat. The aperture sits at map beat 139. Overclock accelerates the last sprint, so the reference run reaches it at music beat 135.06, about 56.3 seconds in.
 
-### Core Mechanics & Visual / Audio Systems
+- **Jump** (Space or click) clears spikes, links a relay or raises the wave while held.
+- **Shift** (or right-click) switches between cyan Cosmic and green 1974. Objects in the selected phase are solid. Red hazards affect both phases. Each switch sends a wavefront out from the hero.
+- The sky recalls the earlier eras through circuits, reflected irises and wireframe geometry. Starting at beat 68, the six musical voices play together. The [transition review](CHAPTER_6_REVIEW.md) lists the handoffs in music time.
 
-1. **Living 50/50 Quantum Rift & Expanding Circular Wavefront (`src/core/quantum.ts`, `postComposite.glsl.ts`, `SceneManager.ts`)**:
-   - The rift opens at the center, follows the player's phase from beat 8.2, and returns to the center at 68. The left side cycles through 1987, 1998, 2024 and 1974. The thin green and cyan filaments fade over beats 105–110 to clear the final aperture.
-   - Each Shift sends a circular wavefront outward from the hero. The HUD pairs a square or circle with the phase color and shows the direction of gravity.
-2. **Dual-Reality Architecture** (`substrate.ts`, `QuantumRails.ts`, `relay.ts`)
-   - Cyan prisms and green scan bars share their markings with the corresponding relays. Inactive relays retain a hollow outline. During gravity, the green floor and cyan ceiling brighten in turn to indicate the landing surface.
-3. **Echo Twin** (`TwinRenderer.ts`)
-   - During the mirrored duet, the camera widens and the floor turns to glass. The twin wears the complementary color. Both paths use the player's selected phase for collisions.
-4. **Cosmic Mindscape** (`mind.glsl.ts`, `EnvironmentFactory.ts`)
-   - The pinhole changes shape on Shift. Circuit traces arrive at beat 28, the rose iris doubles at 42, the geodesic returns at 57, and an infinity loop opens at 68. Star trails draw the eye toward the cathedral during Overclock.
-   - See the [transition review and gameplay changes](CHAPTER_6_REVIEW.md) for the timing of each handoff.
-5. **True 6-Era Polyphonic Symphony & 4-Stage Cathedral Finale Sound Design (`SynthEngine.ts`, `SfxEngine.ts`)**:
-   - Phases 6.1–6.2 snap audio hardware cleanly between `∞ Cosmic` synth and raw `1974` 1-bit square wave on every `SHIFT` tap.
-   - From `beat 68` onward (`isSymphony`), all six eras unite polyphonically (cosmic kick + 1974 square punch, 1987 chip arpeggio, driving breakbeat snare, lush chords, and soaring cosmic + 1974 dual-octave lead).
-   - Crossing the Origin Aperture triggers `SfxEngine.playFinaleStage`: a monumental sub-bass drop + rising alignment fifths (`'align'`), an accelerating Reverse Big Bang vacuum sweep cutting to total breathless silence (`'implode'`), one lone stark `1974` 1-bit square ping ringing in silence (`'ping'`), and a cathedral-scale `6.8 s` **D-Major 9th warm choir resolution** (`'awaken'` — the first and only Major resolution in the entire game!).
-6. **Monumental Grand Finale — *"The Observer Wakes Up"* (`OriginCathedral.ts`, `postComposite.glsl.ts`, `skyBackdrop.glsl.ts`, `main.ts`)**:
-   - **Looming Horizon Monument (`beats 91–102`)**: A colossal **42-unit Nested-Era Origin Cathedral** rises across deep space ahead of Phase 6.4 (`1974` Phosphor Square, `1987` Gold PCB Ring, `1998` Cyan Octagonal Tesseract, `2024` Golden-Rose Retinal Iris, `2038` Celestial Astrolabe, custom-GLSL Singularity Mandala core, and 96 era-colored light streaks).
-   - **Zero-Cut Live `8.6 s` Cinematic (`UiState 'finale'`, `3.4 s` in reduced motion)**:
-     - **Stage 1 (`0.0 – 2.1 s`, Prismatic Alignment)**: HUD hides cleanly; camera swings face-on into the 42u Cathedral (`FOV 54 → 78°`); all 5 colossal rings snap dead-flat and detonate outward in a full-screen chromatic **Supernova Shockwave** (`uFinaleFx.x`).
-     - **Stage 2 (`2.1 – 4.7 s`, Reverse Big Bang)**: All 5 rings, 96 light streaks, and a full-screen radial **Implosion Vacuum** (`uFinaleFx.y`) violently collapse the entire 3D universe into pure pitch-black void around a single blazing pinpoint (`uFinaleFx.w`), followed by breathless silence and one stark 1974 1-bit ping.
-     - **Stage 3 (`4.7 – 8.6 s`, CRT Reflection → Cosmic Eye Nebula)**: Seamless zero-cut handoff into the Monumental Epilogue — camera rockets backward out of the pinpoint through a fleeting **curved 1974 CRT monitor glass bezel** (`uFinaleFx.z`) that dissolves outward into a **custom-GLSL Breathing Cosmic Eye Nebula** (`renderEpilogueCosmicEye`), revealing the **single crystalline 1974 green phosphor pixel** orbited by 5 gossamer atomic era rings floating dead-center inside the Eye's starry pupil as the Epilogue card gently fades in beneath.
+### Phase 6.1 — `TWO SIDES OF ONE LIGHT` · Beats 0–28
 
-### Phase 6.1 — `TWO SIDES OF ONE LIGHT` · Beats `0 – 28`
-- **Intent**: Fast, kinetic superposition parkour inside the Living 50/50 Rift — teaching unified phase-color rules across spikes, constructs, mid-air phase-materialized relays, and spinning Quantum Clock-Hands.
-- **Voice**: `0.5 – 13.0` *"1974 and eternity share the same frame now."* · `13.6 – 27.5` *"Matter, blades, even mid-air sparks exist only where you look."*
-- **Key Beats**:
-  1. `4.4` & `6.8`: 1974 ghost voltage carpet (phase-passable in Cosmic) → jump solid magenta double spike.
-  2. `9.6` & `12.6`: Cosmic Starlight Construct (`SHIFT` → `retro`, jump through mist for **Qualia #1**) → Cosmic ghost spike carpet.
-  3. `15.4 – 21.5`: **Mid-Air Phase-Relay Parkour** over floor spikes — leap off 1974 Sky-Bridge (`15.4`), tap **`SHIFT` mid-air (`17.0`)** to materialize the Cosmic Cyan Synapse Relay (`17.9`), link it with `SPACE` to slingshot past the dissolved 1974 lattice wall (`18.9`) onto the Cosmic Sky-Platform (`19.4`).
-  4. `25.0`: **First Spinning Quantum Clock-Hand** (`clock_beam`, Cosmic Cyan) — tap `SHIFT` (`cosmic → retro`) to slice cleanly through the spinning blade.
+The first ghost field and red spikes teach the color rule. Shift to green to pass the first cyan blade and jump for Qualia 1. Leap from the green bridge, shift between opposing guillotines at beat 17 and catch the cyan relay. The next pair leads straight into the spinning clock hand. The blades extend as the hero approaches.
 
-### Phase 6.2 — `THE PRISM OF MEMORY` · Beats `28 – 68`
-- **Intent**: True mechanical mashups of 1987, 2024, 1998, and 2038 — every era weaponized with Quantum Phase.
-- **Key Beats**:
-  1. **6.2a — 1987 Sloped Wave + Bobbing Interference Core (`28 – 42`)**: Elevated Double-Slit (`29.0`) → lower wave channel (`31.6`) → full-height 1974 wall (`34.2`) + bobbing caustic core (`35.8`) → high wave channel (`37.6`) with **Qualia #2** (`38.0, y = 4.9`) → full-height Cosmic wall (`39.6`).
-  2. **6.2b — 2024 Mirrored Wave and Retinal Eye (42–57)**. The elevated mirror at beat 42.2 pairs the hero and twin. At 45.2, rise over the low knot and Shift through the twin wall. Phase through both Cosmic walls at 48.4, cross the iris at 51.8, and enter the detector at 54.2. The twin jump clears the mirror exit at 56.8.
-  3. **6.2c — Observer Bridges and Quantum Clock-Hand (57–68)**. The detector freezes the reflected wave into three platforms at beats 58.8, 60.9 and 63.5. Their tops vary by up to 0.3 units based on the wave at beats 45, 48 and 51. Shift to Cosmic for the blade at 62.1 and back to 1974 for the wall at 64.7.
+### Phase 6.2 — `THE PRISM OF MEMORY` · Beats 28–68
 
-### Phase 6.3 — `SYMPHONY OF ALL AGES` · Beats `68 – 94`
-- **Intent**: **Quantum Gravity Superposition** inside the Living 50/50 Rift (cycling `1987 → 1998 → 2024 → 1974` while all 6 synths unite!) — `1974 = Floor Gravity ↓` (glowing green floor rail), `∞ Cosmic = Ceiling Gravity ↑` (glowing cyan ceiling rail); every tap of `SHIFT` flips BOTH reality AND gravity!
-- **Voice**: `68.2 – 80.5` *"Every beat you ever jumped is playing together—even down and up are one."* · `81.2 – 93.2` *"1974 holds the floor; eternity holds the sky. Shift, and fall upward."*
-- **Key Beats**:
-  1. `69.5`: Elevated `quantum_gravity_on` portal → floor turns 1974 Green (`↓`), ceiling turns ∞ Cosmic Cyan (`↑`).
-  2. `72.0 – 81.2`: Tap `SHIFT` (`retro → cosmic`) to fall **UPWARD** past the 1974 floor wall (`73.6`) onto the Cosmic Ceiling → inverted ceiling hop over dual-reality spikes (`77.4`) → tap `SHIFT` (`cosmic → retro`) to drop **DOWNWARD** past the Cosmic ceiling wall (`80.6`).
-  3. `83.2 – 92.4`: Tap `SHIFT` (`retro → cosmic`) to launch **UPWARD** through the spinning 1974 Clock-Hand (`84.2`) and snatch **Qualia #3** (`83.9, y = 4.6`) mid-flip → tap `SHIFT` (`cosmic → retro`) past the Cosmic ceiling spikes (`88.6`) → exit cleanly through elevated `quantum_gravity_off` (`92.4`).
+1. **Impossible Tunnel**. Enter the slit at map beat 29. Follow the bright ribbon. Split diamonds mark the two exchanges between channels. Ride the cyan crest for Qualia 2 and return to green as the paths cross again.
+2. **Mirrored Wave**. The twin appears across the glass at 42.2. Both paths use the selected phase for collisions. Clear the low knot and twin wall together, phase through the paired cyan walls and thread the iris at 51.8.
+3. **Observer Bridges**. The detector at 54.2 freezes the reflected wave. Samples from beats 45, 48 and 51 adjust the three landing heights by up to 0.3 units. Jump through the mirror exit and cross the bridges, switching between blades above the third.
 
-### Phase 6.4 — `THE PINHOLE WAS ALWAYS OPEN` · Beats `94 – 115.0`
-- **Intent**: High-speed `1.24×` Overclock Cathedral sprint straight toward the looming 42-unit `OriginCathedral` — High Capacitor launch into a double mid-air Phase-Relay chain, slicing the final spinning blade & curtain into the Origin Aperture and the 8.6 s **"The Observer Wakes Up"** live cinematic finale.
-- **Voice**: `94.2 – 104.5` *"You were never trapped inside the screen."* · `105.0 – 114.8` *"You were the light looking through it."*
-- **Key Beats**:
-  1. `95.2`: Elevated `overclock` (`1.24×` speed surge).
-  2. `98.4 → 100.4 → 102.2 → 104.4`: High Capacitor sky launch → **1974 Green Relay 1** (`100.4`) → **mid-air `SHIFT` (`retro → cosmic`)** → **Cosmic Cyan Relay 2** (`102.2`) → elevated Starlight Runway (`104.4, y = 2.55, w = 11.8`) over floor spikes.
-  3. `109.8 / 110.6`: Final Spinning Cosmic Clock-Hand & full-height Cosmic Curtain (`SHIFT` → `retro`) → **Origin Aperture** (`115.0`, framed by the 42u `OriginCathedral`) → zero-cut `8.6 s` Grand Finale → Cosmic Eye Nebula Epilogue.
+### Phase 6.3 — `SYMPHONY OF ALL AGES` · Beats 68–91
+
+After the gravity gate, green pulls toward the floor and cyan toward the ceiling. The rails twist together and the view rolls through a half turn. Hop over the red spikes, jump as the faces approach and switch in midair at beat 82.3. The view levels out before the rails end. Reduced motion keeps the horizon fixed throughout.
+
+### Phase 6.3b — `FALLING THROUGH INFINITY` · Beats 91–118
+
+The rails disappear. Shift at the chevrons to reverse the fall through three progressively smaller gold rings. The black hole attracts green and repels cyan. Pass above its core for Qualia 3, reverse again and return to green before landing. Jump through the gravity exit to restore ordinary movement.
+
+### Phase 6.4 — `THE PINHOLE WAS ALWAYS OPEN` · Map beats 118–139
+
+Overclock increases speed to 1.24×. The capacitor launches the hero through the green and cyan relay chain. Each relay opens another layer of the cathedral. The curve around the black hole becomes the final golden runway. Six incarnations of light orbit its center and converge before the burst. Shift between the last blades and leap into the aperture.
+
+The cathedral samples the run every quarter beat. Its stained glass and filaments follow the player's heights and the mirrored wave. During the 8.6-second finale (3.4 seconds in reduced motion), the window fractures, 18,000 particles burst outward, gather into an eye and collapse to a point. The 1974 ping leads into the cosmic eye and epilogue.
 
 ---
 
@@ -350,7 +298,7 @@ Press `0` or activate the signal readout on the title screen. The chapter appear
 
 - **Exposure, beats 0–22.** The rose ring starts recording ground jumps. At 120 BPM the echo delay is 960 physics ticks. The optional jump on beat 16 can earn two Qualia, one now and one on playback.
 - **Second Voice, beats 22–38.** The lower sky repeats the first phrase. Each dotted arc shows an actual queued takeoff. Answer one beat later on the upper rail. Both recorded phrases use flat ground so the twin can reproduce the player's timing exactly.
-- **Undertow, beats 38–60.** The camera rolls during a rest. The second phrase plays above the player while the live part descends a staircase. The gold gate clears the queue and restores simultaneous jumps. Reduced motion keeps the camera upright.
+- **Undertow, beats 38–60.** Ride the recorded opening leap as the camera rolls. The second phrase plays above the player while the live part descends a staircase. The gold gate clears the queue and restores simultaneous jumps. Reduced motion keeps the camera upright.
 - **Zero Delay, beats 60–88.** Shared jumps lead to a double slit. Hold to lift both waves away from the glass, then release to bring them together. The final Qualia sits beneath the horizon.
 - **Standing Wave, beats 88–104.** Four more bars of shared flight bring the run to 52 seconds. Let the waves settle between the alternating lenses. The second crest climbs higher, the third takes a short pulse, and the last rise carries both voices into the exit.
 

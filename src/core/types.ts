@@ -45,6 +45,11 @@ export interface ChapterMeta {
 }
 
 export type ItemKind =
+  | 'light_bridge'
+  | 'phase_blade'
+  | 'phase_tunnel'
+  | 'gravity_eye'
+  | 'gravity_well'
   | 'substrate'
   | 'hazard'
   | 'capacitor'
@@ -100,6 +105,7 @@ export interface LevelItem {
   y: number;
   w: number;
   h: number;
+  faultEra?: EraId;
   dir?: 'up' | 'down';
   capacitorKind?: 'boost' | 'high' | 'polarity';
   relayKind?: 'excite' | 'dash' | 'polarity';
@@ -114,6 +120,7 @@ export interface LevelItem {
   corridorLane?: CorridorLane;
   corridorKind?: 'wall' | 'low_bar';
   observerMaterialize?: boolean;
+  recording?: { start: number; end: number; gain: number; lift: number; freeze: boolean };
   observerBridge?: 0 | 1 | 2;
   visualStyle?: SubstrateVisualStyle;
   openingHeight?: number;
@@ -172,6 +179,7 @@ export interface PhaseSummary {
  * the cosmetic `visualEra` skin, so any skin still shows the cues the level actually needs.
  */
 export interface ChapterFeatures {
+  persistence: boolean;
   /** Echo Twin duet: the chapter has a `mirror_sync` gate, so `hero.mirrorActive` can become true (Ch IV). */
   mirror: boolean;
   /** The Echo Twin is still active at the exit: the last mirror_sync / mirror_end gate is a mirror_sync,
@@ -227,6 +235,16 @@ export interface ObserverTrace {
 }
 
 export interface CheckpointState {
+  lightTrace?: number[];
+  flightPath?: number[];
+  chapterRelays?: number;
+  grounded?: boolean;
+  coyoteTimer?: number;
+  phaseCooldown?: number;
+  qualiaCollected?: number;
+  speedMultiplier?: number;
+  collectedIds?: number[];
+  triggeredIds?: number[];
   observerTrace?: ObserverTrace | null;
   x: number;
   y: number;
@@ -250,10 +268,16 @@ export interface CheckpointState {
   veilTime: number;
   veilMembranesLeft: number;
   surrenderPassed: boolean;
+  chronoActive?: boolean;
+  chronoInfinite?: boolean;
   chronoEnergy: number;
 }
 
 export interface HeroState {
+  lightTrace: number[];
+  /** Chapter VI height samples, four per beat, for the cathedral. */
+  flightPath: number[];
+  chapterRelays: number;
   observerTrace: ObserverTrace | null;
   x: number;
   y: number;
@@ -317,6 +341,7 @@ export interface SimEvent {
     | 'iris_pass'
     | 'qualia'
     | 'twin_jump'
+    | 'trace_contact'
     | 'phase_shift'
     | 'lane_switch'
     | 'chrono_enter'
@@ -351,6 +376,7 @@ export interface RuntimeSnapshot {
   bestProgress: Record<EraId, number>;
   beat: number;
   beatPhase: number;
+  cameraRoll: number;
   timeScale: number;
   chronoEnergy: number;
   chronoActive: boolean;

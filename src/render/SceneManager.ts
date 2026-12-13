@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { ChapterFeatures, CompiledChapter, EraId, HeroState, LevelItem, SimEvent } from '../core/types';
 import { getCh6Choreography } from '../core/quantum';
-import { QuantumRails } from './QuantumRails';
+import { QuantumRails, buildTwist } from './QuantumRails';
 import { ObserverBridges } from './ObserverBridges';
 import { Afterimage } from './Afterimage';
 import { SKY_FRAGMENT, SKY_VERTEX } from './shaders/skyBackdrop.glsl';
@@ -25,11 +25,14 @@ import { HeroVisual } from './HeroVisual';
 import { TwinRenderer } from './TwinRenderer';
 import { PortalFx } from './PortalFx';
 import { EventFx } from './EventFx';
+import { PhosphorTrail } from './items/lightBridge';
+import { Photon } from './Photon';
 import { CameraRig } from './CameraRig';
 import type { FrameContext } from './types';
 
 /** Features before the first buildChapter (title screen / no chapter yet): no gameplay structures. */
 const NO_FEATURES: ChapterFeatures = {
+  persistence: false,
   mirror: false,
   mirrorAtExit: false,
   twinSpace: false,
@@ -67,6 +70,8 @@ export class SceneManager {
   private cathedral: OriginCathedral;
 
   private skyMesh: THREE.Mesh;
+  private gravityWell?: LevelItem;
+  private phosphor = new PhosphorTrail();
   private skyMat: THREE.ShaderMaterial;
   private afterimage = new Afterimage();
   private quantumRails = new QuantumRails();
@@ -91,7 +96,7 @@ export class SceneManager {
   private ghostMesh: THREE.Mesh;
 
   private chapterGroup: THREE.Group;
-  private chamberInterferenceMat: THREE.ShaderMaterial | null = null;
+  private chamberInterference: THREE.ShaderMaterial[] = [];
   private visuals: ItemVisual[] = [];
   private visualById = new Map<number, ItemVisual>();
   /** Gameplay structures of the built chapter: gameplay-relevant visuals follow these, never the skin. */
@@ -172,6 +177,7 @@ export class SceneManager {
         uVeilXray: { value: 0 },
         uQuantumRetro: { value: 0 },
         uSymEra: { value: 5 },
+        uWell: { value: new THREE.Vector3() },
         uMind: { value: new THREE.Vector4() },
         uSymBlend: { value: 0 },
         uEpilogue: { value: 0 },
@@ -201,6 +207,7 @@ export class SceneManager {
     this.scene.add(
       this.env.group,
       this.particles.mesh,
+      this.phosphor.mesh,
       this.waveRibbon.group,
       this.veil.group,
       this.cathedral.group,
@@ -213,36 +220,14 @@ export class SceneManager {
     this.twin = new TwinRenderer(this.scene);
 
     this.epiloguePixel = new THREE.Group();
-    const epCore = new THREE.Mesh(
-      new THREE.BoxGeometry(0.92, 0.92, 0.92),
-      new THREE.MeshBasicMaterial({ color: 0x44ff77 })
-    );
-    const epInner = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.42, 0.96),
-      new THREE.MeshBasicMaterial({ color: 0x031108 })
-    );
-    const epShellGeom = new THREE.BoxGeometry(1.16, 1.16, 1.16);
-    const epShell = new THREE.Mesh(
-      epShellGeom,
-      new THREE.MeshBasicMaterial({
-        color: 0x66ff99,
-        transparent: true,
-        opacity: 0.22,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending
-      })
-    );
-    const epWire = new THREE.LineSegments(
-      new THREE.EdgesGeometry(epShellGeom),
-      new THREE.LineBasicMaterial({ color: 0xc8ffd8, transparent: true, opacity: 0.85 })
-    );
-    this.epiloguePixel.add(epCore, epInner, epShell, epWire);
-
+    const spark = new Photon();
+    spark.update(1, 0, 0x44ff77);
+    this.epiloguePixel.add(spark);
     this.epiloguePixel.visible = false;
     this.scene.add(this.epiloguePixel);
 
     this.ghostMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.92, 0.92, 0.92),
+      new THREE.IcosahedronGeometry(0.43),
       new THREE.MeshBasicMaterial({
         color: 0xffffff,
         wireframe: true,
@@ -275,6 +260,8 @@ export class SceneManager {
   }
 
   public set reducedMotion(on: boolean) {
+    this.hero.reducedMotion = on;
+    this.twin.reducedMotion = on;
     this.camRig.reducedMotion = on;
     this.portalFx.reducedMotion = on;
     this.epilogueReducedMotion = on;
@@ -439,6 +426,10 @@ export class SceneManager {
       disposeObject3D(child);
     }
     this.features = chapter.features;
+    this.gravityWell = chapter.items.find(item => item.kind === 'gravity_well');
+    if (chapter.meta.id === 6) {
+      this.chapterGroup.add(buildTwist(chapter.meta.baseSpeed * 60 / chapter.meta.bpm));
+    }
     // Skin (visualEra) look of the built chapter: palette / mood only.
     const theme = ERA_THEMES[visualEra];
     this.secPerBeat = 60 / chapter.meta.bpm;
@@ -459,10 +450,11 @@ export class SceneManager {
     this.quantumRetroBlend = 0;
     this.quantumWaveAge = -1;
     this.riftSplitX = 0.5;
-    this.chamberInterferenceMat = null;
+    this.chamberInterference.length = 0;
     this.cathedral.setAnchor(chapter.lengthX, 3.5, -2.8);
 
     const ctx: ItemBuildContext = {
+      beatWidth: chapter.meta.baseSpeed * this.secPerBeat,
       era: visualEra,
       palette: theme.palette,
       tex: getEraTextures(),
@@ -474,12 +466,13 @@ export class SceneManager {
     // Ch II Double-Slit Chamber: calm low-luminance two-source interference backdrop behind the play line.
     // Decorative Ch II mood (not a gameplay cue): stays on the skin, deliberately not on features.interferenceChamber.
     if (visualEra === 2) {
-      const slitGate = chapter.items.find((i) => i.kind === 'gate' && i.gateKind === 'double_slit');
-      const detGate = chapter.items.find((i) => i.kind === 'gate' && i.gateKind === 'observer_gate');
-      if (slitGate && detGate && detGate.x > slitGate.x + 8) {
+      for (const slitGate of chapter.items) {
+        if (slitGate.gateKind !== 'double_slit') continue;
+        const detGate = chapter.items.find(i => i.gateKind === 'observer_gate' && i.x > slitGate.x);
+        if (!detGate || detGate.x <= slitGate.x + 8) continue;
         const spanW = detGate.x - slitGate.x;
         const spanH = 8.4;
-        this.chamberInterferenceMat = new THREE.ShaderMaterial({
+        const field = new THREE.ShaderMaterial({
           vertexShader: INTERFERENCE_VERTEX,
           fragmentShader: INTERFERENCE_FRAGMENT,
           uniforms: {
@@ -492,8 +485,9 @@ export class SceneManager {
         });
         const backdrop = new THREE.Mesh(
           new THREE.PlaneGeometry(spanW, spanH),
-          this.chamberInterferenceMat
+          field
         );
+        this.chamberInterference.push(field);
         backdrop.position.set(slitGate.x + spanW * 0.5, spanH * 0.5, -2.6);
         this.chapterGroup.add(backdrop);
       }
@@ -531,7 +525,7 @@ export class SceneManager {
     // The finale's last stage and the epilogue share one live scene.
     const inEpilogueWorld = f.epilogue || (fu !== undefined && fu >= 0.55);
     this.epiloguePixel.visible = inEpilogueWorld;
-    this.chapterGroup.visible = !inEpilogueWorld;
+    this.chapterGroup.visible = fu === undefined && !inEpilogueWorld;
     this.quantumRails.group.visible = !inEpilogueWorld && f.visualEra === 6;
     if (inEpilogueWorld) {
       this.observerBridges.group.visible = false;
@@ -565,14 +559,15 @@ export class SceneManager {
           escape: this.itemOut.singularityEscape
         }
       : undefined;
+    this.phosphor.update(f);
     this.hero.update(f, this.features, collapseWho, this.portalFx, singHero);
 
-    tickCh3Trap(time);
+    tickCh3Trap(this.reducedMotion ? 0 : time);
 
     // Update Double-Slit chamber two-source interference backdrop & transient wave collapse pulses
-    if (this.chamberInterferenceMat) {
-      this.chamberInterferenceMat.uniforms.uTime.value = time;
-      this.chamberInterferenceMat.uniforms.uBass.value = spectrum.bass;
+    for (const field of this.chamberInterference) {
+      field.uniforms.uTime.value = this.reducedMotion ? 0 : time;
+      field.uniforms.uBass.value = spectrum.bass;
     }
     this.pulses.update(dt);
 
@@ -636,14 +631,16 @@ export class SceneManager {
     this.skyMat.uniforms.uSymEra.value = ch6 ? ch6.symEra : 5;
     this.skyMat.uniforms.uSymBlend.value = ch6 ? ch6.symBlend : 0;
 
-    if (visualEra === 6) {
+    if (this.features.quantumPhase) this.quantumRails.group.visible = true;
+    if (visualEra === 6 || this.features.quantumPhase) {
       const motionTime = this.reducedMotion ? 0 : f.musicTime;
       const ramp = THREE.MathUtils.smoothstep;
       this.quantumRails.update(
         hero.x, hero.y, motionTime, this.quantumRetroBlend, this.camRig.mirrorBlend,
-        ramp(beats, 68.3, 69.5) * (1 - ramp(beats, 92.4, 94)),
+        ramp(beats, 68.3, 69.5) * (1 - ramp(beats, 116.4, 118)),
         ramp(beats, 28, 29) * (1 - ramp(beats, 53.8, 54.2)),
-        1 - ramp(fu ?? 0, 0, 0.17)
+        1 - ramp(fu ?? 0, 0, 0.17),
+        this.features.quantumPhase ? f.chapter.meta.baseSpeed * this.secPerBeat : 0
       );
       this.skyMat.uniforms.uTime.value = motionTime;
       this.skyMat.uniforms.uBass.value = this.reducedMotion ? 0 : spectrum.bass;
@@ -693,19 +690,22 @@ export class SceneManager {
       fAlign = s01(fu / 0.19);
       fBlast = Math.exp(-Math.pow((fu - 0.195) / 0.038, 2));
       fSupernova = Math.max(0, Math.min(1, (fu - 0.18) / 0.16));
-      fImplode = s01((fu - 0.24) / 0.27);
+      fImplode = s01((fu - 0.35) / 0.16);
       fPinpoint = s01((fu - 0.43) / 0.10);
     }
 
     // Colossal 42u Nested-Era OriginCathedral looming at the end of Chapter VI!
     this.cathedral.update(
-      this.features.quantumPhase && (beats >= 91 || fu !== undefined),
+      this.features.quantumPhase && (beats >= 115 || fu !== undefined),
       this.reducedMotion ? 0 : time,
       beats,
       spectrum.bass,
       fAlign,
       fImplode,
-      fBlast
+      fBlast,
+      hero,
+      fu ?? 0,
+      this.reducedMotion
     );
 
     this.particles.update(dt * (hero.chronoActive && this.features.veil ? 0.12 : hero.timeScale));
@@ -713,7 +713,9 @@ export class SceneManager {
     // 7. Ch VI Living 50/50 Quantum Rift & Expanding Circular Wavefront
     // During the live Grand Finale Stages 1 & 2, the 50/50 rift converges dead-center and dissolves into pure Cosmos!
     const quantum = this.features.quantumPhase;
-    const riftGlow = (ch6?.centerSplit ? 1.1 : 0.85) * (1 - THREE.MathUtils.smoothstep(beats, 105, 110));
+    const eclipse = THREE.MathUtils.smoothstep(beats, 99, 102) * (1 - THREE.MathUtils.smoothstep(beats, 106, 109));
+    const twist = THREE.MathUtils.smoothstep(beats, 71, 74) * (1 - THREE.MathUtils.smoothstep(beats, 89, 92));
+    const riftGlow = (1 - eclipse) * (1 - 0.76 * twist) * (ch6?.centerSplit ? 1.1 : 0.85) * (1 - THREE.MathUtils.smoothstep(beats, 129, 134));
     const drift = this.reducedMotion ? 0 : 1;
     const targetSplit = quantum
       ? fu !== undefined
@@ -725,6 +727,14 @@ export class SceneManager {
     this.riftSplitX += (targetSplit - this.riftSplitX) * Math.min(1, dt * 10);
 
     this.skyMat.uniforms.uMind.value.set(this.canvas.width, this.canvas.height, beats, this.riftSplitX);
+
+    const well = this.gravityWell;
+    const lens = this.skyMat.uniforms.uWell.value;
+    lens.z = 0;
+    if (well && eclipse > 0 && !this.reducedMotion) {
+      const core = this.projTmp.set(well.x + well.w / 2, well.y, -0.28).project(this.camera);
+      lens.set(core.x * 0.5 + 0.5, core.y * 0.5 + 0.5, eclipse);
+    }
 
     let waveRadius = 0;
     let waveStrength = 0;
@@ -777,7 +787,11 @@ export class SceneManager {
       }
     }
 
+    const photonLens = !this.reducedMotion && visualEra === 5 && hero.alive && !hero.waveForm
+      ? this.projTmp.copy(this.hero.worldPosition).project(this.camera) : undefined;
     this.post.render(this.scene, this.camera, {
+      trace: visualEra === 1 ? hero.lightTrace : undefined,
+      photonLens,
       time: visualEra === 6 && this.reducedMotion ? 0 : time,
       era: visualEra,
       bass: spectrum.bass,
@@ -814,6 +828,7 @@ export class SceneManager {
 
   private renderEpilogue(f: FrameContext, pullback = 1, crtReveal = 0, pinpoint = 0): void {
     const { dt, time, visualEra, spectrum } = f;
+    this.phosphor.mesh.visible = false;
     this.hero.hide(time);
     this.twin.hide(time);
     this.ghostMesh.visible = false;

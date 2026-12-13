@@ -1,3 +1,4 @@
+import { TRACE_RATE } from '../core/persistence';
 import * as THREE from 'three';
 import { POST_FRAGMENT, POST_VERTEX } from './shaders/postComposite.glsl';
 
@@ -10,6 +11,8 @@ export interface PostState {
   chronoInfinite?: number;
   veilRiftCrack?: number;
   /** Ch V Gargantua screen-space gravitational lensing (uv.x, uv.y, strength). */
+  trace?: readonly number[];
+  photonLens?: THREE.Vector3;
   gravityWellX?: number;
   gravityWellY?: number;
   gravityWellStrength?: number;
@@ -49,6 +52,8 @@ export class PostPipeline {
   private rt: THREE.WebGLRenderTarget;
   private scene: THREE.Scene;
   private camera: THREE.OrthographicCamera;
+  private readonly phosphor = new Uint8Array(TRACE_RATE * 8);
+  private readonly trace = new THREE.DataTexture(this.phosphor, this.phosphor.length, 1, THREE.RedFormat);
   private mat: THREE.ShaderMaterial;
 
   constructor(renderer: THREE.WebGLRenderer, width: number, height: number) {
@@ -63,12 +68,16 @@ export class PostPipeline {
     this.scene = new THREE.Scene();
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
+    this.trace.minFilter = this.trace.magFilter = THREE.LinearFilter;
+    this.trace.needsUpdate = true;
     this.mat = new THREE.ShaderMaterial({
       vertexShader: POST_VERTEX,
       fragmentShader: POST_FRAGMENT,
       uniforms: {
         tScene: { value: this.rt.texture },
         uResolution: { value: new THREE.Vector2(Math.max(1, width), Math.max(1, height)) },
+        uScope: { value: this.trace },
+        uPhoton: { value: new THREE.Vector3() },
         uTime: { value: 0 },
         uEra: { value: 1 },
         uBass: { value: 0 },
@@ -108,6 +117,17 @@ export class PostPipeline {
     this.renderer.render(worldScene, worldCamera);
 
     const u = this.mat.uniforms;
+    if (state.trace) {
+      // The top strip of the CRT is an eight-beat oscilloscope.
+      const offset = state.trace.length - this.phosphor.length;
+      for (let i = 0; i < this.phosphor.length; i++) {
+        this.phosphor[i] = Math.min(255, Math.max(0, (state.trace[offset + i] ?? 0) * 32));
+      }
+      this.trace.needsUpdate = true;
+    }
+    const lens = state.photonLens;
+    if (lens) u.uPhoton.value.set(0.5 + lens.x * 0.5, 0.5 + lens.y * 0.5, 1);
+    else u.uPhoton.value.z = 0;
     u.uTime.value = state.time;
     u.uEra.value = state.era;
     u.uBass.value = state.bass;

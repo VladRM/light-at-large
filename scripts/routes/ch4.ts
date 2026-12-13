@@ -8,15 +8,14 @@ import type { RouteStep } from './types';
 export const route: RouteStep[] = [
   // 4.1 OPTIC CROSSING — the retina (raised iris 7.75): jump on 7
   { beat: 7, action: 'jump' },
-  // optic nerve: jump, then synapse taps every 1.5 beats; 15.5 = optional 4th node (Qualia #1)
+  // The pupil creates an echo. Jump one beat ahead of the lower membrane.
   { beat: 10, action: 'jump' },
-  { beat: 11, action: 'jump' },
-  { beat: 12.5, action: 'jump' },
-  { beat: 14, action: 'jump' },
+  { beat: 12.5, action: 'jump' }, // lower membrane one beat later
+  { beat: 14.5, action: 'jump' },
   { beat: 15.5, action: 'jump' }, // optional → Qualia #1
 
-  // 4.2 ONE MOTION — the twin jumps with you (mirror_sync, delay 0); each mind has its own floor and roof
-  { beat: 20, action: 'jump' }, // mirror_sync portal
+  // 4.2 ONE MOTION — the twin jumps with you (twin_shift, delay 0); each mind has its own floor and roof
+  { beat: 20, action: 'jump' }, // synchronize
   { beat: 23, action: 'jump' }, // (a) dotted run: twin prism …
   { beat: 24.5, action: 'jump' }, // … your prism …
   { beat: 26, action: 'jump' }, // … both (double under the glass)

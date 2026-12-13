@@ -7,7 +7,7 @@ export interface Ch6Choreography {
   symBlend: number;
   /** Which era post-shader runs on the left half of the Living Quantum Rift (1..4). */
   leftSplitEra: EraId;
-  /** True during opening (0..8) and Symphony/Return (68..115): rift locks near center 50/50. */
+  /** True during opening (0..8) and Symphony/Return (68..139): rift locks near center 50/50. */
   centerSplit: boolean;
   /** True from beat 68 onward: all 6 era synths unite in polyphonic Symphony of All Ages. */
   isSymphony: boolean;
@@ -23,16 +23,19 @@ function smooth01(t: number): number {
 }
 
 /**
- * Stateless, seek-safe visual & audio choreography for Chapter VI (MIND AT LARGE, 115 beats).
+ * Stateless, seek-safe visual & audio choreography for Chapter VI (MIND AT LARGE, 139 beats).
  * Derived purely from the current musical beat so seeking, checkpoints, and normal play match exactly.
  */
 export function getCh6Choreography(beat: number): Ch6Choreography {
   // Phase 6.1 (0..28): Two Sides of One Light (1974 CRT <-> ∞ Cosmos parkour + mid-air relay + clock-hand)
-  // Phase 6.2a (28..42): 1987 Sloped Wave + Bobbing Interference Cores
+  // Phase 6.2a (28..42): 1987 Interlocking Wave Tunnels
   // Phase 6.2b (42..57): 2024 Quantum Mirrored Wave Duet + Breathing Retinal Eye
   // Phase 6.2c (57..68): 1998+2038 Observer Bridges + Spinning Quantum Clock-Hands
-  // Phase 6.3 (68..94): Symphony of All Ages (Quantum Gravity Superposition + 50/50 split cycling eras!)
-  // Phase 6.4 (94..115): The Pinhole Was Always Open (Overclock Double-Relay Cathedral Sprint -> Origin Aperture)
+  // Phase 6.3 (68..118): Symphony of All Ages (Quantum Gravity Superposition + 50/50 split cycling eras!)
+  // Phase 6.4 (118..139): The Pinhole Was Always Open (Overclock Double-Relay Cathedral Sprint -> Origin Aperture)
+
+  // Stretch the symphony across the twist and freefall, then rejoin the sprint.
+  if (beat > 68) beat = beat < 118 ? 68 + (beat - 68) * 26 / 50 : beat - 24;
 
   let symEra: EraId = 5;
   let symBlend = 0;

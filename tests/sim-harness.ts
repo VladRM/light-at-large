@@ -4,7 +4,10 @@
  */
 import { compileChapter } from '../src/chapters';
 import type { EraId } from '../src/core/types';
-import { runSim, type SimResult } from '../scripts/sim-core';
+import type { FrameInput } from '../src/core/InputManager';
+import type { PhysicsEngine } from '../src/core/PhysicsEngine';
+import type { RouteFeeder } from '../scripts/route-feeder';
+import { FIXED_DT, runSim, type SimResult } from '../scripts/sim-core';
 import type { RouteStep } from '../scripts/routes/types';
 import { route as ch0 } from '../scripts/routes/ch0';
 import { route as ch1 } from '../scripts/routes/ch1';
@@ -51,4 +54,28 @@ export function serialiseRun(res: SimResult): string {
     lines.push(`cause ${c.who} item=${c.itemId ?? '-'} ${c.kind ?? '-'} ${c.detail ?? '-'}`);
   }
   return lines.join('\n') + '\n';
+}
+
+export function stepTo(
+  beat: number,
+  chapter: ReturnType<typeof compileChapter>,
+  engine: PhysicsEngine,
+  feeder: RouteFeeder
+): void {
+  const endTime = beat * (60 / chapter.meta.bpm);
+  while (engine.musicTime < endTime - 1e-8 && engine.hero.alive && !engine.hero.finished) {
+    const input: FrameInput = {
+      primaryHeld: false,
+      primaryPressed: false,
+      secondaryHeld: false,
+      secondaryPressed: false,
+      dropCheckpointPressed: false,
+      removeCheckpointPressed: false,
+      togglePracticePressed: false,
+      restartPressed: false,
+      menuPressed: false
+    };
+    feeder.apply(engine.musicTime + FIXED_DT, input);
+    engine.step(FIXED_DT, chapter, input, []);
+  }
 }

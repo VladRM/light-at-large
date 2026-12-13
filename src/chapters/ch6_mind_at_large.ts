@@ -55,14 +55,14 @@ export function buildChapter6(): CompiledChapter {
       b.transmit(13.6, 27.5, 'MIND AT LARGE', 'Walls, blades, even mid-air sparks are solid only where you attend.');
       b.hint(1.0, 'CYAN = COSMIC · GREEN = 1974 · RED = SOLID IN BOTH [SHIFT]');
       b.hint(14.5, 'TAP SHIFT MID-AIR TO SOLIDIFY THE CYAN RELAY, THEN TAP SPACE');
-      b.hint(22.2, 'TAP SHIFT TO PHASE CLEAN THROUGH THE SPINNING BLADE');
+      b.hint(22.2, 'SHIFT BETWEEN THE TWO BLADES');
 
       // 1974 voltage field (harmless ghost lines while in ∞ Cosmic!) -> jump solid magenta double spike
       b.hazard(4.4, 0, 3, { realityMask: 'retro' });
       b.hazard(6.8, 0, 2);
 
-      // First Cosmic Prism Construct -> SHIFT (cosmic -> retro) + hop for Qualia #1
-      b.substrate(9.6, 0, 1.5, 5.4, { realityMask: 'cosmic' });
+      // First Cosmic blade -> SHIFT (cosmic -> retro) + hop for Qualia #1
+      b.phaseBlade(9.6, 'cosmic', 'up', 5.4);
       b.qualia(10.0, 2.3);
 
       // Cosmic spike carpet (glides cleanly through while in Retro!)
@@ -75,10 +75,13 @@ export function buildChapter6(): CompiledChapter {
 
       b.substrate(15.4, 1.35, 6.2, 0.65, { realityMask: 'retro' }); // top = 2.0
       b.relay(17.9, 3.1, 'excite', { realityMask: 'cosmic' }); // must SHIFT -> cosmic mid-air to materialize!
-      b.substrate(18.9, 2.0, 1.35, 5.0, { realityMask: 'retro' }); // melts into mist once you shifted -> cosmic!
+      b.phaseBlade(16.42, 'cosmic', 'down');
+      b.phaseBlade(17.65, 'retro', 'up'); // melts into mist once you shifted -> cosmic!
       b.substrate(19.4, 2.25, 7.8, 0.65, { realityMask: 'cosmic' }); // top = 2.9 -> drop cleanly onto runway!
 
       // First Spinning Quantum Clock-Hand (Cosmic Cyan): vertical sweep right at beat 25.0 -> tap SHIFT (cosmic -> retro)!
+      b.phaseBlade(22.7, 'retro', 'up');
+      b.phaseBlade(24.1, 'cosmic', 'down', 8.6);
       b.clockBeam(25.0, 2.2, 5.2, { periodBeats: 4, phaseBeats: 23.0, spinDir: 1, realityMask: 'cosmic' });
     }
   );
@@ -90,28 +93,24 @@ export function buildChapter6(): CompiledChapter {
     'THE PRISM OF MEMORY',
     28,
     68,
-    'Mashup 1987 undulating Wave & bobbing cores, 2024 Dual-Helix Mirrored Wave & Retinal Eye, and 1998+2038 Observer Bridges & Clock-Hands.',
+    'Mashup 1987 interlocking wave tunnels, 2024 Dual-Helix Mirrored Wave & Retinal Eye, and 1998+2038 Observer Bridges & Clock-Hands.',
     () => {
       b.transmit(28.4, 41.2, 'MIND AT LARGE', 'In 1987 I split myself into wave and particle—just to marvel at my own interference.');
       b.transmit(42.2, 55.2, 'MIND AT LARGE', 'In 2024 I wore two faces across dark glass—so one mind could know the warmth of meeting another.');
       b.transmit(57.4, 67.4, 'MIND AT LARGE', 'Polygons that waited for a gaze; clocks that bowed to stillness—every rule was a game I chose.');
 
-      b.hint(28.0, 'WAVE FORM — WEAVE CORES & PHASE THROUGH FULL WALLS');
+      b.hint(28.0, 'FOLLOW THE BRIGHT RIBBON · SHIFT AT THE DIAMONDS');
+      b.hint(35.9, 'SHIFT BACK TO GREEN AT THE NEXT DIAMOND');
       b.hint(41.8, 'MIRRORED WAVE · HOLD TO RISE, SHIFT TO PHASE BOTH SIDES');
       b.hint(54.0, 'YOUR REFLECTION BECOMES THE BRIDGES AHEAD');
       b.hint(58.5, 'OBSERVER BRIDGES · PHASE THROUGH BLADES & WALLS MID-LEAP');
 
-      // 6.2a: 1987 Sloped Wave + Bobbing Interference Core + Century Barriers (28..42)
+      // 6.2a: Interlocking phase tunnels (28..42)
       b.gate(29.0, 'double_slit', 1.25, 4.4, true);
-      b.waveChannel(31.6, 1.5, 4.0, 1.5);
-      b.substrate(34.2, 0, 1.5, WORLD_TOP_Y, { realityMask: 'retro' }); // SHIFT retro -> cosmic
-      // Bobbing destructive core hazard forcing vertical wave articulation
-      b.hazard(35.8, 2.2, 1, { bobAmp: 1.0, bobFreq: 3.4, visualStyle: 'caustic_knot' });
-      b.waveChannel(37.6, 3.0, 4.0, 1.5);
-      b.qualia(38.0, 4.9); // Qualia #2 inside high wave pocket!
-      b.substrate(39.6, 0, 1.5, WORLD_TOP_Y, { realityMask: 'cosmic' }); // SHIFT cosmic -> retro
+      b.phaseTunnel(29.6, 41.45);
+      b.qualia(38, 4.9);
 
-      // 6.2b: 2024 Quantum Mirrored Wave Duet + Breathing Retinal Eye (42..56)
+      // 6.2b: 2024 Quantum Mirrored Wave Duet + Breathing Retinal Eye (42..57)
       // Stay in Wave Form straight through mirror_sync -> Double-Helix flight across obsidian glass!
       b.gate(42.2, 'mirror_sync', 1.25, 4.8, true, 'up', { twinDelay: 0 });
 
@@ -141,86 +140,84 @@ export function buildChapter6(): CompiledChapter {
       // Spinning 1974 Quantum Clock-Hand sweeping right over Bridge 2 -> tap SHIFT (retro -> cosmic) mid-leap!
       b.clockBeam(62.1, 4.4, 5.0, { periodBeats: 4, phaseBeats: 60.1, spinDir: -1, realityMask: 'retro' });
       b.substrate(63.5, 1.5, 6.8, 0.65, { observerMaterialize: true, observerBridge: 2 });
-      b.substrate(64.7, 2.15, 1.35, 4.6, { realityMask: 'cosmic' });
+      b.phaseBlade(62.85, 'retro', 'down', 7.5);
+      b.phaseBlade(64.25, 'cosmic', 'up');
     }
   );
 
-  // ---- PHASE 6.3: SYMPHONY OF ALL AGES (68 .. 94) ----------------------------------------------------
-  // THE MIND-BENDING CLIMAX TWIST: QUANTUM GRAVITY SUPERPOSITION!
-  // Inside the Living 50/50 Rift (all 6 synths roaring!), 1974 = Floor Gravity (↓) and ∞ Cosmic = Ceiling Gravity (↑).
-  // Every tap of SHIFT fires a circular Quantum Wavefront, shifts reality, AND launches you between Floor & Ceiling!
-  b.phase(
-    '6.3',
-    'SYMPHONY OF ALL AGES',
-    68,
-    94,
-    'Quantum Gravity Superposition inside the Living 50/50 Rift: SHIFT flips both reality and gravity (1974 ↓ Floor ↔ ∞ ↑ Ceiling).',
-    () => {
-      b.transmit(68.2, 80.5, 'MIND AT LARGE', 'Every era sounds in a single chord now—even down and up are one.');
-      b.transmit(81.2, 93.2, 'MIND AT LARGE', '1974 holds the floor; eternity holds the sky. Phase, and fall upward.');
-      b.hint(68.2, 'QUANTUM GRAVITY — SHIFT FLIPS REALITY & GRAVITY (GREEN ↓ · CYAN ↑)');
-      b.hint(82.0, 'PHASE THROUGH THE GREEN BLADE TO FALL UPWARD INTO QUALIA');
+  // The crossing pulls the tracks together before they break into open space.
+  b.phase('6.3', 'SYMPHONY OF ALL AGES', 68, 91, 'Ride the twist and switch faces in midair.', () => {
+    b.transmit(68.2, 78.5, 'MIND AT LARGE', 'Every era sounds in a single chord now. Even down and up are one.');
+    b.transmit(79, 89.2, 'MIND AT LARGE', 'I followed the underside of the world and found my own footsteps.');
+    b.hint(68.2, 'SHIFT TO FALL BETWEEN THE GREEN AND CYAN TRACKS');
+    b.hint(74.3, 'JUMP OVER RED · FOLLOW THE LIT EDGE THROUGH THE TWIST');
+    b.hint(80, 'JUMP, THEN SHIFT THROUGH THE CROSSING');
+    b.gate(69.5, 'quantum_gravity_on', 1.25, 4.2, true);
+    b.phaseBlade(71.35, 'cosmic', 'down', 5.5);
+    b.phaseBlade(72.75, 'retro', 'up', 5.5);
+    b.hazard(73.6, 0, 3);
+    b.ceilingHazard(76.1, 3);
+    b.phaseBlade(78, 'retro', 'up', 6.2);
+    b.phaseBlade(79.4, 'cosmic', 'down', 6.2);
+    b.phaseBlade(81.65, 'cosmic', 'down', 5.9);
+    b.hazard(82.05, 2.45);
+    b.phaseBlade(83, 'retro', 'up', 5.9);
+    b.ceilingHazard(86.1, 3);
+    b.phaseBlade(87.8, 'retro', 'up', 6.2);
+    b.phaseBlade(89.25, 'cosmic', 'down', 6.2);
+  });
 
-      // Enter Quantum Gravity Superposition (currently Retro -> stays comfortably on 1974 Green Floor ↓!)
-      b.gate(69.5, 'quantum_gravity_on', 1.25, 4.2, true);
+  b.phase('6.3b', 'FALLING THROUGH INFINITY', 91, 118, 'Reverse the fall and skim the event horizon.', () => {
+    b.hint(90, 'FREEFALL · SHIFT AT THE CHEVRONS');
+    b.hint(94.6, 'REVERSE YOUR FALL · THREAD THE GOLD RINGS');
+    b.hint(100, 'GREEN ATTRACTS · CYAN REPELS · SKIM THE DARK CORE');
+    b.hint(108, 'SHIFT BACK TO GREEN TO LAND');
+    b.transmit(91.4, 101, 'MIND AT LARGE', 'When the last road fell away, the sky held me.');
+    b.transmit(102, 116.8, 'MIND AT LARGE', 'Gravity bent my path. I kept the curve.');
+    b.gravityEye(93.8, 6.25, 5.8);
+    b.gravityEye(95.75, 2.45, 5.2);
+    b.gravityEye(100.5, 5.1, 4.8);
+    b.gravityWell(105, 4.3, 1.55);
+    b.qualia(105, 7.1);
+    b.hazard(113.2, 0, 2);
+    b.gate(116.4, 'quantum_gravity_off', 1.25, 4.2, true);
+  });
 
-      // 1974 Floor Wall + Floor spikes ahead -> tap SHIFT (retro -> cosmic): fall UPWARD to ∞ Cosmic Ceiling ↑!
-      b.substrate(73.6, 0, 1.5, 4.8, { realityMask: 'retro' });
-      b.hazard(74.2, 0, 3);
-
-      // Inverted ceiling hop on the glowing Cosmic Cyan Ceiling!
-      b.ceilingHazard(77.4, 2);
-
-      // Cosmic Ceiling Wall ahead -> tap SHIFT (cosmic -> retro): drop DOWNWARD to 1974 Green Floor ↓!
-      b.substrate(80.6, 3.8, 1.5, 4.8, { realityMask: 'cosmic' });
-      b.ceilingHazard(81.2, 3);
-
-      // Mid-corridor Spinning 1974 Clock-Hand + Qualia #3 in the upward gravity arc -> SHIFT (retro -> cosmic) launches UP into Qualia #3!
-      b.clockBeam(84.2, 2.2, 5.2, { periodBeats: 4, phaseBeats: 82.2, spinDir: 1, realityMask: 'retro' });
-      b.qualia(83.9, 4.6);
-
-      // Cosmic Ceiling Spike Field -> tap SHIFT (cosmic -> retro) to drop cleanly back to the 1974 Floor!
-      b.ceilingHazard(88.6, 3, { realityMask: 'cosmic' });
-      b.substrate(89.2, 3.8, 1.5, 4.8, { realityMask: 'cosmic' });
-
-      // Exit Quantum Gravity cleanly onto normal floor right as the 42u OriginCathedral rises ahead!
-      b.gate(92.4, 'quantum_gravity_off', 1.25, 4.2, true);
-    }
-  );
-
-  // ---- PHASE 6.4: THE PINHOLE WAS ALWAYS OPEN (94 .. 115) --------------------------------------------
+  // ---- PHASE 6.4: THE PINHOLE WAS ALWAYS OPEN (118 .. 139) --------------------------------------------
   // High-speed 1.24x Overclock Cathedral Sprint: High Capacitor -> Double Mid-Air Phase-Relay Chain ->
-  // Starlight Runway -> Final Spinning Cosmic Clock-Hand & Curtain -> Origin Aperture -> 8.6 s Grand Finale!
+  // Starlight Runway -> Final Spinning Cosmic Clock-Hand & paired blades -> Origin Aperture -> 8.6 s Grand Finale!
   b.phase(
     '6.4',
     'THE PINHOLE WAS ALWAYS OPEN',
-    94,
-    115,
+    118,
+    139,
     'Overclock Cathedral sprint: High Capacitor into a double mid-air Phase-Relay chain, slicing the final blade into the Origin Aperture.',
     () => {
-      b.transmit(94.2, 104.5, 'MIND AT LARGE', 'You were never trapped inside the screen.');
-      b.transmit(105.0, 114.8, 'MIND AT LARGE', 'You were the light looking through it.');
-      b.hint(94.4, 'OVERCLOCK — TAP GREEN RELAY, SHIFT MID-AIR, TAP CYAN RELAY');
-      b.hint(106.4, 'ONE FINAL SHIFT — DISSOLVE THE LAST CURTAIN INTO THE ORIGIN');
+      b.transmit(118.2, 128.5, 'MIND AT LARGE', 'Every leap you made is written in this glass.');
+      b.transmit(129.0, 138.8, 'MIND AT LARGE', 'You were the light looking through it.');
+      b.hint(118.4, 'OVERCLOCK — TAP GREEN RELAY, SHIFT MID-AIR, TAP CYAN RELAY');
+      b.hint(129.3, 'SHIFT BETWEEN THE BLADES · JUMP INTO THE LIGHT');
 
-      b.gate(95.2, 'overclock', 1.25, 4.2, true);
-      b.capacitor(98.4, 0, 'high');
+      b.gate(119.2, 'overclock', 1.25, 4.2, true);
+      b.capacitor(122.4, 0, 'high');
 
       // Double Mid-Air Phase-Relay Chain (currently Retro -> hit Green Relay 1 -> SHIFT mid-air -> hit Cyan Relay 2!)
-      b.relay(100.4, 3.8, 'excite', { realityMask: 'retro' });
-      b.relay(102.2, 4.3, 'excite', { realityMask: 'cosmic' });
+      b.relay(124.4, 3.8, 'excite', { realityMask: 'retro' });
+      b.relay(126.2, 4.3, 'excite', { realityMask: 'cosmic' });
 
       // Floor hazards under the elevated Starlight Runway
-      b.hazard(105.0, 0, 2);
-      b.hazard(106.8, 0, 2);
-      b.substrate(104.4, 2.55, 11.8, 0.65);
+      b.hazard(129.0, 0, 2);
+      b.hazard(130.8, 0, 2);
+      // The first crest through the black hole becomes the last landing.
+      b.lightBridge(128.25, 130.55, 103, 106.3, { base: 2.85, gain: 0.16 });
 
-      // Final Spinning Cosmic Clock-Hand & Cosmic Curtain guarding the 42u OriginCathedral!
-      b.clockBeam(109.8, 2.4, 5.4, { periodBeats: 4, phaseBeats: 107.8, spinDir: -1, realityMask: 'cosmic' });
-      b.substrate(110.6, 0, 1.5, WORLD_TOP_Y, { realityMask: 'cosmic' });
+      // Final Spinning Cosmic Clock-Hand & paired blades guarding the 42u OriginCathedral!
+      b.clockBeam(133.8, 2.4, 5.4, { periodBeats: 4, phaseBeats: 131.8, spinDir: -1, realityMask: 'cosmic' });
+      b.phaseBlade(131.28, 'retro', 'up');
+      b.phaseBlade(134.6, 'cosmic', 'down', 8.6);
     }
   );
 
   // The Origin Aperture (interlocked 1974 Phosphor Square + ∞ Cosmic Circle) framed by the 42u OriginCathedral!
-  return b.compile(115.0, false, { y: 1.25, h: 4.5, requireAperture: true });
+  return b.compile(139.0, false, { y: 1.25, h: 4.5, requireAperture: true });
 }

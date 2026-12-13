@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { afterimageFacet } from './Afterimage';
+import { Photon, PHOTON_TINT } from './Photon';
 import type { ChapterFeatures } from '../core/types';
 import type { ParticleSystem } from './ParticleSystem';
 import type { PulseFx } from './PulseFx';
@@ -58,17 +58,15 @@ function smooth01(t: number): number {
 }
 
 /**
- * The hero: Particle Square (box + inner + edges + shield + point light), the Ch II bus contact anchor under it,
+ * The hero: light in particle form, the Ch II bus contact anchor under it,
  * the Ch V Diegetic Chrono Halo, Gargantua near-miss tug / spaghettification capture / relativistic escape
  * (Lorentz photon-streak warp + light-cone bow shock + 5 Doppler chromatic afterimage ghosts),
  * the Wave Form ribbon, and the particle trail.
  */
 export class HeroVisual {
-  private readonly facet = afterimageFacet(false);
+  private readonly photon = new Photon();
+  public reducedMotion = false;
   private group: THREE.Group;
-  private box: THREE.Mesh;
-  private inner: THREE.Mesh;
-  private wire: THREE.LineSegments;
   private light: THREE.PointLight;
   private shield: THREE.Mesh;
   private railGlow: THREE.Mesh;
@@ -92,7 +90,6 @@ export class HeroVisual {
   private pullSparkTimer = 0;
   private pullBlend = 0;
   private escapeBlend = 0;
-  private tintedBySingularity = false;
 
   /** Singularity Capture state (when Gargantua sucks the hero in and spaghettifies them). */
   private captureActive = false;
@@ -126,25 +123,6 @@ export class HeroVisual {
 
     // Particle Form Hero
     this.group = new THREE.Group();
-    const boxGeom = new THREE.BoxGeometry(0.98, 0.98, 0.98);
-    this.box = new THREE.Mesh(
-      boxGeom,
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        emissive: 0x44ff77,
-        emissiveIntensity: 0.9,
-        roughness: 0.2,
-        metalness: 0.5
-      })
-    );
-    this.inner = new THREE.Mesh(
-      new THREE.BoxGeometry(0.44, 0.44, 1.02),
-      new THREE.MeshBasicMaterial({ color: 0x04080c })
-    );
-    this.wire = new THREE.LineSegments(
-      new THREE.EdgesGeometry(boxGeom),
-      new THREE.LineBasicMaterial({ color: 0xffffff })
-    );
     this.light = new THREE.PointLight(CYAN, 0, 16);
     this.light.position.set(0, 0.5, 1.8);
     this.shield = new THREE.Mesh(
@@ -157,8 +135,7 @@ export class HeroVisual {
       })
     );
     this.shield.visible = false;
-    this.group.add(this.box, this.inner, this.wire, this.light, this.shield);
-    this.group.add(this.facet);
+    this.group.add(this.photon, this.light, this.shield);
     scene.add(this.group);
 
     // Ch II Parallel Bus ground-rail contact anchor directly under hero (locks Z-depth visually!)
@@ -234,7 +211,7 @@ export class HeroVisual {
     scene.add(this.bowShock);
 
     // 5 Doppler-shifted Chromatic Afterimage Ghosts (blueshifted white-cyan -> violet -> redshifted crimson tail)
-    const ghostGeom = new THREE.BoxGeometry(0.96, 0.96, 0.96);
+    const ghostGeom = new THREE.RingGeometry(0.24, 0.39, 32);
     for (let i = 0; i < DOPPLER_COLORS.length; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: DOPPLER_COLORS[i],
@@ -251,14 +228,13 @@ export class HeroVisual {
     }
   }
 
-  /** Adopt a skin: hero light and particle-box colours. */
+  /** Adopt the light and wave colors of this era. */
   public applyTheme(theme: EraTheme): void {
     this.theme = theme;
     const lights = theme.lights;
     this.light.intensity = lights.hero;
     this.lightBase = this.light.intensity;
     this.light.color.setHex(lights.heroColor);
-    this.style();
   }
 
   /** Reset transient Gargantua pull/escape/capture FX on restart or seek. */
@@ -269,10 +245,6 @@ export class HeroVisual {
     this.captureImploded = false;
     this.bowShock.visible = false;
     for (const g of this.dopplerGhosts) g.mesh.visible = false;
-    if (this.tintedBySingularity) {
-      this.tintedBySingularity = false;
-      this.style();
-    }
   }
 
   /** Chapter exit: extra hero-light intensity on top of the skin's (0 = back to normal). */
@@ -290,7 +262,7 @@ export class HeroVisual {
     this.ribbon.update(false, 0, 0, 0, 0, time, CYAN, GOLD, 0);
   }
 
-  /** Particle Square OR Uncollapsed Wave Ribbon. */
+  /** Localized photon or continuous wave. */
   public update(
     f: FrameContext,
     features: ChapterFeatures,
@@ -299,7 +271,6 @@ export class HeroVisual {
     singularity?: SingularityHeroState
   ): void {
     const { hero, time, dt, spectrum } = f;
-    this.facet.visible = f.visualEra === 0;
     const exitGone = exit.released;
     const hx = hero.x + 0.5;
     const hy = hero.y + 0.5;
@@ -316,7 +287,7 @@ export class HeroVisual {
       if (!this.captureActive) {
         this.captureActive = true;
         this.captureImploded = false;
-        // Start seamlessly from where the near-miss tug already pulled the cube!
+        // Start seamlessly from where the pull displaced the photon.
         const p2 = this.pullBlend * this.pullBlend;
         this.captureStart.set(hx + p2 * 0.35, hy + p2 * 0.85, hz - this.pullBlend * 0.25);
       }
@@ -340,16 +311,8 @@ export class HeroVisual {
         this.group.scale.set(sx, sy, Math.max(0.08, shrink));
 
         // Gravitational redshift: bright cyan -> molten amber -> deep crimson (#ff182c)
-        const mat = this.box.material as THREE.MeshStandardMaterial;
-        const wMat = this.wire.material as THREE.LineBasicMaterial;
-        this.tmpColorA.setHex(u < 0.4 ? 0x62f4ff : 0xff8c28);
-        this.tmpColorB.setHex(u < 0.4 ? 0xff8c28 : 0xff1628);
-        const ct = u < 0.4 ? u / 0.4 : (u - 0.4) / 0.6;
-        mat.color.copy(this.tmpColorA).lerp(this.tmpColorB, ct);
-        mat.emissive.copy(mat.color);
-        mat.emissiveIntensity = 1.2 + u * 1.1;
-        wMat.color.copy(mat.color);
-        this.tintedBySingularity = true;
+        const tint = this.tmpColorA.setHex(0x62f4ff).lerp(this.tmpColorB.setHex(0xff1628), u);
+        this.photon.update(5, this.reducedMotion ? 0 : time, tint.getHex());
 
         this.pullSparkTimer += dt;
         if (this.pullSparkTimer >= 0.022) {
@@ -476,37 +439,15 @@ export class HeroVisual {
     this.shield.visible = hero.shieldCharges > 0;
     if (this.shield.visible) this.shield.rotation.y = time * 2.2;
 
-    // Near-miss amber strain OR blazing incandescent white-cyan Relativistic Photon tint!
-    if (!busB && (pb > 0.02 || eb > 0.02)) {
-      const mat = this.box.material as THREE.MeshStandardMaterial;
-      const wMat = this.wire.material as THREE.LineBasicMaterial;
-      if (eb >= pb) {
-        this.tmpColorA.setHex(this.theme.hero.color);
-        this.tmpColorB.setHex(0xe8ffff);
-        mat.color.copy(this.tmpColorA).lerp(this.tmpColorB, eb);
-        this.tmpColorA.setHex(this.theme.hero.emissive);
-        this.tmpColorB.setHex(0x88f8ff);
-        mat.emissive.copy(this.tmpColorA).lerp(this.tmpColorB, eb);
-        mat.emissiveIntensity = this.theme.hero.emissiveIntensity + eb * 1.45;
-        wMat.color.setHex(0xffffff);
-        this.light.intensity = this.lightBase + eb * 4.0;
-      } else {
-        this.tmpColorA.setHex(this.theme.hero.color);
-        this.tmpColorB.setHex(0xffb454);
-        mat.color.copy(this.tmpColorA).lerp(this.tmpColorB, pb * 0.72);
-        this.tmpColorA.setHex(this.theme.hero.emissive);
-        this.tmpColorB.setHex(0xff6b28);
-        mat.emissive.copy(this.tmpColorA).lerp(this.tmpColorB, pb * 0.78);
-        mat.emissiveIntensity = this.theme.hero.emissiveIntensity + pb * 0.55;
-        wMat.color.copy(mat.color);
-        this.light.intensity = this.lightBase;
-      }
-      this.tintedBySingularity = true;
-    } else if (!busB && this.tintedBySingularity) {
-      this.tintedBySingularity = false;
-      this.style();
-      this.light.intensity = this.lightBase;
-    }
+    const tint = features.quantumPhase
+      ? hero.quantumPhase === 'retro' ? 0x44ff77 : CYAN
+      : busB && hero.busLayer === 'b' ? 0xc07aff : PHOTON_TINT[f.visualEra];
+    const color = this.tmpColorA.setHex(tint);
+    if (pb > eb) color.lerp(this.tmpColorB.setHex(0xff943b), pb);
+    else if (eb > 0) color.lerp(this.tmpColorB.setHex(0xeeffff), eb);
+    this.photon.update(f.visualEra, this.reducedMotion ? 0 : f.musicTime, color.getHex());
+    this.light.color.copy(color);
+    this.light.intensity = this.lightBase + eb * 4;
 
     // Near-miss gravitational suction sparks ripped straight off the hero into Gargantua's Event Horizon!
     if (pb > 0.14 && singularity && !exitGone) {
@@ -552,48 +493,12 @@ export class HeroVisual {
     // Ch II Parallel Bus visual cue: hero & floor contact anchor shift cleanly Gold (Trace A) <-> Electric Violet (Trace B)!
     if (busB) {
       const onB = hero.busLayer === 'b';
-      if (onB) {
-        const hMat = this.box.material as THREE.MeshStandardMaterial;
-        const hIn = this.inner.material as THREE.MeshBasicMaterial;
-        hMat.color.setHex(0xe4adff);
-        hMat.emissive.setHex(0x9b44ff);
-        hMat.emissiveIntensity = 0.72;
-        hIn.color.setHex(0x1e0e38);
-      } else {
-        // Bus A: the skin's own hero colours (in the Ch II skin these are the gold Trace A tint).
-        this.style();
-      }
-
       this.railGlow.position.set(hx, 0.06, hz);
       const railScale = Math.max(0.55, 1.0 - hero.y * 0.09);
       this.railGlow.scale.set(railScale, 1, railScale);
       const rMat = this.railGlow.material as THREE.MeshBasicMaterial;
       rMat.color.setHex(onB ? 0xe096ff : GOLD);
       rMat.opacity = onB ? 0.85 : 0.58;
-    }
-
-    // Ch VI Quantum Phase visual transformation: crisp 1974 P31 Phosphor Green <-> ∞ Cosmic Cyan-White!
-    if (!busB && features.quantumPhase && !(pb > 0.02 || eb > 0.02)) {
-      const mat = this.box.material as THREE.MeshStandardMaterial;
-      const inMat = this.inner.material as THREE.MeshBasicMaterial;
-      const wMat = this.wire.material as THREE.LineBasicMaterial;
-      if (hero.quantumPhase === 'retro') {
-        mat.color.setHex(0x44ff77);
-        mat.emissive.setHex(0x20cc52);
-        mat.emissiveIntensity = 1.2;
-        inMat.color.setHex(0x041a0b);
-        wMat.color.setHex(0xc8ffd8);
-        this.light.color.setHex(0x44ff77);
-        this.light.intensity = Math.max(this.lightBase, 3.8);
-      } else {
-        mat.color.setHex(0xffffff);
-        mat.emissive.setHex(0x70f8ff);
-        mat.emissiveIntensity = 1.45;
-        inMat.color.setHex(0x08162a);
-        wMat.color.setHex(0xffffff);
-        this.light.color.setHex(CYAN);
-        this.light.intensity = Math.max(this.lightBase, 4.2);
-      }
     }
 
     const wave = this.theme.wave;
@@ -619,22 +524,9 @@ export class HeroVisual {
     );
 
     this.trailTimer += dt;
-    if (!hero.waveForm && !exitGone && this.trailTimer >= 0.028) {
+    if (f.visualEra !== 1 && !hero.waveForm && !exitGone && this.trailTimer >= 0.028) {
       this.trailTimer = 0;
       this.particles.trail(visX - 0.5, visY - 0.05, visZ, f.visualEra);
     }
-  }
-
-  /** Hero particle-box colours of the current skin (also restored when the hero leaves bus B). */
-  private style(): void {
-    const h = this.theme.hero;
-    const mat = this.box.material as THREE.MeshStandardMaterial;
-    const inner = this.inner.material as THREE.MeshBasicMaterial;
-    const wire = this.wire.material as THREE.LineBasicMaterial;
-    mat.color.setHex(h.color);
-    mat.emissive.setHex(h.emissive);
-    mat.emissiveIntensity = h.emissiveIntensity;
-    inner.color.setHex(h.inner);
-    wire.color.setHex(h.wire);
   }
 }

@@ -28,6 +28,7 @@
   35.000 twin_jump y=-1.00
   36.000 jump y=0.00
   37.367 land y=0.00
+  37.900 trace_contact y=0.00
   41.000 twin_jump y=-1.00
   42.000 jump y=0.00
   43.367 land y=0.00

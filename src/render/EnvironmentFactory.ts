@@ -390,7 +390,7 @@ export class EnvironmentFactory {
 
     // Gameplay structures follow the chapter (bus B rail, Z-fold corridor guides); backdrops follow the skin.
     // Afterimage and QuantumRails supply their own tracks.
-    const slab = era !== 0 && era !== 6;
+    const slab = era !== 0 && era !== 6 && !features.quantumPhase;
     this.floorEdge.visible = !inCorridor3D && slab;
     this.floorMesh.visible = this.floorOverlay.visible = slab;
     this.ceilingEdge.visible = slab;

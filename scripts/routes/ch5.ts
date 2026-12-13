@@ -32,6 +32,7 @@ export const route: RouteStep[] = [
   { beat: 47.0, action: 'secondary', hold: 4.6 }, // ONE hold freezes both Orbital Bridges (48.4 & 50.0) as a staircase; release after running off Bridge 2
   { beat: 47.4, action: 'jump' }, // Jump onto frozen Bridge 1 (top y ~1.9)
   { beat: 49.1, action: 'jump' }, // Hop up onto frozen Bridge 2 (top y ~2.5), then run off its end past the carpet
+  { beat: 52.7, action: 'secondary', hold: 3.6 }, // the wave becomes solid while time is held
   { beat: 57.4, action: 'secondary', hold: 1.4 }, // Freeze the Cosmic Eye (58.5) fully dilated
   { beat: 57.8, action: 'jump' }, // Leap through the frozen pupil = invert_y portal -> 180° Horizon Roll on release + Qualia #3 (61.2)!
   { beat: 62.1, action: 'secondary', hold: 1.5 }, // Freeze wide ceiling Veil Shutter (63.2) open & glide straight through

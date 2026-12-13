@@ -5,6 +5,7 @@
  * All lines live in two pooled LineSegments (opaque + faint) whose vertex buffers are rewritten each frame;
  * nothing is allocated per frame besides the small Aabb objects the helpers return.
  */
+import { lightSurface, lightIsSolid } from '../core/persistence';
 import * as THREE from 'three';
 import type { CompiledChapter, HeroState, LevelItem } from '../core/types';
 import { getItemY } from '../core/PhysicsEngine';
@@ -25,11 +26,12 @@ import {
   qualiaPickupBox,
   RELAY_REACH,
   solidBox,
-  spikeHitbox,
+  hazardHitbox,
   veilHitbox,
   veilShutterApertureBox
 } from '../core/hitboxes';
 import { CLOCK_BEAM_HALF_THICKNESS, getClockBeamSegment } from '../core/veil';
+import { bladeBox, tunnelSection } from '../core/quantumFlight';
 import { assertNever } from '../core/util';
 
 const C = {
@@ -221,11 +223,37 @@ export class HitboxOverlay {
       const place = (b: Aabb): Aabb => (twin ? twinToWorld(b) : b);
 
       switch (item.kind) {
+        case 'phase_blade':
+          B.box(bladeBox(item, hero.x), z, col(C.lethal));
+          break;
+        case 'gravity_well':
+          B.circle(item.x + item.w / 2, iy, item.w / 2 + 0.3, z, col(C.lethal));
+          break;
+        case 'gravity_eye':
+          B.seg(item.x, yLo, item.x, iy - item.h / 2, z, col(C.lethal));
+          B.seg(item.x, iy + item.h / 2, item.x, yHi, z, col(C.lethal));
+          break;
+        case 'phase_tunnel': {
+          const scale = chapter.meta.bpm / (60 * chapter.meta.baseSpeed);
+          const x = hero.x + 0.5;
+          const channel = tunnelSection(x * scale, item.realityMask === 'retro');
+          B.seg(x, channel.low, x, channel.high, z, col(C.solid));
+          break;
+        }
+        case 'light_bridge':
+          if (lightIsSolid(item, hero)) {
+            for (let i = 0; i < 48; i++) {
+              const u = i / 48, v = (i + 1) / 48;
+              B.seg(item.x + u * item.w, lightSurface(item, hero.lightTrace, u),
+                item.x + v * item.w, lightSurface(item, hero.lightTrace, v), z, col(C.solid));
+            }
+          }
+          break;
         case 'substrate':
           B.box(place(solidBox(item, iy)), z, col(C.solid));
           break;
         case 'hazard':
-          B.box(place(spikeHitbox(item, iy)), z, col(C.lethal));
+          B.box(place(hazardHitbox(item, iy, hero.x, musicTime)), z, col(C.lethal));
           break;
         case 'veil_beam':
         case 'veil_pillar':

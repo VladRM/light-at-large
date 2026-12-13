@@ -44,6 +44,7 @@ export interface BuiltItem {
   solidMat?: SolidMat;
   /** Chapter 0 beveled glass, lit by the nearest voice. */
   glass?: THREE.ShaderMaterial;
+  field?: THREE.ShaderMaterial;
   iris?: RetinaAperture;
   singularity?: VeilSingularity;
   cue?: CueFx;
@@ -81,6 +82,7 @@ export interface ItemVisual extends BuiltItem {
 /** Everything a kind's `build` may read, fixed for the whole chapter build. */
 export interface ItemBuildContext {
   /** The visual skin (may differ from the chapter's own era). */
+  readonly beatWidth: number;
   readonly era: EraId;
   readonly palette: EraPalette;
   readonly tex: EraTextureSet;

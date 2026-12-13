@@ -1,4 +1,7 @@
+import { Photon, PHOTON_TINT } from './Photon';
 import * as THREE from 'three';
+import { CathedralBloom } from './CathedralBloom';
+import type { HeroState } from '../core/types';
 
 const CORE_VERTEX = /* glsl */ `
 varying vec2 vUv;
@@ -104,6 +107,8 @@ function smooth01(t: number): number {
  */
 export class OriginCathedral {
   public readonly group = new THREE.Group();
+  private forms = [1, 2, 3, 4, 5, 6].map(() => new Photon());
+  private bloom = new CathedralBloom();
   private coreMat: THREE.ShaderMaterial;
   private rings: THREE.Group[] = [];
   private ringMats: THREE.MeshBasicMaterial[] = [];
@@ -113,6 +118,7 @@ export class OriginCathedral {
 
   constructor() {
     this.group.visible = false;
+    this.group.add(this.bloom.group, ...this.forms);
 
     // 1. Custom-GLSL Origin Singularity Mandala Core (28u x 28u)
     this.coreMat = new THREE.ShaderMaterial({
@@ -261,7 +267,7 @@ export class OriginCathedral {
   }
 
   /**
-   * Per-frame update during Ch VI approach (beat 86..107.2) and the live Finale Sequence!
+   * Per-frame update during Ch VI approach (beat 115 onward) and the live Finale Sequence!
    * @param finaleAlign 0..1 harmonic alignment & shockwave boost (Stage 1)
    * @param finaleImplode 0..1 violent Reverse Big Bang collapse into pinpoint (Stage 2)
    * @param finaleBlast 0..1 momentary outward shockwave push right at alignment lock
@@ -273,25 +279,49 @@ export class OriginCathedral {
     bass: number,
     finaleAlign = 0,
     finaleImplode = 0,
-    finaleBlast = 0
+    finaleBlast = 0,
+    hero?: Readonly<HeroState>,
+    finale = 0,
+    reduced = false
   ): void {
     if (!visible) {
       this.group.visible = false;
       return;
     }
 
-    // Smooth majestic rise out of deep space across beats 91..102 so there's zero pop-in!
-    const reveal = finaleAlign > 0 || finaleImplode > 0 ? 1 : smooth01((beat - 91.0) / 11.0);
+    // Smooth majestic rise out of deep space across beats 115..121 so there's zero pop-in!
+    const reveal = finaleAlign > 0 || finaleImplode > 0 ? 1 : smooth01((beat - 115) / 6);
     if (reveal <= 0.005) {
       this.group.visible = false;
       return;
     }
     this.group.visible = true;
-    this.group.position.set(this.basePos.x, this.basePos.y - (1 - reveal) * 4.5, this.basePos.z);
+    // The distant window travels out of the sky into the physical exit plane.
+    const distance = Math.max(0, this.basePos.x - (hero?.x ?? this.basePos.x) - 6);
+    this.group.position.set(
+      this.basePos.x - 0.75 * distance,
+      this.basePos.y + 0.095 * distance,
+      this.basePos.z - 0.73 * distance
+    );
+    if (hero) this.bloom.update(hero, time, beat, finale, reduced);
+    // Six incarnations retrace their orbits just before the glass bursts.
+    const arrival = smooth01((beat - 130) / 4);
+    const home = smooth01((finale - 0.065) / 0.109);
+    this.forms.forEach((form, i) => {
+      form.visible = arrival > 0 && home < 1;
+      if (!form.visible) return;
+      const era = (i + 1) as 1 | 2 | 3 | 4 | 5 | 6;
+      const angle = i * Math.PI / 3 + (reduced ? 0 : time * 0.9 + home * 2.4);
+      const radius = (reduced ? 5 : 8 - 3 * arrival) * (1 - home);
+      form.position.set(radius * Math.cos(angle), radius * Math.sin(angle), 1.65);
+      form.scale.setScalar(arrival * (1 - home) * 1.36);
+      form.update(era, reduced ? 0 : time, PHOTON_TINT[era], 0.55 + 0.45 * finaleAlign);
+    });
+    const intact = 1 - smooth01((finale - 0.18) / 0.086);
 
     this.coreMat.uniforms.uTime.value = time;
     this.coreMat.uniforms.uBass.value = bass;
-    this.coreMat.uniforms.uReveal.value = reveal;
+    this.coreMat.uniforms.uReveal.value = reveal * intact * (0.32 + 0.41 * finaleAlign);
     this.coreMat.uniforms.uAlign.value = finaleAlign;
     this.coreMat.uniforms.uImplode.value = finaleImplode;
 
@@ -326,7 +356,7 @@ export class OriginCathedral {
     }
 
     // Ring opacity ramps smoothly with reveal and flares incandescently on alignment
-    const opBoost = 1 + finaleAlign * 0.45 + finaleBlast * 0.5;
+    const opBoost = intact * (0.25 + 0.16 * finaleAlign + finaleBlast * 0.2);
     for (let i = 0; i < this.ringMats.length; i++) {
       this.ringMats[i].opacity = Math.min(1, this.ringBaseOp[i] * reveal * opBoost * (1 - finaleImplode * 0.35));
     }
@@ -346,7 +376,7 @@ export class OriginCathedral {
       s.mesh.rotation.z = ang + finaleImplode * 0.65;
       const stretch = s.length * (1 + finaleAlign * 1.4 + finaleImplode * 3.2) * Math.max(0.08, collapseScale);
       s.mesh.scale.set(stretch, 1 + finaleAlign * 0.5, 1);
-      s.mat.opacity = reveal * (0.45 + finaleAlign * 0.45) * (1 - Math.pow(finaleImplode, 3.0));
+      s.mat.opacity = reveal * intact * (0.13 + finaleAlign * 0.18) * (1 - Math.pow(finaleImplode, 3.0));
     }
   }
 }

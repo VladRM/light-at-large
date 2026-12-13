@@ -116,6 +116,9 @@ export class EventFx {
           }
           break;
         }
+        case 'trace_contact':
+          pulses.spawnWave(ev.x + 0.5, ev.y, z, theme.palette.accent, 'ripple', 0.34, 0.12, 1.65, 0.66);
+          break;
         case 'land':
         case 'capacitor':
           // No render FX (audio / HUD only).

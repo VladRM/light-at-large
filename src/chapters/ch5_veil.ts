@@ -204,7 +204,10 @@ export function buildChapter5(): CompiledChapter {
       // Bridge 2 (50.0 – 51.4): same phase, a step higher (top peaks at y = 2.5) -> hop up from Bridge 1, run off the end.
       b.orbitalBridge(50.0, 0.2, 7.5, { ampY: 1.65, periodBeats: 6, phaseBeats: 47.0 });
 
-      // Breathing room (51.4 – 57.4): no obstacles after the last bridge — land, read the Eye, ready SHIFT.
+      // Release to recharge after the orbit, then crystallize the recorded wave.
+      b.hint(51.35, 'RELEASE · HOLD SHIFT AGAIN TO FREEZE YOUR WAVE');
+      b.lightBridge(52.95, 56.75, 37, 41.5, { gain: 0.32, lift: 1.3, freeze: true });
+      b.veilBeam(53.8, 0, 11.6, 0.9);
 
       // The Cosmic Eye IS the portal (beat 58.5): Ch IV's breathing pupil returns, driven by veilTime, and a lens
       // inverts the image on the retina — passing through the pupil applies invert_y and starts the 180° Horizon

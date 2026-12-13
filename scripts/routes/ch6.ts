@@ -1,28 +1,29 @@
+import { FALL_CUES } from '../../src/core/quantumFlight';
 import type { RouteStep } from './types';
 
 /**
- * Chapter VI reference route for `npm run sim -- 6` — completes MIND AT LARGE (115 beats) with all 3 qualia.
+ * Chapter VI reference route for `npm run sim -- 6` — completes MIND AT LARGE (139 beats) with all 3 qualia.
  * Pure 2-button mastery: Space (jump / synapse / wave) + Shift taps ('secondary', Quantum Phase — and
  * Quantum Gravity flip inside Phase 6.3!). Starts in ∞ Cosmic (Cyan).
  */
 export const route: RouteStep[] = [
   // ---- 6.1 TWO SIDES OF ONE LIGHT (starts in Cosmic) ----
   { beat: 6.1, action: 'jump' }, // over solid dual-reality double spike at 6.8 (1974 spikes at 4.4 are ghost lines!)
-  { beat: 8.2, action: 'secondary' }, // phase Cosmic -> Retro: Cosmic construct at 9.6 turns to mist
+  { beat: 8.2, action: 'secondary' }, // phase Cosmic -> Retro: Cosmic blade at 9.6 turns to mist
   { beat: 9.2, action: 'jump' }, // leap through mist -> Qualia #1 (10.0, y 2.3); Cosmic spikes at 12.6 are mist
   { beat: 14.6, action: 'jump' }, // onto 1974 Sky-Bridge (15.4, top 2.0)
   { beat: 16.4, action: 'jump' }, // leap off 1974 Sky-Bridge toward mid-air Cosmic Relay
-  { beat: 17.0, action: 'secondary' }, // mid-air phase Retro -> Cosmic: materializes Cosmic Relay (17.9) & melts 1974 wall (19.2)!
-  { beat: 17.8, action: 'jump' }, // link mid-air Cosmic Synapse Relay -> soar onto Cosmic Sky-Platform (20.1)!
+  { beat: 17.0, action: 'secondary' }, // mid-air phase Retro -> Cosmic: clears the second blade and lights the relay
+  { beat: 17.8, action: 'jump' }, // link mid-air Cosmic Synapse Relay -> soar onto Cosmic Sky-Platform (19.4)!
   { beat: 23.4, action: 'secondary' }, // phase Cosmic -> Retro: slice straight through spinning Cosmic Clock-Hand (25.0)!
 
   // ---- 6.2 THE PRISM OF MEMORY (currently Retro) ----
-  // 6.2a: 1987 Sloped Wave + Bobbing Interference Core
+  // 6.2a: Interlocking wave tunnels
   { beat: 28.3, action: 'jump' }, // through elevated Double-Slit at 29.0 -> Wave Form
   { beat: 30.6, action: 'jump', hold: 0.7 }, // glide cleanly through lower wave channel (31.6)
-  { beat: 33.0, action: 'secondary' }, // phase Retro -> Cosmic: 1974 full wall at 34.2 melts
-  { beat: 34.3, action: 'jump', hold: 1.55 }, // crest cleanly above bobbing core (35.8) into high channel -> Qualia #2 (38.0)!
-  { beat: 38.4, action: 'secondary' }, // phase Cosmic -> Retro: Cosmic full wall at 39.6 melts
+  { beat: 33.0, action: 'secondary' }, // phase Retro -> Cosmic: take the cyan strand at the first overlap
+  { beat: 34.3, action: 'jump', hold: 1.55 }, // rise through the high channel -> Qualia #2 (38.0)!
+  { beat: 38.4, action: 'secondary' }, // phase Cosmic -> Retro: return to green at the second overlap
   { beat: 40.8, action: 'jump', hold: 0.7 }, // stay centered entering mirror_sync (42.2) in Wave Form!
 
   // 6.2b: 2024 Quantum Mirrored Wave Duet + Breathing Retinal Eye (currently Retro, Wave Form)
@@ -38,22 +39,28 @@ export const route: RouteStep[] = [
   { beat: 59.7, action: 'jump' }, // onto Observer Bridge 2 (60.9)
   { beat: 60.8, action: 'secondary' }, // mid-air phase Retro -> Cosmic: spinning 1974 Clock-Hand (62.1) melts!
   { beat: 62.1, action: 'jump' }, // hop onto Observer Bridge 3 (63.5)
-  { beat: 63.5, action: 'secondary' }, // phase Cosmic -> Retro: Cosmic wall on Bridge 3 (64.7) melts!
+  { beat: 63.5, action: 'secondary' }, // phase Cosmic -> Retro: switch between the blades above Bridge 3
 
-  // ---- 6.3 SYMPHONY OF ALL AGES — QUANTUM GRAVITY SUPERPOSITION (currently Retro) ----
-  { beat: 68.8, action: 'jump' }, // through elevated quantum_gravity_on (69.5): 1974 = Floor ↓, ∞ Cosmic = Ceiling ↑!
-  { beat: 72.0, action: 'secondary' }, // SHIFT Retro -> Cosmic: launch UPWARD to ∞ Cosmic Ceiling past 1974 wall (73.6)!
-  { beat: 76.7, action: 'jump' }, // inverted ceiling hop over ceiling double spike (77.4)
-  { beat: 79.2, action: 'secondary' }, // SHIFT Cosmic -> Retro: drop DOWNWARD to 1974 Floor past Cosmic ceiling wall (80.6)!
-  { beat: 83.2, action: 'secondary' }, // SHIFT Retro -> Cosmic: launch UPWARD through green blade (84.2) -> Qualia #3 (85.2)!
-  { beat: 87.2, action: 'secondary' }, // SHIFT Cosmic -> Retro: drop DOWNWARD to 1974 Floor past Cosmic ceiling spikes (88.6)!
-  { beat: 91.7, action: 'jump' }, // through elevated quantum_gravity_off (92.4)
+  // Möbius crossing, ceiling hops and the launch into open space.
+  { beat: 68.8, action: 'jump' },
+  { beat: 72, action: 'secondary' },
+  { beat: 75.4, action: 'jump' },
+  { beat: 78.7, action: 'secondary' },
+  { beat: 81.55, action: 'jump' },
+  { beat: 82.3, action: 'secondary' },
+  { beat: 85.4, action: 'jump' },
+  { beat: 88.5, action: 'secondary' },
+
+  // Freefall: gravity changes sign without touching a surface.
+  ...FALL_CUES.map(([beat]) => ({ beat, action: 'secondary' as const })),
+  { beat: 112.5, action: 'jump' },
+  { beat: 115.7, action: 'jump' },
 
   // ---- 6.4 THE PINHOLE WAS ALWAYS OPEN — OVERCLOCK CATHEDRAL SPRINT (currently Retro) ----
-  { beat: 94.5, action: 'jump' }, // through elevated Overclock gate (95.2, 1.24x speed!)
-  { beat: 99.1, action: 'jump' }, // link 1974 Green Relay 1 (100.4) after High Capacitor sky-launch (98.4)
-  { beat: 99.8, action: 'secondary' }, // mid-air SHIFT Retro -> Cosmic: materialize Cosmic Cyan Relay 2 (102.2)!
-  { beat: 100.6, action: 'jump' }, // link Cosmic Cyan Relay 2 -> soar onto elevated Starlight Runway (104.4)!
-  { beat: 105.4, action: 'secondary' }, // final triumphant SHIFT Cosmic -> Retro: final spinning blade & curtain (109.8/110.6) dissolve!
-  { beat: 110.4, action: 'jump' } // leap straight into the 42u Origin Aperture (115.0) -> THE OBSERVER WAKES UP!
+  { beat: 118.5, action: 'jump' }, // through elevated Overclock gate (119.2, 1.24x speed!)
+  { beat: 123.1, action: 'jump' }, // link 1974 Green Relay 1 (124.4) after High Capacitor sky-launch (122.4)
+  { beat: 123.8, action: 'secondary' }, // mid-air SHIFT Retro -> Cosmic: materialize Cosmic Cyan Relay 2 (126.2)!
+  { beat: 124.6, action: 'jump' }, // link Cosmic Cyan Relay 2 -> soar onto elevated Starlight Runway (128.4)!
+  { beat: 129.4, action: 'secondary' }, // final triumphant SHIFT Cosmic -> Retro: final clock hand & guillotine (133.8/134.6) dissolve!
+  { beat: 134.4, action: 'jump' } // leap straight into the 42u Origin Aperture (139.0) -> THE OBSERVER WAKES UP!
 ];

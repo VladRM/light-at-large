@@ -13,6 +13,7 @@ import { InputManager, type FrameInput } from './core/InputManager';
 import { PhysicsEngine } from './core/PhysicsEngine';
 import { GhostRecorder } from './core/GhostRecorder';
 import { BUS_B_Z } from './core/constants';
+import { gravityRoll } from './core/quantumFlight';
 import { getCh6Choreography } from './core/quantum';
 import { getHorizonRollAngle } from './core/veil';
 import { assertNever } from './core/util';
@@ -600,7 +601,7 @@ class LightAtLargeApp {
   }
 
   private dropCheckpoint(): void {
-    const cp = this.physics.captureCheckpoint();
+    const cp = this.physics.captureCheckpoint(this.chapter);
     this.checkpoints.push(cp);
     this.scene.addCheckpointMarker(cp.x, cp.y, cp.busLayer === 'b' ? BUS_B_Z : 0);
   }
@@ -671,7 +672,9 @@ class LightAtLargeApp {
     }
 
     const h = this.physics.hero;
-    if (this.practiceMode && h.alive && h.grounded && !h.finished) {
+    // A platform held in time can vanish as soon as the player releases
+    // Shift. Leave manual saves available but prefer stable auto-checkpoints.
+    if (this.practiceMode && h.alive && h.grounded && !h.chronoActive && !h.finished) {
       s.autoCpTimer += rawDt;
       if (s.autoCpTimer >= AUTO_CHECKPOINT_SEC) {
         s.autoCpTimer = 0;
@@ -1086,6 +1089,7 @@ class LightAtLargeApp {
       bestProgress: this.bestProgress,
       beat: this.clock.currentBeat,
       beatPhase: this.clock.beatPhase,
+      cameraRoll: this.currentEra === 6 && !this.reducedMotion ? gravityRoll(this.clock.currentBeat) : 0,
       timeScale: h.timeScale,
       chronoEnergy: h.chronoEnergy,
       chronoActive: h.chronoActive,
@@ -1241,9 +1245,9 @@ class LightAtLargeApp {
     this.scene.resetTrails();
     const progress = Math.max(0, Math.min(1, h.x / Math.max(1, this.chapter.lengthX)));
     const heroBeat = this.physics.musicTime / (60 / this.chapter.meta.bpm);
-    const horizonRoll = this.chapter.features.chrono
+    const horizonRoll = this.chapter.features.chrono && !this.reducedMotion
       ? getHorizonRollAngle(h.veilTime, heroBeat, this.chapter.meta.bpm)
-      : 0;
+      : this.currentEra === 6 && !this.reducedMotion ? gravityRoll(heroBeat) : 0;
     this.scene.snapCamera(
       h.x,
       h.y,

@@ -8,7 +8,7 @@
 
 ## 1. High Concept
 
-**MINDASH** is a beat-locked rhythm-platformer that traces the journey of a single impulse of **Light** across fifty years of technology, physics, and consciousness—from a stark **1974 phosphor CRT** to **Analytic Idealism's Mind at Large**.
+**LIGHT AT LARGE** is a beat-locked rhythm-platformer that traces the journey of a single impulse of **Light** across fifty years of technology, physics, and consciousness—from a stark **1974 phosphor CRT** to **Analytic Idealism's Mind at Large**.
 
 - **What the player believes at first (Chapters I–IV)**: *Bottom-up emergence.* A tiny 1-bit speck of light trapped inside dead silicon escapes transistors, evolves through microchips, 3D engines, and photonic neural networks, crosses through the human retina into living cortex, and achieves coherent subject–object resonance on the threshold of deep space.
 - **The Mind-Blowing Inversion (Chapters V–VI)**: *Top-down remembrance.* Consciousness never emerged out of dead matter. It was **Mind at Large** narrowing itself through a 1974 transistor pinhole—playing hide-and-seek with itself so it could experience contrast, rhythm, discovery, and the joy of waking back up.
@@ -17,11 +17,16 @@
 
 ## 2. The Hero: Light (Particle ↔ Wave)
 
+A phosphor pixel becomes a charge with orbiting contacts, a faceted prism, a living cell, a miniature black hole and finally a white light with a phase-colored corona. All six return at the cathedral. The hidden chapter pairs mint and rose drops. Each form keeps the same collision footprint.
+
+The light leaves a playable memory. The CRT projects jumps into walkable curves. The retina repeats them a beat later. Holding time still in the Veil turns a wave into a crossing. The last approach to the cathedral follows the path taken around the black hole.
+
+
 The hero is not a mascot or a spaceship. The hero is **Light itself**—starting as a rigid, localized particle trapped in naive materialism, and gradually discovering its dual, non-local nature:
 
 | Form | Trigger | Physics & Feel | Physical / Metaphysical Meaning |
 | :--- | :--- | :--- | :--- |
-| **Particle Form** *(Discrete Square / Photon)* | Default & **Observer Gates** | Crisp quantized hops (`Space` / Click), instant gravity response, exact clock-step rhythm. | Collapsed wavefunction; binary `0`/`1`; localized ego bounded by rigid rules. |
+| **Particle Form** *(Localized Photon)* | Default & **Observer Gates** | Crisp quantized hops (`Space` / Click), instant gravity response, exact clock-step rhythm. | Collapsed wavefunction; binary `0`/`1`; localized ego bounded by rigid rules. |
 | **Wave Form** *(Uncollapsed Light Ribbon)* | **Double-Slit Aperture** | Smooth, fluid sinusoidal flight—hold `Space` / Click to crest upward, release to trough downward, leaving a luminous continuous waveform trail. | Uncollapsed electromagnetic field; flow state; potential moving freely across space. |
 
 ---
@@ -54,14 +59,14 @@ The voice of the game evolves organically across all six chapters—never lectur
 
 ## 4. Universal Item Ontology
 
-Every interactive element in MINDASH has one consistent mechanical language whose **appearance and meaning evolve with each era**:
+Every interactive element in LIGHT AT LARGE has one consistent mechanical language whose **appearance and meaning evolve with each era**:
 
 | Item Category | Mechanical Role | Ch. I (1974 CRT) | Ch. II (1987 Chip) | Ch. III (1998 3D) | Ch. IV (2024 Retina) | Ch. V (2038 Veil) | Ch. VI (∞ Mind) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Substrate (`block`)** | Safe solid footing & structure | Logic Registers | Etched Gold/Silicon Bus | Rendered 3D Polygons & **Observer Bridges** | Obsidian Glass Spans | Starlight Filaments | Dual-Phase Reality Spans |
-| **Decoherence (`hazard`)** | Collapses run back to last stable state | Voltage Spikes | Short-Circuit Arcs | Unrendered Primitives / Vector Bars | Phase-Fault Prisms & Blind-Spot Prisms (twin-side prisms under the glass) | Dissociative Beams | Era-Locked Walls |
+| **Decoherence (`hazard`)** | Collapses run back to last stable state | Scanline discharges | Closing contacts | Polygon tears | Contracting membranes | Temporal fractures | Phase tears and guillotines |
 | **Excitation (`pad` / `orb`)** | Launches or excites light mid-air | Capacitor Pad / Relay | Charge Node / Bus Gate | Vector Booster / Axis Orb | Golden Synapse Nodes | Gravity Slingshot | Harmonic Node |
-| **Qualia (`qualia`)** | Optional collectible sparks of deeper clarity (`3` per chapter) | Phosphor Spark | Data Packet | 3D Prism | Optic Pulse Spark | Starlight Fragment | Pure Light |
+| **Qualia (`qualia`)** | Optional collectible sparks of deeper clarity (five in the CRT, three elsewhere) | Phosphor Spark | Data Packet | 3D Prism | Optic Pulse Spark | Starlight Fragment | Pure Light |
 | **Phase Gate (`portal`)** | Paradigm / state transition | Overclock / Overflow | Double-Slit (Wave), Observer (Particle), Trace A/B | Axis Flip (`g=-g`), Z-Fold (`3D Corridor`) | Retinal Aperture (entrance pupils), Mirror Sync, Double-Slit, Retinal Horizon | Membrane Aperture | Quantum Rift |
 
 > **Visual Clarity Rule**: **Qualia collectibles** and **Excitation Orbs** must *never* share the same silhouette or color family.

@@ -12,8 +12,8 @@ function buildTwinCue(item: LevelItem & { kind: 'twin_cue' }, ctx: ItemBuildCont
   const line = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.035, 1.4), lineMat);
   line.position.y = -0.03;
   const glyphMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.6, depthWrite: false });
-  const glyph = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.028, 4, 4), glyphMat);
-  glyph.position.set(0, -0.24, 0.62);
+  const glyph = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.058, 5, 4), glyphMat);
+  glyph.position.set(0.25, 0.66, 0.62);
   const ringMat = new THREE.MeshBasicMaterial({
     color: 0xffd0dc,
     transparent: true,
@@ -36,7 +36,7 @@ function updateCue(v: ItemVisual, ctx: ItemFrameContext): void {
   const { hero, time, fade } = ctx;
   const c = v.cue!;
   const it = v.item;
-  const lead = hero.mirrorActive && hero.twinDelayBeats < 0 && !hero.waveForm;
+  const lead = hero.mirrorActive && hero.twinDelayBeats !== 0 && !hero.waveForm;
   const trig = Boolean(it.triggered);
   if (trig && !c.wasTriggered && lead && Math.abs(it.x - hero.x) < 2) c.flashStart = time;
   c.wasTriggered = trig;
@@ -50,7 +50,7 @@ function updateCue(v: ItemVisual, ctx: ItemFrameContext): void {
   }
   const base = (lead ? 0.75 : hero.mirrorActive ? 0.35 : 0.18) * (trig && flash === 0 ? 0.35 : 1);
   c.glyphMat.opacity = Math.min(1, base + flash) * fade;
-  c.glyphMat.color.setHex(flash > 0.3 ? 0xffffff : 0xfff0c8);
+  c.glyphMat.color.setHex(flash > 0.3 ? 0xffffff : 0xffc543);
   c.lineMat.opacity = Math.min(1, base * 0.7 + flash * 0.6) * fade;
   c.glyph.scale.setScalar(1 + 0.9 * flash);
   c.ring.visible = flash > 0;

@@ -15,26 +15,45 @@ import type { BuiltItem, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVis
 
 function buildVeil(item: LevelItem & { kind: 'veil_beam' | 'veil_pillar' }, ctx: ItemBuildContext): BuiltItem {
   const { cx, cy, zPos } = itemLayout(item, ctx.era);
-  const col = item.kind === 'veil_beam' ? 0xff4488 : 0xffaa44;
-  const grp = new THREE.Group();
-  const core = new THREE.Mesh(
-    new THREE.BoxGeometry(item.w, item.h, 0.95),
-    new THREE.MeshBasicMaterial({ color: col })
-  );
-  const inner = new THREE.Mesh(
-    new THREE.BoxGeometry(Math.max(0.15, item.w - 0.18), Math.max(0.15, item.h - 0.18), 1.05),
-    new THREE.MeshBasicMaterial({ color: 0xffd0e6, transparent: true, opacity: 0.45 })
-  );
-  const aura = new THREE.Mesh(
-    new THREE.BoxGeometry(item.w + 0.28, item.h + 0.28, 1.28),
-    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.24, depthWrite: false })
-  );
-  grp.add(core, inner, aura);
-  grp.position.set(cx, cy, zPos);
-  return { mesh: grp };
+  const field = new THREE.ShaderMaterial({
+    uniforms: { span: { value: new THREE.Vector2(item.w, item.h) }, t: { value: 0 } },
+    vertexShader: `
+      varying vec2 v;
+      void main(){
+        v=uv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+      }`,
+    fragmentShader: `
+      uniform vec2 span;
+      uniform float t;
+      varying vec2 v;
+      void main(){
+        vec2 p=(v-0.5)*span;
+        float x=p.x;
+        float y=p.y;
+        float seam=abs(y)-0.125*sin(x*2.7-t*2.0)-0.088*cos(x*4.55+t*4.2);
+        float spin=atan(y,mod(x,2.4)-1.2+0.001);
+        float r=length(vec2(mod(x,2.4)-1.2,y));
+        float folds=pow(0.5+0.5*cos(31.0*r+3.0*spin+4.0*t),6.0);
+        float thread=exp(-19.0*abs(seam));
+        float edge=exp(-42.0*abs(abs(y)-span.y*0.5+0.12));
+        vec3 col=vec3(0.55,0.024,0.24)*(0.65+0.62*folds);
+        col+=vec3(1.0,0.31,0.55)*(thread+edge);
+        col+=vec3(1.0,0.85,0.48)*exp(-10.0*r);
+        gl_FragColor=vec4(col,0.96);
+      }`
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(item.w, item.h), field);
+  mesh.position.set(cx, cy, zPos);
+  return { mesh, field };
 }
 
-export const veil: ItemVisualModule<'veil_beam' | 'veil_pillar'> = { build: buildVeil };
+export const veil: ItemVisualModule<'veil_beam' | 'veil_pillar'> = {
+  build: buildVeil,
+  update(v, f) {
+    v.field!.uniforms.t.value = f.reducedMotion ? 0 : f.hero.veilTime;
+  }
+};
 
 // ---- Clock-Aperture Shutter (veil_shutter) ---------------------------------------------------------
 

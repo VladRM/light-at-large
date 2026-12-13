@@ -78,7 +78,9 @@ export function buildChapter0(): CompiledChapter {
   b.phase('0.3', 'UNDERTOW', 38, 60, 'Trade places with the recorded light while its next phrase unfolds.', () => {
     b.transmit(38, 46, 'LIGHT', 'We traded skies.');
     b.transmit(46.5, 55.5, 'ECHO', 'From here, you look like my reflection.');
-    b.hint(37.4, 'STAY WITH MINT · THE RHYTHM CONTINUES');
+    b.hint(37.4, 'YOUR FIRST LEAP RETURNS · RIDE THE MINT ARC');
+    b.lightBridge(38, 41.55, 7.5, 10.1, { gain: 0.62, lift: 1.15 });
+    b.hazard(38.85, 0, 9);
     b.hint(48.5, 'JUMP OFF THE LAST STEP');
     b.hint(54, 'JUMP THROUGH GOLD TO MEET YOUR ECHO');
     phrase(25 + ECHO_BEATS, true);

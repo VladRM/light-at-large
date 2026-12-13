@@ -97,6 +97,7 @@ export function runSim(chapter: CompiledChapter, route: RouteStep[], opts: SimOp
         case 'gate':
         case 'iris_pass':
         case 'qualia':
+        case 'trace_contact':
         case 'phase_shift':
         case 'lane_switch':
         case 'chrono_enter':

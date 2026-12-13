@@ -65,20 +65,17 @@ export function buildChapter2(): CompiledChapter {
       spanOverHazards(7.9, 1.0, 3.2, 2);
       spanOverHazards(9.5, 1.8, 3.4, 2, { bobAmp: 0.2, bobFreq: 3.2, bobPhase: 0 });
 
-      // 3. Mid-Air Clock Relay vaults over a 3-resistor thermal trench onto a 5V drop-pad feeding the Capacitor
-      b.hazard(11.6, 0, 3);
-      b.relay(11.9, 2.2, 'excite');
-      b.substrate(13.1, 0, 2.8, 1.0);
-
-      // 4. Charge Capacitor launches off the clock onto an Elevated Data Register holding Qualia #1 (8-BIT DATA PACKET)
-      b.capacitor(14.5, 0, 'boost');
-      b.substrate(15.8, 2.0, 3.8, 0.65);
-      b.qualiaAtX(b.bx(15.8) + (3.8 - 1) / 2, 2.95);
-
-      // 5. Mid-Air Logic Relay bridges across a heated 3-resistor valley onto an elevated pre-gate register
-      b.hazard(18.6, 0, 3);
-      b.relay(19.0, 2.3, 'excite');
-      spanOverHazards(20.5, 1.2, 3.4, 2);
+      // A packet spreads into a wave, slips between the transistor banks and
+      // condenses again before the via. The longer chamber reprises this phrase.
+      b.hint(9.4, 'JUMP INTO THE SLIT · HOLD TO RISE, RELEASE TO FALL');
+      b.gate(11.9, 'double_slit', 1.2, 4.1, true);
+      b.substrate(13, 4, 3.5, 4.6, { visualStyle: 'interference_fringe' });
+      b.hint(13.45, 'HOLD TO SURF OVER THE HOT BUS');
+      b.substrate(15.5, 0, 4.2, 2.2, { visualStyle: 'interference_fringe' });
+      b.qualia(16.1, 6);
+      b.substrate(18.1, 4.2, 3.1, 4.4, { visualStyle: 'interference_fringe' });
+      b.hint(18, 'RISE THROUGH THE DETECTOR TO BECOME A PARTICLE');
+      b.gate(20.3, 'observer_gate', 1.2, 4.8, true);
     }
   );
 

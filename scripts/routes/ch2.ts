@@ -9,11 +9,9 @@ export const route: RouteStep[] = [
   // 2.1 CLOCKED LOGIC
   { beat: 3.5, action: 'jump', hold: 3 }, // hold: hop the 4.2 register, the 6.0 resistors, onto 7.9 …
   { beat: 8, action: 'jump' }, // … up to the bobbing 9.5 register
-  { beat: 11, action: 'jump', hold: 1.5 }, // relay vault over the 11.6 trench, hop off the 13.1 pad
-  // boost capacitor 14.5 → elevated register 15.8 → Qualia #1
-  { beat: 18, action: 'jump', hold: 1.5 }, // 19.0 relay over the 18.6 valley onto the pre-gate register
-
-  // 2.2 THE SILICON VIA (LAYER B)
+  { beat: 11, action: 'jump' },
+  { beat: 14.1, action: 'jump', hold: 1.5 },
+  { beat: 19.1, action: 'jump', hold: 0.9 },
   { beat: 22, action: 'jump', hold: 1.5 }, // through the elevated trace_b via (22.5), hop the 24.9 arcs
   { beat: 27, action: 'jump', hold: 1.5 }, // 27.6 relay onto the 28.9 register …
   { beat: 30, action: 'jump' }, // … Qualia #2 (hidden bus signal), on to the 30.8 span

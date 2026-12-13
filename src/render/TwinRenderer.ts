@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { afterimageFacet } from './Afterimage';
+import { Photon } from './Photon';
 import { twinMirrorY } from '../core/constants';
 import { twinModeColor } from './items/gate/portal';
 import { TETHER_FRAGMENT, TETHER_VERTEX } from './shaders/tether.glsl';
@@ -16,11 +16,9 @@ const TETHER_SEGS = 32;
 export class TwinRenderer {
   /** The twin's Wave Form ribbon (the chapter exit draws it in alongside the hero's). */
   public readonly ribbon: WaveRibbon;
-  private readonly facet = afterimageFacet(true);
+  private readonly photon = new Photon();
+  public reducedMotion = false;
   private group: THREE.Group;
-  private box: THREE.Mesh;
-  private core: THREE.Mesh;
-  private wire: THREE.LineSegments;
   private halo: THREE.Mesh;
   private tether: THREE.Mesh;
   private tetherMat: THREE.ShaderMaterial;
@@ -37,19 +35,6 @@ export class TwinRenderer {
   constructor(scene: THREE.Scene) {
     // Mirror Twin (Biological Cortex reflection across the obsidian glass in Ch IV)
     this.group = new THREE.Group();
-    const mirrorGeom = new THREE.BoxGeometry(0.96, 0.96, 0.96);
-    this.box = new THREE.Mesh(
-      mirrorGeom,
-      new THREE.MeshBasicMaterial({ color: 0xff70aa, transparent: true, opacity: 0.72 })
-    );
-    this.core = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.46, 1.0),
-      new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.85 })
-    );
-    this.wire = new THREE.LineSegments(
-      new THREE.EdgesGeometry(mirrorGeom),
-      new THREE.LineBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.85 })
-    );
     // Soft rose-gold aura: brightest in Lead mode (the twin is guiding you)
     this.halo = new THREE.Mesh(
       new THREE.CircleGeometry(1.05, 32),
@@ -62,9 +47,8 @@ export class TwinRenderer {
       })
     );
     this.halo.position.z = -0.55;
-    this.group.add(this.halo, this.box, this.core, this.wire);
+    this.group.add(this.halo, this.photon);
     this.group.visible = false;
-    this.group.add(this.facet);
     scene.add(this.group);
 
     // Echo Twin's Wave Form: a mirrored rose-gold ribbon under the glass keeps the duet visible in flight
@@ -164,7 +148,6 @@ export class TwinRenderer {
     const qTwinRetro = quantumChapter && hero.quantumPhase === 'cosmic';
     // Before the duet: the hero's own reflection across the glass (same box placement as a twin at height hero.y).
     const ty = active ? hero.mirrorY + 0.5 : twinMirrorY(hero.y) + 0.5;
-    this.facet.visible = f.visualEra === 0 && active;
     if (showBox) {
       this.group.position.set(hx, ty, hz);
       if (active) {
@@ -179,22 +162,11 @@ export class TwinRenderer {
         this.group.rotation.z = -hero.rotation;
         this.group.scale.set(hero.scaleX, hero.scaleY, 1);
       }
-      const boxMat = this.box.material as THREE.MeshBasicMaterial;
-      const coreMat = this.core.material as THREE.MeshBasicMaterial;
-      const wireMat = this.wire.material as THREE.LineBasicMaterial;
       const haloMat = this.halo.material as THREE.MeshBasicMaterial;
-      boxMat.opacity = active ? (lead ? 1.0 : 0.9) : 0.2;
-      boxMat.color.setHex(
-        qTwinRetro ? 0x44ff77 : qTwinCosmic ? 0x5ef2ff : this.facet.visible || (active && lead) ? 0xff9cc8 : 0xff70aa
-      );
-      coreMat.opacity = active ? 0.95 : 0.2;
-      coreMat.color.setHex(
-        qTwinRetro ? 0xd8ffe4 : qTwinCosmic ? 0xffffff : active && lead ? 0xffffff : 0xfff0c8
-      );
-      wireMat.opacity = active ? 0.92 : 0.25;
-      wireMat.color.setHex(qTwinRetro ? 0x99ffbb : qTwinCosmic ? 0xb8f8ff : 0xffd27a);
+      this.photon.update(f.visualEra, this.reducedMotion ? 0 : musicTime,
+        qTwinRetro ? 0x44ff77 : qTwinCosmic ? 0x5ef2ff : 0xff70a6, active ? 1 : 0.25);
       haloMat.color.setHex(qTwinRetro ? 0x44ff77 : qTwinCosmic ? 0x5ef2ff : 0xffb0c8);
-      haloMat.opacity = active && !this.facet.visible
+      haloMat.opacity = active && f.visualEra !== 0
         ? lead
           ? 0.26 + 0.2 * beatPulse
           : sync
