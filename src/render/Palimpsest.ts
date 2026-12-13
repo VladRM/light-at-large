@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PHRASES, RELEASE_WINDOW, SEALS, SHUTTERS, struck } from '../core/palimpsest';
+import { PHRASES, RELEASE_WINDOW, SEALS, SHUTTERS, struck, WHITE_PAGE } from '../core/palimpsest';
 import { traceHeight } from '../core/persistence';
 import type { FrameContext } from './types';
 import { Photon } from './Photon';
@@ -155,7 +155,7 @@ export class Palimpsest {
     const x = hero.x + 0.5;
     const stride = this.stride;
     const paper = 0.095 * hero.releasedPages;
-    this.paper = Math.max(smooth(beat, 113, 121),
+    this.paper = Math.max(smooth(beat, WHITE_PAGE.from, WHITE_PAGE.to),
       Math.min(paper, THREE.MathUtils.lerp(this.paper, paper, Math.min(1, f.dt * 3))));
     for (let i = 0; i < this.pages.length; i++) {
       const { page, script } = this.pages[i];

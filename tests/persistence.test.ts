@@ -41,7 +41,7 @@ describe('Persistence of Light', () => {
     expect(positions.getX(tip)).toBeCloseTo(hero.x + 0.5, 5);
   });
 
-  it.each([[1, 4], [1, 16.75], [1, 31.7], [5, 54.4], [6, 126.9], [0, 39.5], [7, 44], [7, 105.5]] as const)(
+  it.each([[1, 4], [1, 16.75], [1, 31.7], [5, 54.4], [6, 126.9], [0, 39.5], [7, 44], [7, 105.5], [7, 118]] as const)(
     'restores the recorded path and contacts in chapter %i at beat %s', (n, beat) => {
       const chapter = compileChapter(n);
       const engine = new PhysicsEngine();

@@ -1,5 +1,8 @@
 import { traceHeight } from './persistence';
 
+// The chapter's tempo lives here so the score (audio) and the layout share it.
+export const PALIMPSEST_BPM = 132;
+
 // Both the preview staff and the physical shutters read this score.
 // A high note is struck near the apex, a rest by keeping the page blank.
 export const PHRASES = [
@@ -11,8 +14,13 @@ export const PHRASES = [
 export const SHUTTERS = PHRASES.flatMap(p => p.notes.map(note => ({
   ...note, replayAt: note.at + p.replay - p.start, wall: note.at + p.replay - p.start + 0.9
 })));
-export const SEALS = [102, 108, 114] as const;
+// Five beats apart: each gold band (the RELEASE_WINDOW before a seal) is followed by a short gap.
+export const SEALS = [101, 106, 111] as const;
 export const RELEASE_WINDOW = 3.5;
+/** The last page: from here the sky turns to white paper and the floor fades out (music beats). */
+export const WHITE_PAGE = { from: 113, to: 123 } as const;
+/** The live pulse that replaces the released score runs until the jump into the white (music beats). */
+export const SCORE_END = 125;
 export const NOTE_HEIGHT = 1.55;
 
 export function hasMissedNote(samples: readonly number[], beat: number) {

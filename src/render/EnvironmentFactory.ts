@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ChapterFeatures, EraId } from '../core/types';
 import { BUS_B_Z, CORRIDOR_LANE_WIDTH, corridorLaneZ } from '../core/constants';
+import { WHITE_PAGE } from '../core/palimpsest';
 import { getCh6Choreography } from '../core/quantum';
 import type { SpectrumData } from '../audio/SynthEngine';
 import { getEraTextures } from './EraTextures';
@@ -430,7 +431,7 @@ export class EnvironmentFactory {
       const cap = features.quantumPhase ? 0.24 : 0.14;
       overlayOpacity = Math.max(0, Math.min(overlayOpacity, cap) - 0.12 * mirrorBlend);
     }
-    const page = era === 7 ? THREE.MathUtils.smoothstep(beat, 114, 121) : 0;
+    const page = era === 7 ? THREE.MathUtils.smoothstep(beat, WHITE_PAGE.from + 1, WHITE_PAGE.to) : 0;
     fMat.opacity *= 1 - page;
     oMat.opacity = overlayOpacity * (1 - page);
     if (page === 1) this.floorMesh.visible = this.floorOverlay.visible = this.floorEdge.visible = false;

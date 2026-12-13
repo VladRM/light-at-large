@@ -1,11 +1,13 @@
 import { TRACE_RATE } from '../core/persistence';
-import { PHRASES } from '../core/palimpsest';
+import { PALIMPSEST_BPM, PHRASES, SCORE_END, SEALS } from '../core/palimpsest';
 import type { HeroState, SimEvent } from '../core/types';
 import { midiToFreq } from './LeitmotifTracks';
 import { releaseVoice } from './voice';
 
 const STEPS_PER_BEAT = 4;
-const SECONDS_PER_BEAT = 0.5;
+const SECONDS_PER_BEAT = 60 / PALIMPSEST_BPM;
+/** Once the last page is released, a live pulse takes over; it builds from the last seal on. */
+const PULSE_START = SEALS[SEALS.length - 1];
 const MOTIF = [62, 65, 69, 72, 69, 65, 64, 57];
 const INVERTED_MOTIF = [74, 72, 69, 65, 69, 72, 74, 77];
 const CHORDS = [
@@ -165,8 +167,12 @@ export class PalimpsestScore {
     const bar = Math.floor(beat / 4);
     const inBar = step % 16;
     const chord = CHORDS[bar % CHORDS.length];
-    if (beat >= 118) {
-      if (beat === 120) this.piano.strike(time, 62, 0.11, this.musicBus);
+    if (beat >= SCORE_END) {
+      if (beat === SCORE_END + 1) this.piano.strike(time, 62, 0.11, this.musicBus);
+      return;
+    }
+    if (this.releasedPages >= 3) {
+      this.pulse(step, beat, time, chord);
       return;
     }
 
@@ -191,8 +197,11 @@ export class PalimpsestScore {
   playEvent(event: SimEvent, beat = this.lastBeat, releasedPages?: number): boolean {
     const time = this.ctx.currentTime;
     if (event.type === 'jump') {
-      const inScore = beat < 118 && this.releasedPages < 3;
-      this.piano.strike(time, inScore ? pitchAt(beat) : 50, inScore ? 0.24 : 0.06, this.sfxBus);
+      const inScore = beat < SCORE_END && this.releasedPages < 3;
+      // With every page gone, the live jumps carry the melody over the pulse, an octave up.
+      const present = beat < SCORE_END && this.releasedPages >= 3;
+      if (present) this.piano.strike(time, pitchAt(beat) + 12, 0.2, this.sfxBus, false, 0.12);
+      else this.piano.strike(time, inScore ? pitchAt(beat) : 50, inScore ? 0.24 : 0.06, this.sfxBus);
       return true;
     }
     if (event.type === 'trace_contact') {
@@ -208,6 +217,28 @@ export class PalimpsestScore {
       return true;
     }
     return event.type === 'chapter_complete' || (event.type === 'gate' && event.detail === 'chapter_aperture');
+  }
+
+  /**
+   * The present: a pulse on the chord tones that keeps subdividing toward the white page
+   * (quarters, eighths, a 3-3-2 figure, then sixteenths) and grows a little louder.
+   */
+  private pulse(step: number, beat: number, time: number, chord: readonly number[]): void {
+    const t = Math.max(0, beat - PULSE_START);
+    const span = SCORE_END - PULSE_START;
+    const inBar = step % 16;
+    const inEight = step % 8;
+    const on = t < span * 0.3 ? step % 4 === 0
+      : t < span * 0.58 ? step % 2 === 0
+        : t < span * 0.86 ? inEight === 0 || inEight === 3 || inEight === 6
+          : true;
+    if (!on) return;
+    const k = t / span;
+    const tones = [chord[1], chord[2], chord[3], chord[1] + 12, chord[2] + 12, chord[3] + 12];
+    const index = Math.floor(inBar / (k > 0.86 ? 1 : 2)) % tones.length;
+    const pitch = tones[index] + (k > 0.58 ? 12 : 0);
+    this.piano.strike(time, pitch, 0.05 + 0.08 * k, this.musicBus, false, index % 2 ? 0.22 : -0.22);
+    if (inBar === 0 && k > 0.3) this.piano.strike(time, chord[0], 0.08 + 0.08 * k, this.musicBus, false, -0.1);
   }
 
   private releaseTo(count: number): void {

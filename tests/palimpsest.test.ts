@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, CHAPTER_CATALOG, compileChapter } from '../src/chapters';
+import { SEALS } from '../src/core/palimpsest';
 import { runSim } from '../scripts/sim-core';
 import type { RouteStep } from '../scripts/routes/types';
 import { ROUTES } from './sim-harness';
@@ -38,10 +39,29 @@ describe('The Palimpsest', () => {
     expect(result.beat).toBeCloseTo(66.9, 1);
   });
 
-  it.each([100, 106, 112])('requires a separate release at beat %i', beat => {
-    const result = run(route.filter(s => s.beat !== beat));
+  it.each(SEALS.map((seal, i) => [i, seal] as const))('requires a separate release for seal %i at beat %f', (i, seal) => {
+    const release = route.filter(s => s.action === 'secondary')[i];
+    const result = run(route.filter(s => s !== release));
     expect(result.events.at(-1)?.ev.detail).toBe('sealed_page');
-    expect(result.beat).toBeCloseTo(beat + 2, 1);
+    expect(result.beat).toBeCloseTo(seal, 1);
+  });
+
+  it('speeds up only after the last page is released, and lasts 50 to 60 seconds', () => {
+    const result = run(route);
+    const lastRelease = result.events.filter(({ ev }) => ev.detail === 'release').at(-1)!;
+    const overclock = result.events.find(({ ev }) => ev.type === 'gate' && ev.detail === 'overclock')!;
+    expect(lastRelease.beat).toBeLessThan(overclock.beat);
+    expect(overclock.beat).toBeGreaterThan(SEALS[SEALS.length - 1]);
+    const seconds = result.beat * 60 / compileChapter(7).meta.bpm;
+    expect(seconds).toBeGreaterThanOrEqual(50);
+    expect(seconds).toBeLessThanOrEqual(60);
+  });
+
+  it('needs every jump of the final run', () => {
+    for (const step of route.filter(s => s.action === 'jump' && s.beat > SEALS[SEALS.length - 1])) {
+      const result = run(route.filter(s => s !== step));
+      expect(result.pass, 'Without the jump at beat ' + step.beat).toBe(false);
+    }
   });
 
   it.each([-0.15, 0.15])('allows each input to move by %f beats', delta => {

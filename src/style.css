@@ -575,7 +575,7 @@ body,
   }
 }
 
-/* ==================== OVERCLOCK: BANNER + BEAT-LIT BADGE (Chapters I & II, HudManager OVERCLOCK_ANNOUNCE) ==================== */
+/* ==================== OVERCLOCK: BANNER + BEAT-LIT BADGE (Chapters I, II and V, HudManager OVERCLOCK_ANNOUNCE) ==================== */
 /* A short banner high over the playfield (clear of the hero's lane), then it collapses up into the status strip. */
 .oc-announce {
   grid-area: 2 / 1;
@@ -780,6 +780,46 @@ body,
   color: #ffd24c;
 }
 
+/* V · 2030: a gold-ruled leaf of indigo glass, set in Cormorant small caps; it surfaces like ink on paper */
+#hud-root[data-era='7'] .oc-announce {
+  border-radius: 2px;
+  border: 1px solid #ffd399;
+  background: linear-gradient(130deg, rgba(37, 33, 58, 0.92), rgba(16, 14, 32, 0.92));
+  box-shadow: 0 0 0 3px rgba(16, 14, 32, 0.85), 0 0 0 4px rgba(255, 211, 153, 0.45), 0 0 28px rgba(236, 201, 148, 0.3);
+}
+
+#hud-root[data-era='7'] .oc-title {
+  font: 600 clamp(22px, 4.4vmin, 42px) / 1 var(--f-sc);
+  letter-spacing: 0.2em;
+  padding-left: 0.2em;
+  color: #ecc994;
+  text-shadow: 0 0 14px rgba(255, 211, 153, 0.45);
+}
+
+#hud-root[data-era='7'] .oc-title b {
+  color: #fff1d2;
+}
+
+#hud-root[data-era='7'] .oc-sub {
+  font: italic 500 clamp(13px, 2vmin, 17px) / 1.2 var(--f-serif);
+  letter-spacing: 0.12em;
+  color: #ede6f5;
+}
+
+#hud-root[data-era='7'] .oc-sub span:first-child {
+  font-style: normal;
+  color: #c6b8df;
+}
+
+#hud-root[data-era='7'] .oc-announce.in {
+  animation: oc-in-ink 0.5s ease-out both;
+}
+
+@keyframes oc-in-ink {
+  from { opacity: 0; transform: scale(1.08); filter: blur(6px) brightness(1.8); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
 /* The persistent badge: amber, chevron-led, lit on each downbeat (class .kick) and decaying between beats. */
 .status-badge.oc-badge {
   gap: 5px;
@@ -831,6 +871,17 @@ body,
   box-shadow: 2px 2px 0 #041014, 0 0 14px 2px rgba(255, 210, 76, 0.6);
 }
 
+#hud-root[data-era='7'] .status-badge.oc-badge {
+  border-color: #ffd399;
+  background: rgba(37, 33, 58, 0.9);
+  color: #fff1d2;
+}
+
+#hud-root[data-era='7'] .status-badge.oc-badge.kick {
+  background: rgba(70, 58, 84, 0.95);
+  box-shadow: 0 0 14px 2px rgba(255, 211, 153, 0.55);
+}
+
 @media (max-width: 720px) {
   .oc-announce {
     padding: 6px 12px 7px;
@@ -877,6 +928,11 @@ body,
   #hud-root[data-era='2'] .status-badge.oc-badge.kick {
     background: rgba(30, 22, 4, 0.92);
     box-shadow: 2px 2px 0 #041014;
+  }
+
+  #hud-root[data-era='7'] .status-badge.oc-badge.kick {
+    background: rgba(37, 33, 58, 0.9);
+    box-shadow: 0 0 8px rgba(255, 211, 153, 0.4);
   }
 }
 

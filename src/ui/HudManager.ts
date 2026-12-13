@@ -8,11 +8,13 @@ import { PassageScreen } from './PassageScreen';
 
 /**
  * Chapters whose Overclock gate gets the full announcement (a short centred banner, then a beat-lit badge). The wording
- * follows each chapter's telemetry voice. Chapter VIII (era 6) also has an Overclock gate; adding an entry here enables it.
+ * follows each chapter's telemetry voice. The Palimpsest (era 7) speeds up after its last page is released. Chapter VIII
+ * (era 6) also has an Overclock gate; adding an entry here enables it.
  */
 const OVERCLOCK_ANNOUNCE: Partial<Record<EraId, { source: string; line: string }>> = {
   1: { source: 'CRT_74', line: 'MASTER CLOCK LOCK LOST' },
-  2: { source: 'DIE_87', line: 'BUS SATURATED · TEMPO UP' }
+  2: { source: 'DIE_87', line: 'BUS SATURATED · TEMPO UP' },
+  7: { source: 'ARCHIVE', line: 'NO PAGES LEFT · NOTHING TO REPLAY' }
 };
 /** Banner timing in beats (the beat clock freezes with the sim, so a pause also holds the banner). */
 const OC_HOLD_BEATS = 3;
@@ -456,7 +458,7 @@ export class HudManager {
     const badges: string[] = [];
     let echoLefts: string[] | null = null;
     const releaseSeal = snap.eraId === 7 ? SEALS[snap.releasedPages] : undefined;
-    const letGo = releaseSeal !== undefined && snap.beat >= 96.8 && snap.beat <= SEALS[SEALS.length - 1];
+    const letGo = releaseSeal !== undefined && snap.beat >= SEALS[0] - RELEASE_WINDOW - 1 && snap.beat <= SEALS[SEALS.length - 1];
     const canRelease = letGo && snap.beat >= releaseSeal - RELEASE_WINDOW && snap.beat <= releaseSeal;
     if (snap.zenMode && shieldCharges > 0) {
       badges.push(`<div class="status-badge" style="border-color:#44ff77">SHIELD ${'◆'.repeat(shieldCharges)}</div>`);
