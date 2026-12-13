@@ -1,6 +1,6 @@
 import { TRACE_RATE } from '../core/persistence';
 import * as THREE from 'three';
-import { POST_FRAGMENT, POST_VERTEX } from './shaders/postComposite.glsl';
+import { GLOW_FRAGMENT, POST_FRAGMENT, POST_VERTEX } from './shaders/postComposite.glsl';
 
 export interface PostState {
   time: number;
@@ -47,35 +47,96 @@ export interface PostState {
 
 const DEFAULT_FLARE_TINT = new THREE.Color(1.0, 0.86, 0.6);
 
+/** The 1974 CRT's phosphor grid (shade1974CRT `pix`): era 1 renders the world at 2x it and its glow at 1x. */
+const CRT_GRID = [360, 202] as const;
+/** The 1987 chip raster (shade1987Chip `pix`): era 2 renders the world at exactly this size, one texel per cell. */
+const CHIP_GRID = [640, 360] as const;
+
+/**
+ * sampleGlow parameters per visual era, as the composite used them inline: radius (canvas px), luma threshold and
+ * radius gain per unit of bass. Era 2 (chip) has no glow, so its pass is skipped.
+ */
+const GLOW_PARAMS: readonly (readonly [radius: number, threshold: number, bassGain: number])[] = [
+  [4.0, 0.5, 0],
+  [3.0, 0.25, 0],
+  [0, 0, 0],
+  [3.2, 0.52, 1.6],
+  [4.5, 0.42, 3.5],
+  [5.2, 0.42, 4.0],
+  [2.8, 0.48, 0]
+];
+
+type TargetFilter = typeof THREE.LinearFilter | typeof THREE.NearestFilter;
+
+/** Resizes / refilters a target in place; three only applies texture filters when it (re)allocates a target. */
+function configureTarget(rt: THREE.WebGLRenderTarget, width: number, height: number, filter: TargetFilter): void {
+  const tex = rt.texture;
+  if (tex.magFilter !== filter) {
+    tex.minFilter = filter;
+    tex.magFilter = filter;
+    rt.dispose();
+  }
+  rt.setSize(width, height);
+}
+
 export class PostPipeline {
   private renderer: THREE.WebGLRenderer;
   private rt: THREE.WebGLRenderTarget;
+  /** The era's glow (sampleGlow), shaded once per frame at reduced size and read by the composite with one tap. */
+  private glowRt: THREE.WebGLRenderTarget;
   private scene: THREE.Scene;
+  private glowScene: THREE.Scene;
   private camera: THREE.OrthographicCamera;
   private readonly phosphor = new Uint8Array(TRACE_RATE * 8);
   private readonly trace = new THREE.DataTexture(this.phosphor, this.phosphor.length, 1, THREE.RedFormat);
   private mat: THREE.ShaderMaterial;
+  private glowMat: THREE.ShaderMaterial;
+  /** 1 with a half-float glow target; 0.5 with the 8-bit fallback (glow reaches 1.44). */
+  private readonly glowEncode: number;
+  /** Canvas size in physical pixels (uResolution). */
+  private width: number;
+  private height: number;
+  /** Visual era the targets are currently sized for. */
+  private era = 0;
+  private ownCompiled = false;
 
   constructor(renderer: THREE.WebGLRenderer, width: number, height: number) {
     this.renderer = renderer;
-    this.rt = new THREE.WebGLRenderTarget(Math.max(1, width), Math.max(1, height), {
+    this.width = Math.max(1, Math.floor(width));
+    this.height = Math.max(1, Math.floor(height));
+    this.rt = new THREE.WebGLRenderTarget(this.width, this.height, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
       depthBuffer: true,
       stencilBuffer: false
     });
+    const ext = renderer.extensions;
+    const floatGlow = ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float');
+    this.glowEncode = floatGlow ? 1 : 0.5;
+    this.glowRt = new THREE.WebGLRenderTarget(Math.ceil(this.width / 2), Math.ceil(this.height / 2), {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+      type: floatGlow ? THREE.HalfFloatType : THREE.UnsignedByteType,
+      depthBuffer: false,
+      stencilBuffer: false
+    });
     this.scene = new THREE.Scene();
+    this.glowScene = new THREE.Scene();
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
     this.trace.minFilter = this.trace.magFilter = THREE.LinearFilter;
     this.trace.needsUpdate = true;
+    const resolution = new THREE.Vector2(this.width, this.height);
     this.mat = new THREE.ShaderMaterial({
       vertexShader: POST_VERTEX,
       fragmentShader: POST_FRAGMENT,
       uniforms: {
         tScene: { value: this.rt.texture },
-        uResolution: { value: new THREE.Vector2(Math.max(1, width), Math.max(1, height)) },
+        tGlow: { value: this.glowRt.texture },
+        uGlowGain: { value: 1 / this.glowEncode },
+        uResolution: { value: resolution },
         uScope: { value: this.trace },
         uPhoton: { value: new THREE.Vector3() },
         uTime: { value: 0 },
@@ -100,15 +161,45 @@ export class PostPipeline {
       depthTest: false,
       depthWrite: false
     });
+    this.glowMat = new THREE.ShaderMaterial({
+      vertexShader: POST_VERTEX,
+      fragmentShader: GLOW_FRAGMENT,
+      uniforms: {
+        tScene: { value: this.rt.texture },
+        // Shared with the composite: glow offsets stay in canvas pixels whatever size the targets are.
+        uResolution: { value: resolution },
+        uGlowParams: { value: new THREE.Vector3(0, 0, this.glowEncode) }
+      },
+      depthTest: false,
+      depthWrite: false
+    });
 
-    this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat));
+    const quad = new THREE.PlaneGeometry(2, 2);
+    this.scene.add(new THREE.Mesh(quad, this.mat));
+    this.glowScene.add(new THREE.Mesh(quad, this.glowMat));
   }
 
   public resize(width: number, height: number): void {
-    const w = Math.max(1, Math.floor(width));
-    const h = Math.max(1, Math.floor(height));
-    this.rt.setSize(w, h);
-    (this.mat.uniforms.uResolution.value as THREE.Vector2).set(w, h);
+    this.width = Math.max(1, Math.floor(width));
+    this.height = Math.max(1, Math.floor(height));
+    (this.mat.uniforms.uResolution.value as THREE.Vector2).set(this.width, this.height);
+    this.configureTargets(this.era);
+  }
+
+  /**
+   * World and glow target sizes for a visual era. The CRT (1) and chip (2) looks only read the world on a coarse
+   * grid, so they render it small: the chip grid exactly (nearest: each cell reads the texel shaded at its centre,
+   * as the full-size read did), the CRT at 2x its grid (each cell = a 2x2 average). Every other era renders at
+   * canvas size; Ch V's rift crack reuses the CRT shader, so it is never shrunk outside era 1.
+   */
+  private configureTargets(era: number): void {
+    this.era = era;
+    if (era === 1) configureTarget(this.rt, CRT_GRID[0] * 2, CRT_GRID[1] * 2, THREE.LinearFilter);
+    else if (era === 2) configureTarget(this.rt, CHIP_GRID[0], CHIP_GRID[1], THREE.NearestFilter);
+    else configureTarget(this.rt, this.width, this.height, THREE.LinearFilter);
+    // Era 1 only reads its glow at grid cell centres: a grid-sized target puts each one on a texel centre.
+    if (era === 1) this.glowRt.setSize(CRT_GRID[0], CRT_GRID[1]);
+    else this.glowRt.setSize(Math.ceil(this.width / 2), Math.ceil(this.height / 2));
   }
 
   /**
@@ -118,20 +209,58 @@ export class PostPipeline {
    * compile() only issues compile/link (three checks link status lazily on first use, and the driver works in the
    * background), so it doesn't block. compileAsync would add nothing but a readiness poll, which throws from a timer
    * if a material is disposed before it is ready (e.g. a quick chapter restart).
+   *
+   * compile() already visits hidden objects' materials, but it counts only visible lights, and lit programs are keyed
+   * on the light count. So hidden objects are shown for the call (a light in a hidden group, e.g. the hero's point
+   * light while the hero is hidden, is then counted), and lit materials are compiled a second time without the
+   * lights that live in toggled groups (not direct children of the scene), the set while the hero is hidden. The
+   * visibility flips are synchronous and restored exactly before returning.
    */
   public precompile(scene: THREE.Object3D, camera: THREE.Camera): void {
     const prev = this.renderer.getRenderTarget();
     const face = this.renderer.getActiveCubeFace();
     const mip = this.renderer.getActiveMipmapLevel();
-    this.renderer.setRenderTarget(this.rt);
-    this.renderer.compile(scene, camera);
+    const hidden: THREE.Object3D[] = [];
+    const groupLights: THREE.Object3D[] = [];
+    scene.traverse(o => {
+      if (!o.visible) hidden.push(o);
+      if ((o as THREE.Light).isLight && o.parent !== scene) groupLights.push(o);
+    });
+    try {
+      for (const o of hidden) o.visible = true;
+      this.renderer.setRenderTarget(this.rt);
+      this.renderer.compile(scene, camera);
+      if (groupLights.length > 0) {
+        for (const l of groupLights) l.visible = false;
+        this.renderer.compile(scene, camera);
+      }
+    } finally {
+      for (const l of groupLights) l.visible = true;
+      for (const o of hidden) o.visible = false;
+    }
+    if (!this.ownCompiled) {
+      this.ownCompiled = true;
+      this.renderer.setRenderTarget(this.glowRt);
+      this.renderer.compile(this.glowScene, this.camera);
+      this.renderer.setRenderTarget(null);
+      this.renderer.compile(this.scene, this.camera);
+    }
     this.renderer.setRenderTarget(prev, face, mip);
   }
 
   public render(worldScene: THREE.Scene, worldCamera: THREE.Camera, state: PostState): void {
+    const era = Math.max(0, Math.min(6, Math.round(state.era)));
+    if (era !== this.era) this.configureTargets(era);
     this.renderer.setRenderTarget(this.rt);
     this.renderer.clear();
     this.renderer.render(worldScene, worldCamera);
+
+    if (era !== 2) {
+      const g = GLOW_PARAMS[era];
+      (this.glowMat.uniforms.uGlowParams.value as THREE.Vector3).set(g[0] + state.bass * g[2], g[1], this.glowEncode);
+      this.renderer.setRenderTarget(this.glowRt);
+      this.renderer.render(this.glowScene, this.camera);
+    }
 
     const u = this.mat.uniforms;
     if (state.trace) {
@@ -185,5 +314,14 @@ export class PostPipeline {
 
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  public dispose(): void {
+    this.rt.dispose();
+    this.glowRt.dispose();
+    this.trace.dispose();
+    this.mat.dispose();
+    this.glowMat.dispose();
+    (this.scene.children[0] as THREE.Mesh).geometry.dispose();
   }
 }

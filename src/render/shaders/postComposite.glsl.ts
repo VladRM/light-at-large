@@ -6,12 +6,65 @@ void main() {
 }
 `;
 
+/**
+ * Bright-pass star glow around uv: 16 taps of tScene at 1x and 2.4x radius canvas pixels (uResolution).
+ * Shared by the glow pass and the composite (whose Ch V rift crack still needs the CRT's own parameters live).
+ */
+const GLOW_FUNCTION = /* glsl */ `
+vec3 sampleGlow(vec2 uv, float radius, float threshold) {
+  vec2 texel = radius / uResolution;
+  vec3 acc = vec3(0.0);
+  vec2 dirs[8];
+  dirs[0] = vec2( 1.0,  0.0);
+  dirs[1] = vec2(-1.0,  0.0);
+  dirs[2] = vec2( 0.0,  1.0);
+  dirs[3] = vec2( 0.0, -1.0);
+  dirs[4] = vec2( 0.7,  0.7);
+  dirs[5] = vec2(-0.7,  0.7);
+  dirs[6] = vec2( 0.7, -0.7);
+  dirs[7] = vec2(-0.7, -0.7);
+
+  for (int i = 0; i < 8; i++) {
+    vec3 s1 = texture2D(tScene, uv + dirs[i] * texel).rgb;
+    vec3 s2 = texture2D(tScene, uv + dirs[i] * texel * 2.4).rgb;
+    float l1 = dot(s1, vec3(0.299, 0.587, 0.114));
+    float l2 = dot(s2, vec3(0.299, 0.587, 0.114));
+    acc += s1 * smoothstep(threshold, threshold + 0.35, l1) * 0.65;
+    acc += s2 * smoothstep(threshold, threshold + 0.35, l2) * 0.35;
+  }
+  return acc * 0.18;
+}
+`;
+
+/**
+ * Glow pass: sampleGlow evaluated at each texel centre of the glow target, with the era's radius / threshold.
+ * uGlowParams = (radius in canvas px, luma threshold, output scale: 0.5 when the target is 8-bit so values up to
+ * 1.44 fit).
+ */
+export const GLOW_FRAGMENT = /* glsl */ `
+precision highp float;
+
+varying vec2 vUv;
+
+uniform sampler2D tScene;
+uniform vec2 uResolution;
+uniform vec3 uGlowParams;
+
+${GLOW_FUNCTION}
+
+void main() {
+  gl_FragColor = vec4(sampleGlow(vUv, uGlowParams.x, uGlowParams.y) * uGlowParams.z, 1.0);
+}
+`;
+
 export const POST_FRAGMENT = /* glsl */ `
 precision highp float;
 
 varying vec2 vUv;
 
 uniform sampler2D tScene;
+uniform sampler2D tGlow;
+uniform float uGlowGain;
 uniform vec3 uPhoton;
 uniform sampler2D uScope;
 uniform vec2 uResolution;
@@ -66,28 +119,12 @@ vec2 crtCurve(vec2 uv, float strength) {
   return uv + cc * dist * (1.0 + dist);
 }
 
-vec3 sampleGlow(vec2 uv, float radius, float threshold) {
-  vec2 texel = radius / uResolution;
-  vec3 acc = vec3(0.0);
-  vec2 dirs[8];
-  dirs[0] = vec2( 1.0,  0.0);
-  dirs[1] = vec2(-1.0,  0.0);
-  dirs[2] = vec2( 0.0,  1.0);
-  dirs[3] = vec2( 0.0, -1.0);
-  dirs[4] = vec2( 0.7,  0.7);
-  dirs[5] = vec2(-0.7,  0.7);
-  dirs[6] = vec2( 0.7, -0.7);
-  dirs[7] = vec2(-0.7, -0.7);
+${GLOW_FUNCTION}
 
-  for (int i = 0; i < 8; i++) {
-    vec3 s1 = texture2D(tScene, uv + dirs[i] * texel).rgb;
-    vec3 s2 = texture2D(tScene, uv + dirs[i] * texel * 2.4).rgb;
-    float l1 = dot(s1, vec3(0.299, 0.587, 0.114));
-    float l2 = dot(s2, vec3(0.299, 0.587, 0.114));
-    acc += s1 * smoothstep(threshold, threshold + 0.35, l1) * 0.65;
-    acc += s2 * smoothstep(threshold, threshold + 0.35, l2) * 0.35;
-  }
-  return acc * 0.18;
+// The per-era glow, computed once per frame by GLOW_FRAGMENT into a small target (half the canvas; the CRT's
+// 360x202 phosphor grid in era 1) and read here with one bilinear tap.
+vec3 glowTap(vec2 uv) {
+  return texture2D(tGlow, uv).rgb * uGlowGain;
 }
 
 vec3 shade1974CRT(vec2 uv, float bleed) {
@@ -95,7 +132,7 @@ vec3 shade1974CRT(vec2 uv, float bleed) {
   if (cuv.x < 0.0 || cuv.x > 1.0 || cuv.y < 0.0 || cuv.y > 1.0) {
     return vec3(0.008, 0.015, 0.01);
   }
-  vec2 pix = vec2(360.0, 202.0);
+  vec2 pix = vec2(360.0, 202.0); // PostPipeline CRT_GRID: era 1 renders the world at 2x this, the glow at 1x
   vec2 puv = (floor(cuv * pix) + 0.5) / pix;
   vec3 raw = texture2D(tScene, puv).rgb;
   float lum = dot(raw, vec3(0.299, 0.587, 0.114));
@@ -103,7 +140,9 @@ vec3 shade1974CRT(vec2 uv, float bleed) {
   float q = smoothstep(0.075, 0.58, lum);
   vec3 col = mix(vec3(0.008, 0.029, 0.018), vec3(0.19, 0.95, 0.44), q);
   col += vec3(0.68,0.24,0.49)*smoothstep(0.61,0.95,lum);
-  vec3 halo = sampleGlow(puv, 3.0, 0.25);
+  // Era 1: the glow target is the 360x202 grid itself, so puv lands on a texel centre (exact). The Ch V rift crack
+  // shows this shader inside era 5, whose glow target holds era 5's glow: it keeps the live taps there.
+  vec3 halo = uEra > 4.5 ? sampleGlow(puv, 3.0, 0.25) : glowTap(puv);
   col += vec3(0.12, 0.65, 0.28) * dot(halo, vec3(0.33)) * 0.5;
 
   if (uEra < 1.5 && uEra > 0.5) {
@@ -145,6 +184,7 @@ vec3 shade1974CRT(vec2 uv, float bleed) {
 
 vec3 shade1987Chip(vec2 uv) {
   // Hint of 8/16-bit chip-era raster: fine pixel grid (~2px), soft 24-level posterize, faint scanlines.
+  // PostPipeline CHIP_GRID: era 2 renders the world at exactly this size (NearestFilter), one texel per cell.
   vec2 pix = vec2(640.0, 360.0);
   vec2 puv = (floor(uv * pix) + 0.5) / pix;
   vec3 col = texture2D(tScene, puv).rgb;
@@ -157,7 +197,7 @@ vec3 shade19983dfx(vec2 uv) {
   // 1998 3dfx Voodoo / Half-Life / Unreal era: crisp native-res hardware-accelerated 3D!
   // Smooth bilinear clarity + subtle selective glow + ultra-fine 16-bit micro-dither patina.
   vec3 col = texture2D(tScene, uv).rgb;
-  col += sampleGlow(uv, 3.2 + uBass * 1.6, 0.52) * 0.42;
+  col += glowTap(uv) * 0.42;
   float d = (bayer4x4(gl_FragCoord.xy) - 0.5) / 56.0;
   col = floor(clamp(col + d, 0.0, 1.0) * 56.0 + 0.5) / 56.0;
   vec2 dir = uv - 0.5;
@@ -172,7 +212,7 @@ vec3 shade2024Retina(vec2 uv) {
     texture2D(tScene, uv).g,
     texture2D(tScene, uv - dir * ca).b
   );
-  col += sampleGlow(uv, 4.5 + uBass * 3.5, 0.42) * (1.15 + uBass * 0.55);
+  col += glowTap(uv) * (1.15 + uBass * 0.55);
   return col * (1.0 - dot(dir, dir) * 0.42);
 }
 
@@ -197,7 +237,7 @@ vec3 shade2038Cosmos(vec2 uv) {
     texture2D(tScene, uv).g,
     texture2D(tScene, uv - dir * ca).b
   );
-  col += sampleGlow(uv, 5.2 + uBass * 4.0, 0.42) * (1.22 + uBass * 0.55);
+  col += glowTap(uv) * (1.22 + uBass * 0.55);
 
   if (uChrono > 0.01) {
     // Aspect-corrected circular relativistic light-cone ring (cyan in Photon Frame, gold-white at Surrender ∞)
@@ -301,7 +341,7 @@ vec3 quantumRift(vec2 uv, float aspect) {
   vec3 raster = floor(col*28.0+0.5)/28.0;
   col = mix(col,raster,left*chip*0.55);
   col += left*wire*(bayer4x4(gl_FragCoord.xy)-0.5)/56.0;
-  col += sampleGlow(uv,2.8,0.48)*(mix(0.56,0.32,phosphor)+0.34*retina*left);
+  col += glowTap(uv)*(mix(0.56,0.32,phosphor)+0.34*retina*left);
   float glow = uQuantumMeta.z*(0.13+0.87*ink);
   float strand = x-0.007*sin(y*32.0+uTime*2.8);
   float strandB = x+0.009*sin(y*32.0+uTime*2.8);
@@ -364,7 +404,7 @@ void main() {
 
   vec3 col = vec3(0.0);
   if (uEra < 0.5) {
-    col = texture2D(tScene, uv).rgb + 0.85 * sampleGlow(uv, 4.0, 0.5);
+    col = texture2D(tScene, uv).rgb + 0.85 * glowTap(uv);
     col *= 1.0 - 0.48 * dot(uv - 0.5, uv - 0.5);
   } else if (uEra < 1.5) {
     col = shade1974CRT(uv, smoothstep(0.82, 0.99, uProgress));

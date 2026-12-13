@@ -2,6 +2,7 @@ import type { EraId, SimEvent } from '../core/types';
 import { LEITMOTIF_TRACKS, midiToFreq } from './LeitmotifTracks';
 import { InterludeAmbience } from './InterludeAmbience';
 import { SfxEngine } from './SfxEngine';
+import { releaseVoice } from './voice';
 
 export interface SpectrumData {
   bass: number;
@@ -360,6 +361,7 @@ export class SynthEngine {
     g.connect(this.musicBus);
     osc.start(now);
     osc.stop(now + dur + 0.01);
+    releaseVoice(osc, [g]);
   }
 
   private playSnare(now: number, vel: number, era: EraId): void {
@@ -379,6 +381,7 @@ export class SynthEngine {
     g.connect(this.musicBus);
     n.start(now);
     n.stop(now + dur + 0.01);
+    releaseVoice(n, [f, g]);
   }
 
   private playHat(now: number, vel: number, era: EraId): void {
@@ -397,6 +400,7 @@ export class SynthEngine {
     g.connect(this.musicBus);
     n.start(now);
     n.stop(now + dur + 0.01);
+    releaseVoice(n, [hp, g]);
   }
 
   private playBass(now: number, freq: number, era: EraId): void {
@@ -418,6 +422,7 @@ export class SynthEngine {
     g.connect(this.musicBus);
     osc.start(now);
     osc.stop(now + dur + 0.01);
+    const sources: OscillatorNode[] = [osc];
 
     if (era >= 5) {
       const osc2 = this.ctx.createOscillator();
@@ -426,7 +431,9 @@ export class SynthEngine {
       osc2.connect(f);
       osc2.start(now);
       osc2.stop(now + dur + 0.01);
+      sources.push(osc2);
     }
+    releaseVoice(sources, [f, g]);
   }
 
   private playLead(now: number, freq: number, era: EraId): void {
@@ -442,6 +449,7 @@ export class SynthEngine {
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
     f.connect(g);
     g.connect(this.musicBus);
+    const sources: OscillatorNode[] = [];
     for (const d of detunes) {
       const osc = this.ctx.createOscillator();
       osc.type = era === 0 ? 'sine' : era <= 2 ? 'square' : 'sawtooth';
@@ -450,7 +458,9 @@ export class SynthEngine {
       osc.connect(f);
       osc.start(now);
       osc.stop(now + dur + 0.02);
+      sources.push(osc);
     }
+    releaseVoice(sources, [f, g]);
   }
 
   private playArp(now: number, freq: number, era: EraId): void {
@@ -465,6 +475,7 @@ export class SynthEngine {
     g.connect(this.musicBus);
     osc.start(now);
     osc.stop(now + 0.1);
+    releaseVoice(osc, [g]);
   }
 
   private playChord(now: number, notes: number[], era: EraId): void {
@@ -480,6 +491,7 @@ export class SynthEngine {
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
     f.connect(g);
     g.connect(this.musicBus);
+    const sources: OscillatorNode[] = [];
     for (const midi of notes) {
       const osc = this.ctx.createOscillator();
       osc.type = era === 0 ? 'triangle' : 'sawtooth';
@@ -488,6 +500,8 @@ export class SynthEngine {
       osc.connect(f);
       osc.start(now);
       osc.stop(now + dur + 0.05);
+      sources.push(osc);
     }
+    releaseVoice(sources, [f, g]);
   }
 }

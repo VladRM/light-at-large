@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CORRIDOR_LANE_WIDTH, corridorLaneZ } from '../../core/constants';
 import type { LevelItem } from '../../core/types';
 import { FLARE_EMISSIVE, FLARE_WIRE, lockInFlare, itemLayout } from './common';
+import { bakeMerged, placed, type GeomPiece } from '../mergeStatic';
 import type { BuiltItem, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from './types';
 
 function buildCorridor(item: LevelItem & { kind: 'corridor_obstacle' }, ctx: ItemBuildContext): BuiltItem {
@@ -10,143 +11,160 @@ function buildCorridor(item: LevelItem & { kind: 'corridor_obstacle' }, ctx: Ite
   const grp = new THREE.Group();
   const lanes = item.lanes ?? [-1];
   const isLow = item.corridorKind === 'low_bar';
-  for (const lane of lanes) {
-    const laneZ = corridorLaneZ(lane);
-    if (isLow) {
-      // 1998 Dual-Emitter Laser Tripwire Gate: angled dark-steel emitter posts firing twin razor-sharp laser beams!
-      const barW = CORRIDOR_LANE_WIDTH * 0.84;
-      const postMat = new THREE.MeshStandardMaterial({
-        color: 0x1e2240,
-        emissive: 0x102844,
-        emissiveIntensity: 0.45,
-        metalness: 0.72,
-        roughness: 0.28,
-        flatShading: true
-      });
-      const lensMat = new THREE.MeshBasicMaterial({ color: 0xffa828 });
-      const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff4c2 });
-
+  if (isLow) {
+    // 1998 Dual-Emitter Laser Tripwire Gate: angled dark-steel emitter posts firing twin razor-sharp laser beams!
+    // Every opaque part is static, so all lanes bake into two meshes: the lit steel posts and one vertex-coloured
+    // mesh for the unlit parts (cyan trims, amber lenses + beams, incandescent filaments). Only the translucent
+    // veil of each lane stays its own mesh (transparent pieces keep their own depth sort).
+    const barW = CORRIDOR_LANE_WIDTH * 0.84;
+    const postMat = new THREE.MeshStandardMaterial({
+      color: 0x1e2240,
+      emissive: 0x102844,
+      emissiveIntensity: 0.45,
+      metalness: 0.72,
+      roughness: 0.28,
+      flatShading: true
+    });
+    const litMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    const housingG = new THREE.BoxGeometry(0.44, 0.88, 0.28);
+    const footG = new THREE.BoxGeometry(0.62, 0.14, 0.36);
+    const trimG = new THREE.BoxGeometry(0.48, 0.06, 0.32);
+    const lensG = new THREE.BoxGeometry(0.16, 0.12, 0.08);
+    const beamG = new THREE.CylinderGeometry(0.055, 0.055, barW, 8);
+    const filamentG = new THREE.CylinderGeometry(0.025, 0.025, barW, 6);
+    const posts: GeomPiece[] = [];
+    const lit: GeomPiece[] = [];
+    for (const lane of lanes) {
+      const laneZ = corridorLaneZ(lane);
       for (const side of [-1, 1]) {
         const pz = laneZ + side * (barW * 0.5);
-        const housing = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.88, 0.28), postMat);
-        housing.position.set(0, 0.44, pz);
-        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.36), postMat);
-        foot.position.set(0, 0.07, pz);
-        const cyanTrim = new THREE.Mesh(
-          new THREE.BoxGeometry(0.48, 0.06, 0.32),
-          new THREE.MeshBasicMaterial({ color: 0x00e5ff })
-        );
-        cyanTrim.position.set(0, 0.16, pz);
         // Emitter apertures facing inward across the lane
-        for (const by of [0.38, 0.72]) {
-          const lens = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.08), lensMat);
-          lens.position.set(0, by, pz - side * 0.14);
-          grp.add(lens);
-        }
-        grp.add(housing, foot, cyanTrim);
+        for (const by of [0.38, 0.72]) lit.push(placed(lensG, 0, by, pz - side * 0.14, 0, 0, 0, 0xffa828));
+        posts.push(placed(housingG, 0, 0.44, pz), placed(footG, 0, 0.07, pz));
+        lit.push(placed(trimG, 0, 0.16, pz, 0, 0, 0, 0x00e5ff));
       }
-
-      // Twin razor-sharp horizontal laser beams + incandescent core filaments + delicate veil
+      // Twin razor-sharp horizontal laser beams + incandescent core filaments
       for (const by of [0.38, 0.72]) {
-        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, barW, 8), lensMat);
-        beam.rotation.x = Math.PI / 2;
-        beam.position.set(0, by, laneZ);
-        const filament = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, barW, 6), coreMat);
-        filament.rotation.x = Math.PI / 2;
-        filament.position.set(0, by, laneZ);
-        grp.add(beam, filament);
+        lit.push(
+          placed(beamG, 0, by, laneZ, Math.PI / 2, 0, 0, 0xffa828),
+          placed(filamentG, 0, by, laneZ, Math.PI / 2, 0, 0, 0xfff4c2)
+        );
       }
-      const veil = new THREE.Mesh(
-        new THREE.PlaneGeometry(barW, 0.36),
-        new THREE.MeshBasicMaterial({
-          color: 0xff8822,
-          transparent: true,
-          opacity: 0.18,
-          side: THREE.DoubleSide
-        })
-      );
+    }
+    grp.add(new THREE.Mesh(bakeMerged(posts), postMat), new THREE.Mesh(bakeMerged(lit), litMat));
+    for (const g of [housingG, footG, trimG, lensG, beamG, filamentG]) g.dispose();
+    // ...and the delicate veil of each lane
+    const veilGeom = new THREE.PlaneGeometry(barW, 0.36);
+    const veilMat = new THREE.MeshBasicMaterial({
+      color: 0xff8822,
+      transparent: true,
+      opacity: 0.18,
+      side: THREE.DoubleSide
+    });
+    for (const lane of lanes) {
+      const veil = new THREE.Mesh(veilGeom, veilMat);
       veil.rotation.y = Math.PI / 2;
-      veil.position.set(0, 0.55, laneZ);
+      veil.position.set(0, 0.55, corridorLaneZ(lane));
       grp.add(veil);
-    } else {
-      // 1998 Half-Life / Unreal Machined Armored Blast Bulkhead:
-      // Beveled steel armor plating, horizontal blast louvers, twin vertical edge warning strips & hazard kickplate!
-      const h = 3.2;
-      const laneW = CORRIDOR_LANE_WIDTH * 0.76;
-      const armorMat = new THREE.MeshStandardMaterial({
-        map: tex.polyPanel,
-        color: 0x525a8c,
-        emissive: 0x1e224a,
-        emissiveIntensity: 0.55,
-        metalness: 0.62,
-        roughness: 0.34
-      });
-      const frameMat = new THREE.MeshStandardMaterial({
-        color: 0x1b203d,
-        emissive: 0x121530,
-        emissiveIntensity: 0.45,
-        metalness: 0.78,
-        roughness: 0.26,
-        flatShading: true
-      });
-      const ribTrimMat = new THREE.MeshBasicMaterial({ color: 0x6f98cc });
-      const crimsonMat = new THREE.MeshBasicMaterial({ color: 0xff3b70 });
-      const amberMat = new THREE.MeshBasicMaterial({ color: 0xffb840 });
+    }
+  } else {
+    // 1998 Half-Life / Unreal Machined Armored Blast Bulkhead:
+    // Beveled steel armor plating, horizontal blast louvers, twin vertical edge warning strips & hazard kickplate!
+    // The solids fade in together (updateCorridor), so they are translucent while the hero approaches and
+    // three.js depth-sorts each object: only pieces that sit at the same depth along every view (the louvers,
+    // their lips, each pair of chevrons) are merged; the rest stay separate so the fade composites as before.
+    // Materials are shared by all lanes of the item (they always carry identical values).
+    const h = 3.2;
+    const laneW = CORRIDOR_LANE_WIDTH * 0.76;
+    const armorMat = new THREE.MeshStandardMaterial({
+      map: tex.polyPanel,
+      color: 0x525a8c,
+      emissive: 0x1e224a,
+      emissiveIntensity: 0.55,
+      metalness: 0.62,
+      roughness: 0.34
+    });
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: 0x1b203d,
+      emissive: 0x121530,
+      emissiveIntensity: 0.45,
+      metalness: 0.78,
+      roughness: 0.26,
+      flatShading: true
+    });
+    const ribTrimMat = new THREE.MeshBasicMaterial({ color: 0x6f98cc });
+    const crimsonMat = new THREE.MeshBasicMaterial({ color: 0xff3b70 });
+    const amberMat = new THREE.MeshBasicMaterial({ color: 0xffb840 });
+    const bodyWireMat = new THREE.LineBasicMaterial({ color: 0x6d92c8, transparent: true, opacity: 0.55 });
+    const ribWireMat = new THREE.LineBasicMaterial({ color: 0x3a78c0, transparent: true, opacity: 0.9 });
+    const bodyGeom = new THREE.BoxGeometry(0.76, h - 0.24, laneW - 0.24);
+    const bodyEdges = new THREE.EdgesGeometry(bodyGeom);
+    const ribGeom = new THREE.BoxGeometry(0.98, h, 0.24);
+    const ribEdges = new THREE.EdgesGeometry(ribGeom);
+    const edgeStripGeom = new THREE.BoxGeometry(0.08, h - 0.92, 0.08);
+    const beaconGeom = new THREE.BoxGeometry(0.28, 0.14, 0.26);
+    const headerGeom = new THREE.BoxGeometry(1.0, 0.3, laneW + 0.06);
+    const headerTrimGeom = new THREE.BoxGeometry(0.08, 0.09, laneW * 0.62);
+    const kickGeom = new THREE.BoxGeometry(0.96, 0.5, laneW + 0.04);
+    const slatG = new THREE.BoxGeometry(0.14, 0.24, laneW * 0.68);
+    const lipG = new THREE.BoxGeometry(0.06, 0.045, laneW * 0.64);
+    const stripeG = new THREE.BoxGeometry(0.06, 0.28, 0.16);
+    // Baked once (identical for every lane, placed by the mesh position).
+    const slatsGeom = bakeMerged([1.0, 1.7, 2.41].map((ry) => placed(slatG, -0.38, ry, 0)));
+    const lipsGeom = bakeMerged([1.0, 1.7, 2.41].map((ry) => placed(lipG, -0.44, ry + 0.1, 0)));
+    const stripesNearGeom = bakeMerged([0.22, 0.66].map((cz) => placed(stripeG, -0.49, 0.25, cz, 0.52)));
+    const stripesFarGeom = bakeMerged([-0.66, -0.22].map((cz) => placed(stripeG, -0.49, 0.25, cz, 0.52)));
+    slatG.dispose();
+    lipG.dispose();
+    stripeG.dispose();
 
+    for (const lane of lanes) {
+      const laneZ = corridorLaneZ(lane);
       // Main textured titanium-steel bulkhead body + crisp silhouette edge outline
-      const bodyGeom = new THREE.BoxGeometry(0.76, h - 0.24, laneW - 0.24);
       const body = new THREE.Mesh(bodyGeom, armorMat);
       body.position.set(0, h * 0.5, laneZ);
-      const bodyWire = new THREE.LineSegments(
-        new THREE.EdgesGeometry(bodyGeom),
-        new THREE.LineBasicMaterial({ color: 0x6d92c8, transparent: true, opacity: 0.55 })
-      );
+      const bodyWire = new THREE.LineSegments(bodyEdges, bodyWireMat);
       bodyWire.position.set(0, h * 0.5, laneZ);
       grp.add(body, bodyWire);
 
       // Twin heavy armored side buttresses with vertical crimson "LANE BLOCKED" light strips
       for (const side of [-1, 1]) {
         const buttressZ = laneZ + side * (laneW * 0.45);
-        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.98, h, 0.24), frameMat);
+        const rib = new THREE.Mesh(ribGeom, frameMat);
         rib.position.set(0, h * 0.5, buttressZ);
         // Vertical crimson edge warning strip facing the approaching player (-X)
-        const edgeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.08, h - 0.92, 0.08), crimsonMat);
+        const edgeStrip = new THREE.Mesh(edgeStripGeom, crimsonMat);
         edgeStrip.position.set(-0.48, h * 0.5 + 0.14, laneZ + side * (laneW * 0.38));
         // Top corner strobe beacon
-        const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.26), crimsonMat);
+        const beacon = new THREE.Mesh(beaconGeom, crimsonMat);
         beacon.position.set(-0.34, h - 0.15, buttressZ);
         grp.add(rib, edgeStrip, beacon);
-        const ribWire = new THREE.LineSegments(
-          new THREE.EdgesGeometry(rib.geometry),
-          new THREE.LineBasicMaterial({ color: 0x3a78c0, transparent: true, opacity: 0.9 })
-        );
+        const ribWire = new THREE.LineSegments(ribEdges, ribWireMat);
         ribWire.position.copy(rib.position);
         grp.add(ribWire);
       }
 
-      // Three machined horizontal blast-door armor louvers across the center face (-X)
-      for (const ry of [1.0, 1.7, 2.41]) {
-        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, laneW * 0.68), frameMat);
-        slat.position.set(-0.38, ry, laneZ);
-        const lip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.045, laneW * 0.64), ribTrimMat);
-        lip.position.set(-0.44, ry + 0.1, laneZ);
-        grp.add(slat, lip);
-      }
+      // Three machined horizontal blast-door armor louvers across the center face (-X), each with its trim lip
+      const slats = new THREE.Mesh(slatsGeom, frameMat);
+      slats.position.z = laneZ;
+      const lips = new THREE.Mesh(lipsGeom, ribTrimMat);
+      lips.position.z = laneZ;
+      grp.add(slats, lips);
 
       // Armored top lintel with crimson status bar & industrial hazard kickplate at deck level
-      const header = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.3, laneW + 0.06), frameMat);
+      const header = new THREE.Mesh(headerGeom, frameMat);
       header.position.set(0, h - 0.15, laneZ);
-      const headerTrim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, laneW * 0.62), crimsonMat);
+      const headerTrim = new THREE.Mesh(headerTrimGeom, crimsonMat);
       headerTrim.position.set(-0.49, h - 0.15, laneZ);
-      const kickplate = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.5, laneW + 0.04), frameMat);
+      const kickplate = new THREE.Mesh(kickGeom, frameMat);
       kickplate.position.set(0, 0.25, laneZ);
 
-      // Four crisp diagonal amber hazard warning chevrons across the front kickplate (-X)
-      for (const cz of [-0.66, -0.22, 0.22, 0.66]) {
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.16), amberMat);
-        stripe.position.set(-0.49, 0.25, laneZ + cz);
-        stripe.rotation.x = 0.52;
-        grp.add(stripe);
+      // Four crisp diagonal amber hazard warning chevrons across the front kickplate (-X), merged per side so
+      // each pair keeps its depth order against the kickplate.
+      for (const g of [stripesFarGeom, stripesNearGeom]) {
+        const stripes = new THREE.Mesh(g, amberMat);
+        stripes.position.z = laneZ;
+        grp.add(stripes);
       }
 
       grp.add(header, headerTrim, kickplate);
@@ -160,7 +178,7 @@ function buildCorridor(item: LevelItem & { kind: 'corridor_obstacle' }, ctx: Ite
       if ((o as THREE.LineSegments).isLineSegments) {
         const lm = (o as THREE.LineSegments).material as THREE.LineBasicMaterial;
         lm.opacity = 0.9;
-        bulkWires.push(lm);
+        if (!bulkWires.includes(lm)) bulkWires.push(lm);
       } else if ((o as THREE.Mesh).isMesh) {
         const m = (o as THREE.Mesh).material as THREE.Material;
         m.transparent = true;

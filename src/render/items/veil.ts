@@ -9,6 +9,7 @@ import {
   getShutterState
 } from '../../core/veil';
 import { markShared } from '../dispose';
+import { bakeMerged, placed } from '../mergeStatic';
 import { VeilSingularity } from '../VeilSingularity';
 import { itemLayout } from './common';
 import type { BuiltItem, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from './types';
@@ -294,13 +295,16 @@ function buildClockBeam(item: LevelItem & { kind: 'clock_beam' }, ctx: ItemBuild
     }
   }
   const tickMesh = new THREE.Mesh(clockTicksGeometry(ticks), tickMat);
-  const stem = new THREE.Mesh(shared.stem, goldMat);
-  stem.position.y = minuteLen + 0.13;
-  const crown = new THREE.Mesh(shared.crown, goldMat);
-  crown.position.y = minuteLen + 0.36;
-  const bow = new THREE.Mesh(shared.bow, goldMat);
-  bow.position.y = minuteLen + 0.73;
-  dial.add(face, ring, tickMesh, stem, crown, bow);
+  // Stem + crown + bow: opaque, one material, static on the dial -> one baked mesh.
+  const winder = new THREE.Mesh(
+    bakeMerged([
+      placed(shared.stem, 0, minuteLen + 0.13, 0),
+      placed(shared.crown, 0, minuteLen + 0.36, 0),
+      placed(shared.bow, 0, minuteLen + 0.73, 0)
+    ]),
+    goldMat
+  );
+  dial.add(face, ring, tickMesh, winder);
   grp.add(dial);
 
   // The two lethal hands (minute along +x, hour along -x at angle = 0) with one shared glow.

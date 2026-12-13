@@ -4,9 +4,10 @@ import { getCh6Choreography } from '../core/quantum';
 import { QuantumRails, buildTwist } from './QuantumRails';
 import { ObserverBridges } from './ObserverBridges';
 import { Afterimage } from './Afterimage';
+import { SkySoftPass } from './SkySoftPass';
 import { SKY_FRAGMENT, SKY_VERTEX } from './shaders/skyBackdrop.glsl';
 import { INTERFERENCE_FRAGMENT, INTERFERENCE_VERTEX } from './shaders/interference.glsl';
-import { PostPipeline } from './PostPipeline';
+import { PostPipeline, type PostState } from './PostPipeline';
 import { EnvironmentFactory } from './EnvironmentFactory';
 import { getEraTextures } from './EraTextures';
 import { ParticleSystem } from './ParticleSystem';
@@ -29,6 +30,12 @@ import { PhosphorTrail } from './items/lightBridge';
 import { Photon } from './Photon';
 import { CameraRig } from './CameraRig';
 import type { FrameContext } from './types';
+
+/** Smoothstep of t over [0, 1]. */
+function smooth01(t: number): number {
+  const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
+  return c * c * (3 - 2 * c);
+}
 
 /** Features before the first buildChapter (title screen / no chapter yet): no gameplay structures. */
 const NO_FEATURES: ChapterFeatures = {
@@ -74,6 +81,8 @@ export class SceneManager {
   private phosphor = new PhosphorTrail();
   private skyMat: THREE.ShaderMaterial;
   private afterimage = new Afterimage();
+  /** Eras 5 & 6: the sky's smooth layers at reduced size (sampled by skyMat). */
+  private skySoft: SkySoftPass;
   private quantumRails = new QuantumRails();
   private observerBridges = new ObserverBridges();
   private ambient: THREE.AmbientLight;
@@ -131,6 +140,62 @@ export class SceneManager {
   private quantumWaveNdc = new THREE.Vector3();
   private camDir = new THREE.Vector3();
   private projTmp = new THREE.Vector3();
+  /** Per-frame scratch (filled in place, never retained by the callee): Gargantua core for HeroVisual. */
+  private readonly singHero = { coreX: 0, coreY: 0, coreZ: -1.85, pull: 0, escape: 0 };
+  /** Per-frame post state of the live world, mutated in place each frame (PostPipeline only reads it). */
+  private readonly postState: PostState = {
+    trace: undefined,
+    photonLens: undefined,
+    time: 0,
+    era: 1,
+    bass: 0,
+    progress: 0,
+    chrono: 0,
+    chronoInfinite: 0,
+    veilRiftCrack: 0,
+    gravityWellX: 0.5,
+    gravityWellY: 0.5,
+    gravityWellStrength: 0,
+    horizonDive: 0,
+    horizonDivePhase: 0,
+    flash: 0,
+    riftSplitX: 0,
+    quantumWaveX: 0.35,
+    quantumWaveY: 0.35,
+    quantumWaveRadius: 0,
+    quantumWaveStrength: 0,
+    quantumLeftEra: 1,
+    quantumRetro: 0,
+    quantumRiftGlow: 1,
+    quantumWaveToRetro: 0,
+    finaleSupernova: 0,
+    finaleImplode: 0,
+    finaleCrtReveal: 0,
+    finalePinpoint: 0,
+    viewportTilt: 0,
+    lensFlare: 0,
+    lensFlareX: 0.5,
+    lensFlareY: 0.5,
+    lensFlareTint: undefined
+  };
+  /** The epilogue's post state: constant but for the fields renderEpilogue sets each frame. */
+  private readonly epiloguePostState: PostState = {
+    time: 0,
+    era: 5,
+    bass: 0.18,
+    progress: 1,
+    chrono: 0,
+    flash: 0,
+    riftSplitX: 0,
+    finaleSupernova: 0,
+    finaleImplode: 0,
+    finaleCrtReveal: 0,
+    finalePinpoint: 0,
+    viewportTilt: 0,
+    lensFlare: 0,
+    lensFlareX: 0.5,
+    lensFlareY: 0.5
+  };
 
   /** Smoothed Ch V shader envelopes (Photon Frame stillness, Phase 5.3 X-Ray, Surrender ∞ & 1974 Rift Crack). */
   private chronoBlend = 0;
@@ -192,6 +257,7 @@ export class SceneManager {
       depthWrite: false
     });
     this.skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(180, 105), this.skyMat);
+    this.skySoft = new SkySoftPass(this.skyMat, this.skyMesh);
     this.scene.add(this.skyMesh, this.afterimage.group, this.quantumRails.group, this.observerBridges.group);
 
     this.ambient = new THREE.AmbientLight(0xffffff, 0.72);
@@ -289,6 +355,7 @@ export class SceneManager {
     this.renderer.setSize(w, h, false);
     this.post.resize(w * dpr, h * dpr);
     this.afterimage.resize(this.canvas.width, this.canvas.height);
+    this.skySoft.resize(this.canvas.width, this.canvas.height);
   }
 
   /** Dev tooling: attach/detach a world-space object (e.g. the debug overlay) to the live scene. */
@@ -515,6 +582,8 @@ export class SceneManager {
     this.post.precompile(this.scene, this.camera);
     if (visualEra === 0) this.post.precompile(this.afterimage.skyScene, this.afterimage.skyCamera);
     else this.afterimage.dispose();
+    if (visualEra === 5 || visualEra === 6) this.post.precompile(this.skySoft.scene, this.camera);
+    else this.skySoft.dispose();
   }
 
   public processEvents(events: SimEvent[], visualEra: EraId, hero?: HeroState): void {
@@ -562,15 +631,14 @@ export class SceneManager {
     this.observerBridges.update(f, this.reducedMotion);
 
     // 2. Hero: Particle Square OR Uncollapsed Wave Ribbon (+ Gargantua tug / spaghettification / relativistic escape)
-    const singHero = this.itemOut.hasSingularity
-      ? {
-          coreX: this.itemOut.singularityPos.x,
-          coreY: this.itemOut.singularityPos.y,
-          coreZ: -1.85,
-          pull: this.itemOut.singularityPull,
-          escape: this.itemOut.singularityEscape
-        }
-      : undefined;
+    let singHero: SceneManager['singHero'] | undefined;
+    if (this.itemOut.hasSingularity) {
+      singHero = this.singHero;
+      singHero.coreX = this.itemOut.singularityPos.x;
+      singHero.coreY = this.itemOut.singularityPos.y;
+      singHero.pull = this.itemOut.singularityPull;
+      singHero.escape = this.itemOut.singularityEscape;
+    }
     this.phosphor.update(f);
     this.hero.update(f, this.features, collapseWho, this.portalFx, singHero);
 
@@ -695,15 +763,11 @@ export class SceneManager {
     let fImplode = 0;
     let fPinpoint = 0;
     if (fu !== undefined) {
-      const s01 = (t: number) => {
-        const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
-        return c * c * (3 - 2 * c);
-      };
-      fAlign = s01(fu / 0.19);
+      fAlign = smooth01(fu / 0.19);
       fBlast = Math.exp(-Math.pow((fu - 0.195) / 0.038, 2));
       fSupernova = Math.max(0, Math.min(1, (fu - 0.18) / 0.16));
-      fImplode = s01((fu - 0.35) / 0.16);
-      fPinpoint = s01((fu - 0.43) / 0.10);
+      fImplode = smooth01((fu - 0.35) / 0.16);
+      fPinpoint = smooth01((fu - 0.43) / 0.10);
     }
 
     // Colossal 42u Nested-Era OriginCathedral looming at the end of Chapter VI!
@@ -803,41 +867,43 @@ export class SceneManager {
       ? this.projTmp.copy(this.hero.worldPosition).project(this.camera) : undefined;
     // Ch 0 sky: its soft half is shaded at reduced size; the backdrop on the sky plane adds the crisp half over it.
     if (visualEra === 0) this.afterimage.renderSky(this.renderer, this.canvas);
-    this.post.render(this.scene, this.camera, {
-      trace: visualEra === 1 ? hero.lightTrace : undefined,
-      photonLens,
-      time: visualEra === 6 && this.reducedMotion ? 0 : time,
-      era: visualEra,
-      bass: spectrum.bass,
-      progress,
-      chrono: this.chronoBlend,
-      chronoInfinite: this.chronoInfBlend,
-      veilRiftCrack: this.veilCrackBlend,
-      gravityWellX: gwNdc.x * 0.5 + 0.5,
-      gravityWellY: gwNdc.y * 0.5 + 0.5,
-      gravityWellStrength,
-      horizonDive: this.itemOut.singularityDive,
-      horizonDivePhase: this.itemOut.singularityDivePhase,
-      flash: this.screen.flash,
-      riftSplitX: this.riftSplitX,
-      quantumWaveX: this.quantumWaveOriginX,
-      quantumWaveY: this.quantumWaveOriginY,
-      quantumWaveRadius: waveRadius,
-      quantumWaveStrength: this.reducedMotion ? 0 : waveStrength,
-      quantumLeftEra: ch6 ? 1 + (ch6.leftSplitEra - 1) * Math.min(1, ch6.symBlend / 0.65) : 1,
-      quantumRetro: this.quantumRetroBlend,
-      quantumRiftGlow: riftGlow,
-      quantumWaveToRetro: this.quantumWaveToRetro,
-      finaleSupernova: fSupernova,
-      finaleImplode: fImplode,
-      finaleCrtReveal: 0,
-      finalePinpoint: fPinpoint,
-      viewportTilt,
-      lensFlare,
-      lensFlareX: flareNdc.x * 0.5 + 0.5,
-      lensFlareY: flareNdc.y * 0.5 + 0.5,
-      lensFlareTint: flareTint
-    });
+    // Ch V (once the Veil shows) and Ch VI skies: their fbm layers likewise, sampled by skyMat.
+    this.skySoft.render(this.renderer, this.camera, this.canvas, visualEra === 6 || (visualEra === 5 && veilReveal > 0.005));
+    const ps = this.postState;
+    ps.trace = visualEra === 1 ? hero.lightTrace : undefined;
+    ps.photonLens = photonLens;
+    ps.time = visualEra === 6 && this.reducedMotion ? 0 : time;
+    ps.era = visualEra;
+    ps.bass = spectrum.bass;
+    ps.progress = progress;
+    ps.chrono = this.chronoBlend;
+    ps.chronoInfinite = this.chronoInfBlend;
+    ps.veilRiftCrack = this.veilCrackBlend;
+    ps.gravityWellX = gwNdc.x * 0.5 + 0.5;
+    ps.gravityWellY = gwNdc.y * 0.5 + 0.5;
+    ps.gravityWellStrength = gravityWellStrength;
+    ps.horizonDive = this.itemOut.singularityDive;
+    ps.horizonDivePhase = this.itemOut.singularityDivePhase;
+    ps.flash = this.screen.flash;
+    ps.riftSplitX = this.riftSplitX;
+    ps.quantumWaveX = this.quantumWaveOriginX;
+    ps.quantumWaveY = this.quantumWaveOriginY;
+    ps.quantumWaveRadius = waveRadius;
+    ps.quantumWaveStrength = this.reducedMotion ? 0 : waveStrength;
+    ps.quantumLeftEra = ch6 ? 1 + (ch6.leftSplitEra - 1) * Math.min(1, ch6.symBlend / 0.65) : 1;
+    ps.quantumRetro = this.quantumRetroBlend;
+    ps.quantumRiftGlow = riftGlow;
+    ps.quantumWaveToRetro = this.quantumWaveToRetro;
+    ps.finaleSupernova = fSupernova;
+    ps.finaleImplode = fImplode;
+    ps.finaleCrtReveal = 0;
+    ps.finalePinpoint = fPinpoint;
+    ps.viewportTilt = viewportTilt;
+    ps.lensFlare = lensFlare;
+    ps.lensFlareX = flareNdc.x * 0.5 + 0.5;
+    ps.lensFlareY = flareNdc.y * 0.5 + 0.5;
+    ps.lensFlareTint = flareTint;
+    this.post.render(this.scene, this.camera, ps);
   }
 
   private renderEpilogue(f: FrameContext, pullback = 1, crtReveal = 0, pinpoint = 0): void {
@@ -882,23 +948,12 @@ export class SceneManager {
     (sky.uEpilogueResolution.value as THREE.Vector2).set(this.canvas.width, this.canvas.height);
 
     this.env.update(visualEra, this.features, 0, time, spectrum, false, false, true);
-    this.post.render(this.scene, this.camera, {
-      time: motionTime,
-      era: 5,
-      bass: 0.18,
-      progress: 1,
-      chrono: 0,
-      flash: this.screen.flash,
-      riftSplitX: 0,
-      finaleSupernova: 0,
-      finaleImplode: 0,
-      finaleCrtReveal: crtReveal,
-      finalePinpoint: pinpoint,
-      viewportTilt: 0,
-      lensFlare: 0,
-      lensFlareX: 0.5,
-      lensFlareY: 0.5
-    });
+    const ps = this.epiloguePostState;
+    ps.time = motionTime;
+    ps.flash = this.screen.flash;
+    ps.finaleCrtReveal = crtReveal;
+    ps.finalePinpoint = pinpoint;
+    this.post.render(this.scene, this.camera, ps);
     this.screen.flash = Math.max(0, this.screen.flash - dt * 1.5);
   }
 

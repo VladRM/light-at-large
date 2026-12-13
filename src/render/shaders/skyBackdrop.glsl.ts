@@ -1,4 +1,4 @@
-import { MIND_SKY } from './mind.glsl';
+import { MIND_SKY, MIND_SKY_COMMON } from './mind.glsl';
 
 export const SKY_VERTEX = /* glsl */ `
 varying vec2 vUv;
@@ -8,7 +8,8 @@ void main() {
 }
 `;
 
-export const SKY_FRAGMENT = /* glsl */ `
+// Everything both sky passes need: uniforms, noise and the soft layers of the Ch V cosmos and the Ch VI mind sky.
+const SKY_COMMON = /* glsl */ `
 precision highp float;
 
 varying vec2 vUv;
@@ -54,6 +55,58 @@ float fbm(vec2 p) {
   }
   return v;
 }
+
+// The revealed Veil's smooth layers (neural filaments, aurora, aperture glow), added after the starfield.
+vec3 renderCosmosSoft(vec2 uv) {
+  float vt = uVeilTime;
+  float rev = clamp(uVeilReveal, 0.0, 1.0);
+
+  // Subtle cortical / neural-constellation filaments connecting distant stars (revealed inside The Veil!)
+  vec2 nUv = vec2(uv.x * 9.5 - vt * 0.04, uv.y * 5.4);
+  float nf = fbm(nUv);
+  float ridge = 1.0 - abs(nf * 2.0 - 1.0);
+  float synapse = pow(clamp(ridge, 0.0, 1.0), 10.0);
+  vec3 col = vec3(0.24, 0.58, 0.82) * synapse * (0.14 + uBass * 0.1) * (1.0 - uVeilXray * 0.5) * rev;
+
+  // Flowing Aurora curtains (freezes mid-ripple when holding SHIFT!)
+  vec2 p = vec2(uv.x * 3.0 - vt * 0.12, uv.y * 2.0);
+  float n = fbm(p + vec2(0.0, fbm(p * 1.4 + vt * 0.08)));
+  float curtain = smoothstep(0.38, 0.84, n) * smoothstep(0.14, 0.72, uv.y) * smoothstep(1.0, 0.55, uv.y);
+  vec3 aCol = mix(vec3(0.12, 0.84, 0.92), vec3(0.62, 0.28, 0.95), smoothstep(0.2, 0.8, uv.x));
+  aCol = mix(aCol, vec3(1.0, 0.68, 0.35), uBass * 0.45);
+  col += aCol * curtain * (0.46 + uBass * 0.5) * (1.0 - uVeilXray * 0.38) * rev;
+
+  // Soft cosmic aperture glow behind The Veil
+  vec2 core = vec2(0.68, 0.54);
+  float dist = length((uv - core) * vec2(1.77, 1.0));
+  col += vec3(0.45, 0.85, 1.0) * exp(-dist * 4.5) * (0.32 + uBass * 0.28) * rev;
+  return col;
+}
+
+${MIND_SKY_COMMON}
+`;
+
+/**
+ * Reduced-size pass of the Ch V (revealed) and Ch VI skies, drawn by SkySoftPass on a copy of the sky plane with the
+ * world camera, so texel (i, j) is the screen point the full-size sky reads it at. Never declares tSkySoft.
+ */
+export const SKY_SOFT_FRAGMENT = /* glsl */ `
+${SKY_COMMON}
+uniform vec2 uSoftSize;
+
+void main() {
+  vec3 col;
+  if (uEra > 5.5) col = renderMindSoft(gl_FragCoord.xy / uSoftSize);
+  else col = renderCosmosSoft(vUv);
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+export const SKY_FRAGMENT = /* glsl */ `
+${SKY_COMMON}
+// The soft layers of eras 5 and 6 at reduced size, in screen space (valid this frame when uSkySoft is 1).
+uniform sampler2D tSkySoft;
+uniform float uSkySoft;
 
 vec3 renderEra1(vec2 uv) {
   vec3 col = vec3(0.01, 0.03, 0.015);
@@ -149,26 +202,9 @@ vec3 renderEra5Cosmos(vec2 uv) {
     col += vec3(0.88, 0.94, 1.0) * tw * mix(0.95, 0.72, rev);
   }
 
-  // Subtle cortical / neural-constellation filaments connecting distant stars (revealed inside The Veil!)
+  // The neural filaments, aurora and aperture glow of the revealed Veil (smooth: from the reduced-size pass when it ran).
   if (rev > 0.005) {
-    vec2 nUv = vec2(uv.x * 9.5 - vt * 0.04, uv.y * 5.4);
-    float nf = fbm(nUv);
-    float ridge = 1.0 - abs(nf * 2.0 - 1.0);
-    float synapse = pow(clamp(ridge, 0.0, 1.0), 10.0);
-    col += vec3(0.24, 0.58, 0.82) * synapse * (0.14 + uBass * 0.1) * (1.0 - uVeilXray * 0.5) * rev;
-
-    // Flowing Aurora curtains (freezes mid-ripple when holding SHIFT!)
-    vec2 p = vec2(uv.x * 3.0 - vt * 0.12, uv.y * 2.0);
-    float n = fbm(p + vec2(0.0, fbm(p * 1.4 + vt * 0.08)));
-    float curtain = smoothstep(0.38, 0.84, n) * smoothstep(0.14, 0.72, uv.y) * smoothstep(1.0, 0.55, uv.y);
-    vec3 aCol = mix(vec3(0.12, 0.84, 0.92), vec3(0.62, 0.28, 0.95), smoothstep(0.2, 0.8, uv.x));
-    aCol = mix(aCol, vec3(1.0, 0.68, 0.35), uBass * 0.45);
-    col += aCol * curtain * (0.46 + uBass * 0.5) * (1.0 - uVeilXray * 0.38) * rev;
-
-    // Soft cosmic aperture glow behind The Veil
-    vec2 core = vec2(0.68, 0.54);
-    float dist = length((uv - core) * vec2(1.77, 1.0));
-    col += vec3(0.45, 0.85, 1.0) * exp(-dist * 4.5) * (0.32 + uBass * 0.28) * rev;
+    col += uSkySoft > 0.5 ? texture2D(tSkySoft, gl_FragCoord.xy / uMind.xy).rgb : renderCosmosSoft(uv);
   }
 
   // Chrono-Dilate serene cyan-violet stillness tint

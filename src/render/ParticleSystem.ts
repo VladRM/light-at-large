@@ -33,6 +33,7 @@ export class ParticleSystem {
     );
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
+    this.mesh.count = 0;
 
     for (let i = 0; i < MAX_PARTICLES; i++) {
       this.pool.push({
@@ -65,7 +66,7 @@ export class ParticleSystem {
       this.dummy.updateMatrix();
       this.mesh.setMatrixAt(i, this.dummy.matrix);
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.count = 0;
   }
 
   public burst(
@@ -235,18 +236,15 @@ export class ParticleSystem {
   }
 
   public update(dt: number): void {
-    let dirty = false;
+    // Opaque material: draw order is irrelevant, so live particles are packed
+    // into the first `n` instance slots and only that range is uploaded.
+    let n = 0;
     for (let i = 0; i < MAX_PARTICLES; i++) {
       const p = this.pool[i];
       if (!p.active) continue;
-      dirty = true;
       p.life -= dt;
       if (p.life <= 0) {
         p.active = false;
-        this.dummy.position.set(0, -999, 0);
-        this.dummy.scale.set(0, 0, 0);
-        this.dummy.updateMatrix();
-        this.mesh.setMatrixAt(i, this.dummy.matrix);
         continue;
       }
       p.vy -= 13.0 * p.grav * dt;
@@ -259,12 +257,21 @@ export class ParticleSystem {
       this.dummy.rotation.set(p.life * 5, p.life * 4, p.life * 6);
       this.dummy.scale.set(s, s, s);
       this.dummy.updateMatrix();
-      this.mesh.setMatrixAt(i, this.dummy.matrix);
-      this.mesh.setColorAt(i, p.color);
+      this.mesh.setMatrixAt(n, this.dummy.matrix);
+      this.mesh.setColorAt(n, p.color);
+      n++;
     }
-    if (dirty) {
-      this.mesh.instanceMatrix.needsUpdate = true;
-      if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    this.mesh.count = n;
+    if (n === 0) return;
+    const m = this.mesh.instanceMatrix;
+    m.clearUpdateRanges();
+    m.addUpdateRange(0, n * 16);
+    m.needsUpdate = true;
+    const c = this.mesh.instanceColor;
+    if (c) {
+      c.clearUpdateRanges();
+      c.addUpdateRange(0, n * 3);
+      c.needsUpdate = true;
     }
   }
 }

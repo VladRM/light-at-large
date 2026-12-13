@@ -128,8 +128,10 @@ export function updateItemVisuals(visuals: readonly ItemVisual[], frame: ItemFra
     const waitingForDetector = it.observerBridge !== undefined && hero.observerTrace?.observedAt === null;
     v.mesh.visible = fade > 0.002 && !waitingForDetector;
     if (v.mirrorMesh && v.mirrorMat) {
-      v.mirrorMesh.visible = v.mesh.visible;
-      v.mirrorMat.opacity = v.mirrorBaseOpacity * reflectK * fade;
+      const reflectOpacity = v.mirrorBaseOpacity * reflectK * fade;
+      // Near-invisible clones (Ch VI fades them out) are not worth a draw call.
+      v.mirrorMesh.visible = v.mesh.visible && reflectOpacity >= 0.004;
+      v.mirrorMat.opacity = reflectOpacity;
     }
     if (!v.mesh.visible) continue;
 

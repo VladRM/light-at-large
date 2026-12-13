@@ -1,5 +1,6 @@
 import type { EraId, SimEvent } from '../core/types';
 import { assertNever } from '../core/util';
+import { releaseVoice } from './voice';
 
 export class SfxEngine {
   private ctx: AudioContext;
@@ -368,6 +369,7 @@ export class SfxEngine {
     g.connect(this.out);
     osc.start(start);
     osc.stop(start + dur + 0.02);
+    releaseVoice(osc, [g]);
   }
 
   private sweepGate(now: number, era: EraId): void {
@@ -388,6 +390,7 @@ export class SfxEngine {
     g.connect(this.out);
     osc.start(now);
     osc.stop(now + 0.26);
+    releaseVoice(osc, [f, g]);
   }
 
   /**
@@ -415,6 +418,7 @@ export class SfxEngine {
     ng.connect(this.out);
     noise.start(now);
     noise.stop(now + 1.2);
+    releaseVoice(noise, [bp, ng]);
 
     // Sub swell (D2 settling)
     const sub = ctx.createOscillator();
@@ -429,6 +433,7 @@ export class SfxEngine {
     sg.connect(this.out);
     sub.start(now);
     sub.stop(now + 0.95);
+    releaseVoice(sub, [sg]);
 
     // Warm chord bloom through a lowpass that opens as it swells
     const lp = ctx.createBiquadFilter();
@@ -442,6 +447,7 @@ export class SfxEngine {
     cg.gain.exponentialRampToValueAtTime(0.001, now + 2.2);
     lp.connect(cg);
     cg.connect(this.out);
+    const chordOscs: OscillatorNode[] = [];
     const notes = [146.83, 220.0, 329.63, 349.23, 440.0];
     for (let i = 0; i < notes.length; i++) {
       for (const detune of [-6, 6]) {
@@ -452,8 +458,10 @@ export class SfxEngine {
         o.connect(lp);
         o.start(now + i * 0.018);
         o.stop(now + 2.25);
+        chordOscs.push(o);
       }
     }
+    releaseVoice(chordOscs, [lp, cg]);
     this.tone(now + 0.06, 'sine', 1174.66, 1174.66, 1.3, 0.035);
     this.tone(now + 0.12, 'sine', 1760, 1760, 1.0, 0.02);
   }
@@ -474,6 +482,7 @@ export class SfxEngine {
     ng.connect(this.out);
     noise.start(now);
     noise.stop(now + 0.25);
+    releaseVoice(noise, [lp, ng]);
   }
 
   /** Ch V: monumental Veil ring shattering into cascading crystalline D-Dorian harmonics + sub drop. */
@@ -501,6 +510,7 @@ export class SfxEngine {
     ng.connect(this.out);
     noise.start(now);
     noise.stop(now + 0.9);
+    releaseVoice(noise, [bp, ng]);
   }
 
   /** Ch V Gargantua capture: accelerating downward gravitational pitch-suck culminating in a deep implosion crunch. */
@@ -524,6 +534,7 @@ export class SfxEngine {
     pg.connect(this.out);
     pullNoise.start(now);
     pullNoise.stop(now + 0.75);
+    releaseVoice(pullNoise, [bp, pg]);
 
     // 2. Implosion crunch at the singularity core (+0.65 s)
     const imp = now + 0.65;
@@ -542,6 +553,7 @@ export class SfxEngine {
     cg.connect(this.out);
     crunch.start(imp);
     crunch.stop(imp + 0.38);
+    releaseVoice(crunch, [lp, cg]);
   }
 
   /** Ch V opening: plunging straight into Gargantua -> monumental gravitational sub-drop + whoosh + cyan D-Dorian bloom. */
@@ -570,6 +582,7 @@ export class SfxEngine {
     ng.connect(this.out);
     noise.start(now);
     noise.stop(now + 1.2);
+    releaseVoice(noise, [bp, ng]);
   }
 
   /** Ch V climax: Surrender Wall dissolves -> shimmering open chord + unmistakable 1974 1-bit phosphor ping! */

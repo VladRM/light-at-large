@@ -105,8 +105,9 @@ export class QuantumRails {
   }
 
   update(x: number, y: number, time: number, retro: number, mirror: number, gravity: number, wave: number, fade: number, beatWidth: number) {
-    for (const mesh of [this.floor, this.ceiling]) {
-      const upper = mesh === this.ceiling;
+    for (let k = 0; k < 2; k++) {
+      const upper = k === 1;
+      const mesh = upper ? this.ceiling : this.floor;
       const u = mesh.material.uniforms;
       mesh.position.x = x;
       u.uBeatWidth.value = beatWidth;

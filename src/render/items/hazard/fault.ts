@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import type { EraId, LevelItem } from '../../../core/types';
+import { markShared } from '../../dispose';
+
+/** Unit quad shared by every fault (all chapters): flagged shared so chapter disposal keeps it. */
+let faultQuad: THREE.PlaneGeometry | null = null;
 
 // Build the fault from its floor outwards. A single rotation mirrors the
 // artwork for all ceiling and twin placements without changing the hazard.
@@ -70,7 +74,9 @@ export function makeFault(item: LevelItem, era: EraId) {
       }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), field);
+  // The quad is shared; the material stays per item (its seed / live uniforms are per item).
+  faultQuad ??= markShared(new THREE.PlaneGeometry(1, 1));
+  const mesh = new THREE.Mesh(faultQuad, field);
   // The glass and the lip of an inverted rail cannot occlude a lethal contact.
   mesh.renderOrder = 2;
   field.depthTest = false;
