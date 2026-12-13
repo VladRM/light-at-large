@@ -7,11 +7,12 @@
  * Beam search over appended inputs: run the route, look at where the hero dies, try adding one
  * input (tap / hold, jump / secondary) on the beat grid shortly before that point, keep the best
  * K routes by (pass, qualia, progress). Prints the best route as a RouteStep[] literal to paste into
- * scripts/routes/ch<N>.ts (then hand-tidy and comment it).
+ * scripts/routes/<slug>.ts (then hand-tidy and comment it).
  */
 import { compileChapter } from '../src/chapters';
 import type { EraId } from '../src/core/types';
 import type { RouteStep } from './routes/types';
+import { ROUTE_SLUGS, lookupRoute } from './routes';
 import { runSim, type SimResult } from './sim-core';
 
 interface Node {
@@ -53,13 +54,17 @@ function fmt(route: RouteStep[]): string {
   return `[\n${lines.join('\n')}\n]`;
 }
 
+/** True when args[i] is the value of a preceding `--flag` (so it is not the positional chapter). */
+const isFlagValue = (args: string[], i: number): boolean => i > 0 && args[i - 1].startsWith('--') && args[i - 1] !== '--no-secondary';
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
-  const n = Number(args.find((a) => !a.startsWith('--') && /^\d$/.test(a)));
-  if (!(n >= 0 && n <= 7)) {
-    console.error('usage: npm run route-search -- <chapter 0-7> [--beam K] [--grid G] [--window W] [--levels L]');
+  const info = lookupRoute(args.find((a, i) => !a.startsWith('--') && !isFlagValue(args, i)) ?? '');
+  if (!info) {
+    console.error(`usage: npm run route-search -- <era id 0-7 | ${ROUTE_SLUGS.join(' | ')}> [--beam K] [--grid G] [--window W] [--levels L] [--from <era id | slug>]`);
     process.exit(2);
   }
+  const n = info.era;
   const beam = argNum(args, '--beam', 24);
   qualiaWeight = argNum(args, '--qualia-weight', 25);
   const grid = argNum(args, '--grid', 0.5);
@@ -81,7 +86,18 @@ async function main(): Promise<void> {
 
   let start: RouteStep[] = [];
   if (fromIdx >= 0) {
-    const mod = (await import(`./routes/${args[fromIdx + 1]}.ts`)) as { route: RouteStep[] };
+    const fromKey = args[fromIdx + 1] ?? '';
+    // an era id / slug resolves through the map; any other name is an experimental route file
+    const fromName = lookupRoute(fromKey)?.slug ?? fromKey;
+    if (!/^[a-z0-9-]+$/.test(fromName) || fromName === 'index' || fromName === 'types' || fromName === 'all') {
+      console.error(`invalid --from "${fromKey}"`);
+      process.exit(2);
+    }
+    const mod = (await import(`./routes/${fromName}.ts`)) as { route?: RouteStep[] };
+    if (!mod.route) {
+      console.error(`no route module scripts/routes/${fromName}.ts`);
+      process.exit(2);
+    }
     start = mod.route;
   }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compileChapter } from '../src/chapters';
 import { formatResult, runSim, type SimResult } from '../scripts/sim-core';
 import type { RouteStep } from '../scripts/routes/types';
+import { snapshotName } from '../scripts/routes';
 import { CHAPTERS, EXPECTED_QUALIA, ROUTES, serialiseRun, simChapter } from './sim-harness';
 
 describe.each(CHAPTERS)('chapter %i reference route', (n) => {
@@ -13,7 +14,7 @@ describe.each(CHAPTERS)('chapter %i reference route', (n) => {
 
   it('matches the golden event log', async () => {
     // Regenerate (only for an intentional gameplay change): npx vitest run -u
-    await expect(serialiseRun(simChapter(n))).toMatchFileSnapshot(`./__snapshots__/ch${n}.events.txt`);
+    await expect(serialiseRun(simChapter(n))).toMatchFileSnapshot(`./__snapshots__/${snapshotName(n)}`);
   });
 
   it('is deterministic across runs', () => {

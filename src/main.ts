@@ -29,14 +29,14 @@ import type { DebugConsoleApi, DebugContext, DebugHooks } from './debug/types';
 import type { RouteStep } from '../scripts/routes/types';
 
 const ROUTE_LOADERS: Record<EraId, () => Promise<{ route: RouteStep[] }>> = {
-  7: () => import('../scripts/routes/ch7.ts'),
-  0: () => import('../scripts/routes/ch0.ts'),
-  1: () => import('../scripts/routes/ch1.ts'),
-  2: () => import('../scripts/routes/ch2.ts'),
-  3: () => import('../scripts/routes/ch3.ts'),
-  4: () => import('../scripts/routes/ch4.ts'),
-  5: () => import('../scripts/routes/ch5.ts'),
-  6: () => import('../scripts/routes/ch6.ts')
+  7: () => import('../scripts/routes/palimpsest.ts'),
+  0: () => import('../scripts/routes/afterimage.ts'),
+  1: () => import('../scripts/routes/pinhole.ts'),
+  2: () => import('../scripts/routes/duality.ts'),
+  3: () => import('../scripts/routes/interface.ts'),
+  4: () => import('../scripts/routes/retina.ts'),
+  5: () => import('../scripts/routes/veil.ts'),
+  6: () => import('../scripts/routes/mind-at-large.ts')
 };
 
 const FIXED_DT = 1 / 120;
@@ -106,7 +106,7 @@ const TIMINGS: Record<'full' | 'reduced', Timings> = {
 const AMBIENCE_QUICK_FADE = 0.6;
 const EPILOGUE_AMBIENCE_FADE = 2.4;
 
-/** Feeds a headless reference route (scripts/routes/ch<N>.ts) into the live game: URL seek + dev autoplay. */
+/** Feeds a headless reference route (scripts/routes/<slug>.ts) into the live game: URL seek + dev autoplay. */
 interface RouteInput {
   seek(musicTime: number): void;
   apply(stepEnd: number, input: { primaryHeld: boolean; primaryPressed: boolean; secondaryHeld: boolean; secondaryPressed: boolean }): void;

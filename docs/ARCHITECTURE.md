@@ -92,8 +92,8 @@ light-at-large/
 │   ├── sim-core.ts        runSim(chapter, route): PhysicsEngine without WebGL/audio
 │   ├── sim-chapter.ts     CLI for one chapter       sim-all.ts  all eight reference routes
 │   ├── route-search.ts    beam-search route finder  route-feeder.ts  RouteStep[] -> per-step input
-│   └── routes/            types.ts (RouteStep), ch0.ts … ch7.ts reference routes (file = era id)
-└── tests/                 routes.test.ts, sim-harness.ts, __snapshots__/chN.events.txt
+│   └── routes/            types.ts (RouteStep), index.ts (era id ↔ slug map), all.ts, and one reference route per chapter named by slug (`pinhole.ts` … `mind-at-large.ts`)
+└── tests/                 routes.test.ts, sim-harness.ts, __snapshots__/<slug>.events.txt
 ```
 
 ---
@@ -147,7 +147,7 @@ The compiler enforces most of this: each step below sits behind an exhaustive `s
 4. `render/items/<kind>.ts` exporting an `ItemVisualModule` (`build`, optional `update`), registered in `ITEM_VISUALS` in `render/items/index.ts` (missing entry = compile error).
 5. If it emits a new `SimEvent` type: `EventFx.processEvents` and `SfxEngine.play` switches (assertNever).
 6. If it gates visuals, add a flag to `ChapterFeatures` + `deriveChapterFeatures`, and consume the flag in the renderer.
-7. Place it in a chapter, update the chapter's reference route in `scripts/routes/chN.ts` if needed, run the tests and update the golden snapshot deliberately (section 6).
+7. Place it in a chapter, update the chapter's reference route in `scripts/routes/<slug>.ts` if needed, run the tests and update the golden snapshot deliberately (section 6).
 
 **New `GateKind`**
 1. `core/types.ts`: add to `GateKind`.
@@ -170,9 +170,9 @@ The compiler enforces most of this: each step below sits behind an exhaustive `s
 | `npm run typecheck` | `tsc --noEmit` for `tsconfig.json` (src) and `tsconfig.scripts.json` (scripts + tests) |
 | `npm run lint` | ESLint over the repo |
 | `npm test` | Vitest: reference routes pass with expected qualia, golden event logs, determinism |
-| `npm run sim -- <0-7> [--trace] [--quiet] [--route name]` | Headless run of one chapter's route (`scripts/routes/<name>.ts`, default `ch<N>`); prints PASS / FAIL with cause |
+| `npm run sim -- <era id 0-7 \| slug> [--trace] [--quiet] [--route name]` | Headless run of one chapter's route (`scripts/routes/<name>.ts`, default the chapter's slug, e.g. `palimpsest`); prints PASS / FAIL with cause |
 | `npm run sim:all` | All eight reference routes; non-zero exit on any failure |
-| `npm run route-search -- <0-7> [--beam --grid --window --levels --from --holds --sec-holds --no-secondary --focus --qualia-weight]` | Beam-search finder that prints a `RouteStep[]` to paste into `scripts/routes/chN.ts` (not in CI) |
+| `npm run route-search -- <era id 0-7 \| slug> [--beam --grid --window --levels --from --holds --sec-holds --no-secondary --focus --qualia-weight]` | Beam-search finder that prints a `RouteStep[]` to paste into `scripts/routes/<slug>.ts` (not in CI) |
 
 CI (`.github/workflows/ci.yml`, push/PR to main, Node 22): `npm ci` → typecheck → lint → test → build → `sim:all`.
 
@@ -200,7 +200,7 @@ Every chapter holds 120 fps at 3200×1800 on the reference machine; [PERFORMANCE
 
 ### Headless simulator and golden snapshots
 
-`scripts/sim-core.ts` runs the real `PhysicsEngine` against a compiled chapter with a `RouteStep[]` (`beat`, `action: jump | secondary | left | right`, optional `hold` in beats), fed by `RouteFeeder` — the same feeder the in-browser autoplay uses. `tests/routes.test.ts` checks each route passes with `EXPECTED_QUALIA` and compares the serialised event log (`tests/sim-harness.ts`) to `tests/__snapshots__/chN.events.txt`.
+`scripts/sim-core.ts` runs the real `PhysicsEngine` against a compiled chapter with a `RouteStep[]` (`beat`, `action: jump | secondary | left | right`, optional `hold` in beats), fed by `RouteFeeder` — the same feeder the in-browser autoplay uses. `tests/routes.test.ts` checks each route passes with `EXPECTED_QUALIA` and compares the serialised event log (`tests/sim-harness.ts`) to `tests/__snapshots__/<slug>.events.txt`.
 
 A snapshot diff means gameplay changed. Update only when that is intended: `npx vitest run -u`, then review the diff of the `.events.txt` files before committing.
 

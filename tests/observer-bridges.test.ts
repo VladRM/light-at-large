@@ -3,7 +3,7 @@ import { compileChapter } from '../src/chapters';
 import { resetChapterRuntimeState } from '../src/chapters/ChapterBuilder';
 import { stepTo } from './sim-harness';
 import { PhysicsEngine, getItemY } from '../src/core/PhysicsEngine';
-import { route } from '../scripts/routes/ch6';
+import { route } from '../scripts/routes/mind-at-large';
 import { RouteFeeder } from '../scripts/route-feeder';
 import { formatResult, runSim } from '../scripts/sim-core';
 

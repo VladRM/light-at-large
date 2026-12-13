@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RouteFeeder } from '../scripts/route-feeder';
-import { route } from '../scripts/routes/ch0';
+import { route } from '../scripts/routes/afterimage';
 import { FIXED_DT, runSim } from '../scripts/sim-core';
 import { resetChapterRuntimeState } from '../src/chapters/ChapterBuilder';
 import { buildChapter0, ECHO_BEATS } from '../src/chapters/ch0_afterimage';

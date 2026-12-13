@@ -29,14 +29,14 @@ The walk order is `CAMPAIGN` in `src/chapters/index.ts`: era ids `1, 2, 3, 4, 7,
 
 | Ch. | Era id | File · route | Year · era | Title | BPM · speed | Beats · length | New for the player |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
-| I | 1 | `ch1_pinhole.ts` · `routes/ch1.ts` | 1974 · Phosphor CRT | The Pinhole | 120 · 9.6 u/s | 96 · ~45 s | Jump; mid-air Relays; capacitors; Overclock |
-| II | 2 | `ch2_duality.ts` · `routes/ch2.ts` | 1987 · Microchip Die | Duality | 128 · 10.6 u/s | 88 · ~40 s | Wave Form (hold to rise); Bus B via |
-| III | 3 | `ch3_interface.ts` · `routes/ch3.ts` | 1998 · 3D Engine | The Interface | 136 · 11.6 u/s | 90 · ~38 s | `SHIFT` lane switch in the Z-corridor; signed gravity |
-| IV | 4 | `ch4_retina.ts` · `routes/ch4.ts` | 2024 · Photonic Resonance | The Retina | 132 · 12.2 u/s | 76 · ~34.5 s | The Mirror Twin (one beat late, then in sync) |
-| V | 7 | `palimpsest.ts` + `core/palimpsest.ts` · `routes/ch7.ts` | 2030 · Optical Archive | The Palimpsest | 132 · 12.0 u/s | 129.6 · ~57.4 s | Your recorded path becomes the score; tap `SHIFT` to release a page |
-| VI | 5 | `ch5_veil.ts` · `routes/ch5.ts` | 2038 · Cosmic Horizon | The Veil | 140 · 12.8 u/s | 92 · ~39.4 s | Hold `SHIFT`: Photon Frame freezes the Veil's clock |
-| VII | 0 | `ch0_afterimage.ts` · `routes/ch0.ts` | 00 · Between Moments | The Afterimage | 120 · 10 u/s | 104 · 52 s | A 16-beat echo duet across the water |
-| VIII | 6 | `ch6_mind_at_large.ts` · `routes/ch6.ts` | ∞ · Undivided Light | Mind at Large | 144 · 13.4 u/s | 139 · ~56.3 s | Tap `SHIFT`: switch green ↔ cyan phase; reverse gravity |
+| I | 1 | `ch1_pinhole.ts` · `routes/pinhole.ts` | 1974 · Phosphor CRT | The Pinhole | 120 · 9.6 u/s | 96 · ~45 s | Jump; mid-air Relays; capacitors; Overclock |
+| II | 2 | `ch2_duality.ts` · `routes/duality.ts` | 1987 · Microchip Die | Duality | 128 · 10.6 u/s | 88 · ~40 s | Wave Form (hold to rise); Bus B via |
+| III | 3 | `ch3_interface.ts` · `routes/interface.ts` | 1998 · 3D Engine | The Interface | 136 · 11.6 u/s | 90 · ~38 s | `SHIFT` lane switch in the Z-corridor; signed gravity |
+| IV | 4 | `ch4_retina.ts` · `routes/retina.ts` | 2024 · Photonic Resonance | The Retina | 132 · 12.2 u/s | 76 · ~34.5 s | The Mirror Twin (one beat late, then in sync) |
+| V | 7 | `palimpsest.ts` + `core/palimpsest.ts` · `routes/palimpsest.ts` | 2030 · Optical Archive | The Palimpsest | 132 · 12.0 u/s | 129.6 · ~57.4 s | Your recorded path becomes the score; tap `SHIFT` to release a page |
+| VI | 5 | `ch5_veil.ts` · `routes/veil.ts` | 2038 · Cosmic Horizon | The Veil | 140 · 12.8 u/s | 92 · ~39.4 s | Hold `SHIFT`: Photon Frame freezes the Veil's clock |
+| VII | 0 | `ch0_afterimage.ts` · `routes/afterimage.ts` | 00 · Between Moments | The Afterimage | 120 · 10 u/s | 104 · 52 s | A 16-beat echo duet across the water |
+| VIII | 6 | `ch6_mind_at_large.ts` · `routes/mind-at-large.ts` | ∞ · Undivided Light | Mind at Large | 144 · 13.4 u/s | 139 · ~56.3 s | Tap `SHIFT`: switch green ↔ cyan phase; reverse gravity |
 
 Lengths are music time on the reference route (Overclock and the Z-corridor shorten Chapters I–III, V and VIII). Each chapter closes with a `CHAPTER_CLOSURES` entry (telemetry · thesis · question) on the passage screen; Chapter VIII has none and hands over to `EPILOGUE_LINES`.
 
@@ -279,7 +279,7 @@ Run `npm run sim -- 7` or open `?interlude=7`.
   - **Special Relativity (Photon Reference Frame)**: For light traveling at $c$, proper time is zero ($\Delta\tau = 0$) — light itself does not experience linear time. Linear time is the first filter imposed by **Huxley's Reducing Valve / Kastrup's Dissociative Boundary**.
   - **The Inversion**: Outer space is the outer skin of a living mind. As the three concentric membranes of The Veil shatter one by one, freezing time peels back the cosmic dashboard like an X-ray—revealing the earlier eras (`1974` phosphor, `1987` traces, `1998` wireframes) stacked underneath the stars, culminating in an unbroken wall of light that only dissolves through stillness (`SHIFT`) to crack open the first vertical **1974 CRT Rift** into the dark interval of Chapter VII (The Afterimage).
 - **Universal Portal Jump Law**: Every Membrane Ring Aperture, Double-Slit, Photon Detector, and Exit Aperture is elevated (`y ≥ 1.25 u`, `requireAperture: true`) with clean runway.
-- **Verification Target**: `npm run sim -- 5` with `scripts/routes/ch5.ts` → `PASS  qualia 3/3`, single-input timing tolerances verified (both `SPACE` and `SHIFT` hold/release windows), plus negative checks proving frozen shutters, anti-phase releases, orbital bridges, the Cosmic Eye (walking under, jumping without `SHIFT`, `SHIFT` without a jump, and releasing `SHIFT` at `58.0` all die; vitest cases in `tests/routes.test.ts`), the Horizon Roll, and the Surrender Wall cannot be trivially bypassed.
+- **Verification Target**: `npm run sim -- 5` with `scripts/routes/veil.ts` → `PASS  qualia 3/3`, single-input timing tolerances verified (both `SPACE` and `SHIFT` hold/release windows), plus negative checks proving frozen shutters, anti-phase releases, orbital bridges, the Cosmic Eye (walking under, jumping without `SHIFT`, `SHIFT` without a jump, and releasing `SHIFT` at `58.0` all die; vitest cases in `tests/routes.test.ts`), the Horizon Roll, and the Surrender Wall cannot be trivially bypassed.
 
 ### Core Mechanics & Engine Systems
 
