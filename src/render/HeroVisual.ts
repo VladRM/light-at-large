@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Photon, PHOTON_TINT } from './Photon';
 import type { ChapterFeatures } from '../core/types';
 import type { ParticleSystem } from './ParticleSystem';
+import { HERO_OVERLAY_LAYER } from './PostPipeline';
 import type { PulseFx } from './PulseFx';
 import type { WaveRibbon } from './WaveRibbon';
 import { CYAN, ERA_THEMES, GOLD, type EraTheme } from './theme';
@@ -95,6 +96,15 @@ export class HeroVisual {
   private captureActive = false;
   private captureImploded = false;
   private captureStart = new THREE.Vector3();
+
+  /**
+   * The hero's own drawables (photon body, shield, Chrono Halo, Wave Form ribbon). Under the 1987 chip raster
+   * (era 2) they move to HERO_OVERLAY_LAYER, which PostPipeline draws at canvas size over the 640x360 world. The rail
+   * contact anchor, the trail, sparks and Gargantua escape FX stay in the world raster; the hero light stays on
+   * layer 0 so it keeps lighting the world.
+   */
+  private readonly crispParts: THREE.Object3D[] = [];
+  private crisp = false;
 
   private readonly tmpColorA = new THREE.Color();
   private readonly tmpColorB = new THREE.Color();
@@ -226,6 +236,20 @@ export class HeroVisual {
       this.dopplerGhosts.push({ mesh, mat });
       scene.add(mesh);
     }
+
+    for (const root of [this.photon, this.shield, this.chronoHaloGroup, ribbon.group]) {
+      root.traverse(o => {
+        if ((o as THREE.Mesh).isMesh || (o as THREE.Line).isLine) this.crispParts.push(o);
+      });
+    }
+  }
+
+  /** Era 2: put the hero's drawables on the crisp overlay layer (or back on layer 0). */
+  private setCrisp(on: boolean): void {
+    if (on === this.crisp) return;
+    this.crisp = on;
+    const layer = on ? HERO_OVERLAY_LAYER : 0;
+    for (const o of this.crispParts) o.layers.set(layer);
   }
 
   /** Adopt the light and wave colors of this era. */
@@ -271,6 +295,7 @@ export class HeroVisual {
     singularity?: SingularityHeroState
   ): void {
     const { hero, time, dt, spectrum } = f;
+    this.setCrisp(f.visualEra === 2);
     const exitGone = exit.released;
     const hx = hero.x + 0.5;
     const hy = hero.y + 0.5;

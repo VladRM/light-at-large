@@ -64,6 +64,8 @@ varying vec2 vUv;
 
 uniform sampler2D tScene;
 uniform sampler2D tGlow;
+// Era 2: the hero drawn at canvas size (PostPipeline heroRt), premultiplied over transparent black.
+uniform sampler2D tHero;
 uniform float uGlowGain;
 uniform vec3 uPhoton;
 uniform sampler2D uScope;
@@ -213,6 +215,13 @@ vec3 shade2024Retina(vec2 uv) {
     texture2D(tScene, uv - dir * ca).b
   );
   col += glowTap(uv) * (1.15 + uBass * 0.55);
+  // 2024 cinematic glass: a faint warm anamorphic streak spreading the brightest lights sideways (glow taps only).
+  vec3 streak = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    float o = 0.012 + float(i * i) * 0.016;
+    streak += (glowTap(uv + vec2(o, 0.0)) + glowTap(uv - vec2(o, 0.0))) * (0.5 - float(i) * 0.11);
+  }
+  col += streak * vec3(1.0, 0.74, 0.56) * (0.07 + uBass * 0.05);
   return col * (1.0 - dot(dir, dir) * 0.42);
 }
 
@@ -401,8 +410,12 @@ void main() {
     col = shade1974CRT(uv, smoothstep(0.82, 0.99, uProgress));
     // Soften the green phosphor while preserving the white beam and dim grid.
     col *= 1.0 - 0.05 * smoothstep(0.15, 0.45, col.g - max(col.r, col.b));
-  } else if (uEra < 2.5) col = shade1987Chip(uv);
-  else if (uEra < 3.5) col = shade19983dfx(uv);
+  } else if (uEra < 2.5) {
+    col = shade1987Chip(uv);
+    // The hero stays crisp over the chip raster, at the same uv so tilt and row tear move it with the world.
+    vec4 hero = texture2D(tHero, uv);
+    col = col * (1.0 - hero.a) + hero.rgb;
+  } else if (uEra < 3.5) col = shade19983dfx(uv);
   else if (uEra < 4.5) col = shade2024Retina(uv);
   else if (uEra < 5.5) col = shade2038Cosmos(uv);
   else {

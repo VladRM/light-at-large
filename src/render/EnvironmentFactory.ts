@@ -4,7 +4,13 @@ import { BUS_B_Z, CORRIDOR_LANE_WIDTH, corridorLaneZ } from '../core/constants';
 import { getCh6Choreography } from '../core/quantum';
 import type { SpectrumData } from '../audio/SynthEngine';
 import { getEraTextures } from './EraTextures';
+import { RetinaEnvironment } from './RetinaEnvironment';
+import { RETINA_FOVEA_EL } from './shaders/retina.glsl';
 import { ERA_THEMES, MIRROR_GLASS_OPACITY } from './theme';
+
+/** Lens ring opacities (inner -> outer): the 2024 skin, and their echo in Ch VI (scaled by its weight there). */
+const RETINA_RING_OPACITY = [0.3, 0.22, 0.16];
+const CH6_RING_OPACITY = [0.22, 0.17, 0.14];
 
 /** The chapter features the environment needs (gameplay structures it must show in any skin). */
 export type EnvFeatures = Pick<ChapterFeatures, 'busB' | 'corridor3D' | 'mirror' | 'quantumPhase'>;
@@ -14,7 +20,7 @@ export type EnvFeatures = Pick<ChapterFeatures, 'busB' | 'corridor3D' | 'mirror'
  * - Ch I (1974): Stark phosphor glass line
  * - Ch II (1987): Clean Macro-Microchip PCB Die (subtle IC chips & etched silicon wafer)
  * - Ch III (1998): Clean Minimalist 3D Void (sparse matte polyhedra, clean 2-lane corridor)
- * - Ch IV (2024): Obsidian Mirror Floor + serene Neural Horizon pillars
+ * - Ch IV (2024): Etched obsidian glass floor, photonic light pipes, vitreous motes and lens rings round the fovea
  * - Ch V & VI (2038 / ∞): Floating cosmic starlight filaments
  */
 export class EnvironmentFactory {
@@ -34,11 +40,10 @@ export class EnvironmentFactory {
   private polyLandmarks: THREE.Mesh[] = [];
   private geodesic: THREE.Mesh;
 
-  // Ch IV: Serene Retina Optical Iris Rings & Low-Profile Photonic Waveguide Pillars (top + mirror)
+  // Ch IV: lens rings framing the fovea (Ch VI reuses them) + the etched glass, light pipes and motes (2024 skin)
   private retinaGroup: THREE.Group;
   private retinaIrisRings: THREE.Mesh[] = [];
-  private retinaCols: THREE.Mesh[] = [];
-  private retinaMirrors: THREE.Mesh[] = [];
+  private retinaWorld: RetinaEnvironment;
 
   // Ch V / VI: Sculpted Cosmic Crystal Obelisks with orbital starlight rings
   private cosmosGroup: THREE.Group;
@@ -233,7 +238,7 @@ export class EnvironmentFactory {
     this.voidGroup.add(this.geodesic);
     this.group.add(this.voidGroup, this.corridorGroup);
 
-    // 4. Ch IV: Serene Retinal Optical Iris Rings & Low-Profile Smoked Obsidian Waveguide Pillars
+    // 4. Ch IV: Retinal lens rings (round the fovea of the sky) & the Retina's own glass / light-pipe world
     this.retinaGroup = new THREE.Group();
     const irisSpecs = [
       { r: 5.8, tube: 0.06, col: 0xffb84d, op: 0.22, z: -22.5 },
@@ -253,34 +258,9 @@ export class EnvironmentFactory {
       this.retinaIrisRings.push(ring);
       this.retinaGroup.add(ring);
     }
-
-    const colGeom = new THREE.BoxGeometry(0.68, 1.0, 0.68);
-    for (let i = 0; i < 18; i++) {
-      const hue = 0.08 + (i / 18) * 0.06; // refined warm gold -> amber-rose
-      const c = new THREE.Color().setHSL(hue, 0.72, 0.44);
-      const topBar = new THREE.Mesh(
-        colGeom,
-        new THREE.MeshStandardMaterial({
-          color: 0x0b0816,
-          emissive: c,
-          emissiveIntensity: 0.36,
-          roughness: 0.22,
-          metalness: 0.82
-        })
-      );
-      topBar.position.set((i - 9) * 3.4, 0.8, -16.5);
-      this.retinaCols.push(topBar);
-      this.retinaGroup.add(topBar);
-
-      const mirBar = new THREE.Mesh(
-        colGeom,
-        new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.13 })
-      );
-      mirBar.position.set((i - 9) * 3.4, -0.8, -16.5);
-      this.retinaMirrors.push(mirBar);
-      this.retinaGroup.add(mirBar);
-    }
     this.group.add(this.retinaGroup);
+    this.retinaWorld = new RetinaEnvironment();
+    this.group.add(this.retinaWorld.group);
 
     // 5. Ch V & VI: Sculpted Cosmic Crystal Obelisks (double-tapered faceted spires + wireframe + inclined halo!)
     this.cosmosGroup = new THREE.Group();
@@ -399,6 +379,7 @@ export class EnvironmentFactory {
     this.pcbGroup.visible = era === 2;
     this.voidGroup.visible = era === 3 || (ch6 !== null && ch6.geodesicWeight > 0.01);
     this.retinaGroup.visible = era === 4 || (ch6 !== null && ch6.retinaRingsWeight > 0.01);
+    this.retinaWorld.group.visible = era === 4 && slab;
     this.cosmosGroup.visible = era === 5 && veilReveal > 0.005;
 
     const onB = busLayer === 'b';
@@ -502,7 +483,10 @@ export class EnvironmentFactory {
     if (era === 4 || (ch6 && ch6.retinaRingsWeight > 0.01)) {
       const rw = era === 4 ? 1 : 0.38 * ch6!.retinaRingsWeight;
       this.retinaGroup.position.x = heroX + 6;
-      const baseRingOp = [0.22, 0.17, 0.14];
+      // Ch IV: lift the rings onto the fovea of the sky (its elevation seen from the camera of either framing).
+      const camY = 3.15 + (1.35 - 3.15) * mirrorBlend;
+      this.retinaGroup.position.y = era === 4 ? camY + Math.tan(RETINA_FOVEA_EL) * 42 - 3.6 : 0;
+      const baseRingOp = era === 4 ? RETINA_RING_OPACITY : CH6_RING_OPACITY;
       for (let i = 0; i < this.retinaIrisRings.length; i++) {
         const ring = this.retinaIrisRings[i];
         ring.rotation.z = time * (i % 2 === 0 ? 0.08 : -0.06) + i * 0.6;
@@ -510,19 +494,8 @@ export class EnvironmentFactory {
         ring.scale.setScalar(pulse * (era === 4 ? 1 : 0.85 + 0.25 * rw));
         (ring.material as THREE.MeshBasicMaterial).opacity = baseRingOp[i] * rw;
       }
-      const showCols = era === 4;
-      for (let i = 0; i < this.retinaCols.length; i++) {
-        this.retinaCols[i].visible = showCols;
-        this.retinaMirrors[i].visible = showCols;
-        if (!showCols) continue;
-        const v = spectrum.bars[(i * 2) % spectrum.bars.length] ?? 0;
-        const h = 1.0 + v * 2.4 + Math.sin(time * 1.6 + i * 0.45) * 0.22;
-        this.retinaCols[i].scale.y = h;
-        this.retinaCols[i].position.y = h * 0.5;
-        this.retinaMirrors[i].scale.y = h;
-        this.retinaMirrors[i].position.y = -h * 0.5;
-      }
     }
+    if (this.retinaWorld.group.visible) this.retinaWorld.update(heroX, time, beat, spectrum, mirrorBlend);
 
     if (era >= 5 && this.cosmosGroup.visible) {
       const rev = Math.max(0, Math.min(1, veilReveal));

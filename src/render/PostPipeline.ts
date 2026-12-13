@@ -53,6 +53,13 @@ const CRT_GRID = [360, 202] as const;
 const CHIP_GRID = [640, 360] as const;
 
 /**
+ * Camera layer of the hero's own visuals while the chip raster (era 2) is on: HeroVisual moves them here, the world
+ * pass (camera on layer 0) leaves them out and a second pass draws them at canvas size over the raster, so the hero
+ * stays crisp in the 640x360 world. In every other era they stay on layer 0 and there is no second pass.
+ */
+export const HERO_OVERLAY_LAYER = 1;
+
+/**
  * sampleGlow parameters per visual era, as the composite used them inline: radius (canvas px), luma threshold and
  * radius gain per unit of bass. Era 2 (chip) has no glow, so its pass is skipped.
  */
@@ -85,6 +92,13 @@ export class PostPipeline {
   private rt: THREE.WebGLRenderTarget;
   /** The era's glow (sampleGlow), shaded once per frame at reduced size and read by the composite with one tap. */
   private glowRt: THREE.WebGLRenderTarget;
+  /**
+   * Era 2 only: the HERO_OVERLAY_LAYER pass at canvas size, cleared to transparent. NormalBlending onto (0,0,0,0)
+   * leaves premultiplied colour, so the composite lays it over the chip raster as `col * (1 - a) + rgb`. Created on
+   * first use and freed when leaving era 2.
+   */
+  private heroRt: THREE.WebGLRenderTarget | null = null;
+  private readonly clearColor = new THREE.Color();
   private scene: THREE.Scene;
   private glowScene: THREE.Scene;
   private camera: THREE.OrthographicCamera;
@@ -136,6 +150,7 @@ export class PostPipeline {
       uniforms: {
         tScene: { value: this.rt.texture },
         tGlow: { value: this.glowRt.texture },
+        tHero: { value: null as THREE.Texture | null },
         uGlowGain: { value: 1 / this.glowEncode },
         uResolution: { value: resolution },
         uScope: { value: this.trace },
@@ -201,6 +216,23 @@ export class PostPipeline {
     // Era 1 only reads its glow at grid cell centres: a grid-sized target puts each one on a texel centre.
     if (era === 1) this.glowRt.setSize(CRT_GRID[0], CRT_GRID[1]);
     else this.glowRt.setSize(Math.ceil(this.width / 2), Math.ceil(this.height / 2));
+    const hero = this.mat.uniforms.tHero;
+    if (era === 2) {
+      this.heroRt ??= new THREE.WebGLRenderTarget(this.width, this.height, {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat,
+        // The hero's pieces depth-test each other (the ribbon's strands pass behind its crest head).
+        depthBuffer: true,
+        stencilBuffer: false
+      });
+      this.heroRt.setSize(this.width, this.height);
+      hero.value = this.heroRt.texture;
+    } else if (hero.value !== null) {
+      // Free the GPU memory; the target is reallocated on the next era-2 frame.
+      this.heroRt?.dispose();
+      hero.value = null;
+    }
   }
 
   /**
@@ -216,6 +248,10 @@ export class PostPipeline {
    * light while the hero is hidden, is then counted), and lit materials are compiled a second time without the
    * lights that live in toggled groups (not direct children of the scene), the set while the hero is hidden. The
    * visibility flips are synchronous and restored exactly before returning.
+   *
+   * Every light is also put on HERO_OVERLAY_LAYER (they still light layer 0 as before): the era-2 hero pass then
+   * gathers the same lights as the world pass, so its materials reuse the programs compiled here (three keys every
+   * program on the light counts) instead of compiling a light-less variant on the first frame.
    */
   public precompile(scene: THREE.Object3D, camera: THREE.Camera): void {
     const prev = this.renderer.getRenderTarget();
@@ -225,7 +261,10 @@ export class PostPipeline {
     const groupLights: THREE.Object3D[] = [];
     scene.traverse(o => {
       if (!o.visible) hidden.push(o);
-      if ((o as THREE.Light).isLight && o.parent !== scene) groupLights.push(o);
+      if ((o as THREE.Light).isLight) {
+        o.layers.enable(HERO_OVERLAY_LAYER);
+        if (o.parent !== scene) groupLights.push(o);
+      }
     });
     try {
       for (const o of hidden) o.visible = true;
@@ -255,6 +294,7 @@ export class PostPipeline {
     this.renderer.setRenderTarget(this.rt);
     this.renderer.clear();
     this.renderer.render(worldScene, worldCamera);
+    if (era === 2) this.renderHero(worldScene, worldCamera);
 
     if (era !== 2) {
       const g = GLOW_PARAMS[era];
@@ -317,8 +357,37 @@ export class PostPipeline {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /**
+   * Era 2: draws only HERO_OVERLAY_LAYER at canvas size into heroRt (transparent black). Matrices were updated by the
+   * world pass this frame, so the scene's auto update is skipped; camera layers, clear colour and the scene flag are
+   * restored afterwards.
+   */
+  private renderHero(worldScene: THREE.Scene, worldCamera: THREE.Camera): void {
+    const rt = this.heroRt;
+    if (!rt) return;
+    const r = this.renderer;
+    const layers = worldCamera.layers;
+    const mask = layers.mask;
+    const autoUpdate = worldScene.matrixWorldAutoUpdate;
+    r.getClearColor(this.clearColor);
+    const clearAlpha = r.getClearAlpha();
+    try {
+      layers.set(HERO_OVERLAY_LAYER);
+      worldScene.matrixWorldAutoUpdate = false;
+      r.setRenderTarget(rt);
+      r.setClearColor(0x000000, 0);
+      r.clear();
+      r.render(worldScene, worldCamera);
+    } finally {
+      r.setClearColor(this.clearColor, clearAlpha);
+      worldScene.matrixWorldAutoUpdate = autoUpdate;
+      layers.mask = mask;
+    }
+  }
+
   public dispose(): void {
     this.rt.dispose();
+    this.heroRt?.dispose();
     this.glowRt.dispose();
     this.trace.dispose();
     this.mat.dispose();

@@ -174,7 +174,8 @@ export const ERA_THEMES: Record<EraId, EraTheme> = {
       edge: 0xffb84d,
       overlay: 'grid',
       overlayColor: 0xffb84d,
-      overlayOpacity: 0.14,
+      // The square grid overlay is off: RetinaEnvironment etches a photoreceptor mosaic into this glass instead.
+      overlayOpacity: 0,
       glassOpacity: MIRROR_GLASS_OPACITY
     }
   },

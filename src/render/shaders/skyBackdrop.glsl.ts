@@ -1,9 +1,14 @@
 import { MIND_SKY, MIND_SKY_COMMON } from './mind.glsl';
+import { RETINA_GLSL } from './retina.glsl';
 
+// vSkyDir (camera -> sky point, world space) gives the Ch IV sky a true horizon and azimuth whatever the framing;
+// fragment shaders that don't declare it simply ignore it.
 export const SKY_VERTEX = /* glsl */ `
 varying vec2 vUv;
+varying vec3 vSkyDir;
 void main() {
   vUv = uv;
+  vSkyDir = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
@@ -105,6 +110,8 @@ void main() {
 
 export const SKY_FRAGMENT = /* glsl */ `
 ${SKY_COMMON}
+${RETINA_GLSL}
+varying vec3 vSkyDir;
 // The soft layers of eras 5 and 6 at reduced size, in screen space (valid this frame when uSkySoft is 1).
 uniform sampler2D tSkySoft;
 uniform float uSkySoft;
@@ -161,29 +168,67 @@ vec3 renderEra3Void(vec2 uv) {
   return col;
 }
 
-vec3 renderEra4Retina(vec2 uv) {
-  // 2024 The Retina: serene obsidian-plum optical chamber with calm retinal iris caustic halo & subtle refractive arcs
-  vec3 top = vec3(0.022, 0.018, 0.062);
-  vec3 mid = vec3(0.055, 0.026, 0.095);
-  vec3 hor = vec3(0.075, 0.042, 0.088);
-  vec3 col = mix(hor, mid, smoothstep(0.14, 0.52, uv.y));
-  col = mix(col, top, smoothstep(0.50, 0.96, uv.y));
+// 2024 The Retina: a deep obsidian-plum optical vault, mapped on the true view direction (vSkyDir) so the horizon
+// sits on the glass whatever the framing. Layers, far to near: vault gradient and magenta dusk, the fovea (the
+// optical axis the lens rings frame) with an anamorphic streak and slow light shafts, branching nerve-fibre
+// filaments carrying light outward, and the cone mosaic crowding the fovea. Below the horizon the obsidian glass
+// mirrors it all, rippled and tinted rose (the twin's side).
+vec3 renderEra4Retina() {
+  vec3 dir = normalize(vSkyDir);
+  float az = atan(dir.x, -dir.z);
+  float el = dir.y;
+  float below = 1.0 - step(0.0, el);
+  float t = uTime;
+  // The mirrored half: a slow, fine ripple in the glass.
+  float e = abs(el) + below * 0.0025 * sin(az * 70.0 + t * 1.3) * smoothstep(0.0, 0.05, -el);
+  e = max(e, 0.0);
 
-  // Calm concentric retinal iris caustic halo centered softly above horizon
-  vec2 center = vec2(0.56, 0.44);
-  vec2 d = (uv - center) * vec2(1.77, 1.0);
-  float r = length(d);
-  float ang = atan(d.y, d.x);
+  // 1. Vault: obsidian plum zenith -> magenta dusk -> warm horizon (real contrast, not haze)
+  vec3 col = mix(vec3(0.034, 0.008, 0.042), vec3(0.005, 0.003, 0.016), smoothstep(0.03, 0.36, e));
+  col += vec3(0.10, 0.026, 0.085) * exp(-e * 12.0);
+  col += vec3(0.17, 0.07, 0.06) * exp(-e * 40.0);
 
-  float irisRing1 = exp(-abs(r - 0.34) * 32.0);
-  float irisRing2 = exp(-abs(r - 0.56) * 24.0);
-  float fiber = 0.65 + 0.35 * sin(ang * 18.0 + uTime * 0.45);
-  col += vec3(0.75, 0.52, 0.22) * irisRing1 * fiber * (0.14 + uBass * 0.14);
-  col += vec3(0.68, 0.22, 0.46) * irisRing2 * (0.10 + uBass * 0.12);
+  // Vitreous haze: slow rose-violet veils drifting across the vault (depth between the stars of the mosaic)
+  float haze = noise(vec2(az * 2.6 - t * 0.012, e * 6.0 + 1.3)) * noise(vec2(az * 5.3 + t * 0.008, e * 11.0 - 4.0));
+  col += mix(vec3(0.07, 0.025, 0.11), vec3(0.11, 0.035, 0.06), smoothstep(0.25, 0.0, e)) * haze * smoothstep(0.0, 0.08, e);
 
-  // Subtle warm gold horizon reflection band where obsidian glass meets retinal dusk
-  float horizon = exp(-abs(uv.y - 0.34) * 18.0);
-  col += vec3(0.45, 0.28, 0.14) * horizon * (0.18 + uBass * 0.12);
+  // 2. Fovea: warm-white core, champagne halo, rose bloom and a horizontal anamorphic streak
+  vec2 fq = vec2(az - RETINA_FOVEA.x, e - RETINA_FOVEA.y);
+  float fr = length(fq * vec2(0.85, 1.0));
+  float beat = 1.0 + uBass * 0.7;
+  col += RET_WARM * exp(-fr * 24.0) * 0.26 * beat;
+  col += vec3(0.95, 0.50, 0.26) * exp(-fr * 7.0) * 0.14;
+  col += vec3(0.50, 0.10, 0.30) * exp(-fr * 2.4) * 0.1;
+  col += vec3(1.0, 0.70, 0.42) * exp(-abs(fq.y) * 150.0) * exp(-abs(fq.x) * 4.0) * (0.07 + uBass * 0.06);
+
+  // 3. Light shafts fanning slowly out of the fovea
+  float ang = atan(fq.y, fq.x);
+  float rays = noise(vec2(ang * 6.0, t * 0.11)) * noise(vec2(ang * 15.0 + 3.7, 4.0 - t * 0.07));
+  col += vec3(0.90, 0.46, 0.28) * rays * rays * exp(-fr * 3.0) * smoothstep(0.02, 0.09, fr) * 0.55;
+
+  // 4. Nerve-fibre filaments: curving, branching strands from the fovea with light pulsing outward along them
+  vec2 wp = vec2(fr * 2.6 - t * 0.04, ang * 1.3 + 7.0);
+  float warp = noise(wp) * 0.7 + noise(wp * 2.3 + 5.1) * 0.3;
+  float a1 = ang * 1.909 + warp * 1.9;            // ~12 trunks around the fovea
+  float a2 = ang * 4.456 + warp * 3.3 + 0.37;    // ~28 branches, further out
+  float d1 = abs(fract(a1) - 0.5) * 0.524 * fr;
+  float d2 = abs(fract(a2) - 0.5) * 0.224 * fr;
+  float strands = exp(-d1 * d1 / 0.0000085) + exp(-d2 * d2 / 0.0000045) * smoothstep(0.1, 0.3, fr) * 0.7;
+  float flow = 0.45 + 0.55 * pow(0.5 + 0.5 * sin(fr * 34.0 - t * 2.6 + warp * 6.0), 3.0);
+  float fibreFade = smoothstep(0.035, 0.1, fr) * exp(-fr * 1.7) * smoothstep(0.004, 0.03, e);
+  col += mix(RET_ROSE, RET_CHAMPAGNE, exp(-fr * 4.0)) * strands * flow * fibreFade * (0.2 + uBass * 0.16);
+
+  // 5. Photoreceptor mosaic: cones crowd the fovea and shimmer (bass lifts them)
+  vec4 hx = retinaHex(vec2(az, e) * 78.0);
+  float seed = hash(hx.zw);
+  float cone = smoothstep(0.3, 0.1, retinaHexDist(hx.xy));
+  vec3 coneCol = seed < 0.4 ? RET_ROSE : seed < 0.8 ? RET_CHAMPAGNE : RET_VIOLET;
+  float tw = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(t * (0.5 + seed * 1.6) + seed * 41.0), 4.0);
+  float dens = exp(-fr * 3.4);
+  col += coneCol * cone * tw * (0.012 + 0.11 * dens) * (0.75 + uBass * 0.9) * smoothstep(0.01, 0.05, e);
+
+  // Below the horizon: the obsidian glass reflects the vault, darker and rose-tinted.
+  col = mix(col, col * vec3(0.62, 0.40, 0.58), below * smoothstep(0.0, 0.02, -el));
   return col;
 }
 
@@ -287,7 +332,7 @@ void main() {
   if (uEra < 1.5) col = renderEra1(vUv);
   else if (uEra < 2.5) col = renderEra2PCB(vUv);
   else if (uEra < 3.5) col = renderEra3Void(vUv);
-  else if (uEra < 4.5) col = renderEra4Retina(vUv);
+  else if (uEra < 4.5) col = renderEra4Retina();
   else if (uEra < 5.5) col = renderEra5Cosmos(vUv);
   else if (uEra < 6.5) col = renderMind();
   else {

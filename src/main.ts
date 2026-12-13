@@ -20,6 +20,7 @@ import { getHorizonRollAngle } from './core/veil';
 import { assertNever } from './core/util';
 import { SynthEngine } from './audio/SynthEngine';
 import { SceneManager } from './render/SceneManager';
+import { HeroRenderInterpolation } from './render/HeroRenderInterpolation';
 import { CAMPAIGN, CHAPTER_CLOSURES, compileChapter } from './chapters';
 import { resetChapterRuntimeState } from './chapters/ChapterBuilder';
 import { HudManager } from './ui/HudManager';
@@ -233,6 +234,8 @@ class LightAtLargeApp {
 
   private lastFrame = performance.now();
   private accumulator = 0;
+  /** Render-only hero smoothing between fixed steps (+ the intentional Chapter I CRT frame hold). */
+  private readonly heroInterp = new HeroRenderInterpolation();
   // Edge presses not yet delivered to a physics step (a frame can run zero sub-steps).
   private pendingPress = { primary: false, secondary: false };
   private realTime = 0;
@@ -517,6 +520,7 @@ class LightAtLargeApp {
     this.synth.restoreMaster();
 
     this.physics.reset(this.zenMode);
+    this.heroInterp.invalidate();
     this.ghost.startRun();
     this.scene.buildChapter(this.chapter, this.effectiveVisualEra());
     // Frame the start at once: the interlude's aperture shows this world, so no camera glide from the old one.
@@ -637,6 +641,7 @@ class LightAtLargeApp {
     resetChapterRuntimeState(this.chapter, cp);
 
     this.physics.reset(this.zenMode, cp);
+    this.heroInterp.invalidate();
     this.pendingPress = { primary: false, secondary: false };
     this.scene.resetTrails();
     if (this.currentEra === 7) {
@@ -688,6 +693,7 @@ class LightAtLargeApp {
         secondaryPressed: pp.secondary
       };
       pp.primary = pp.secondary = false;
+      this.heroInterp.capture(this.physics.hero, this.physics.musicTime);
       this.fixedStep(sub, events, this.autoplay);
       this.accumulator -= FIXED_DT;
       steps++;
@@ -1085,26 +1091,42 @@ class LightAtLargeApp {
       this.bestProgress[this.currentEra] = progress;
     }
 
-    const ghost = playing ? this.ghost.sampleBestAtX(this.currentEra, this.physics.hero.x) : null;
-
     this.debug?.onFrame(rawDt);
-    this.scene.render({
-      dt: rawDt,
-      time: this.realTime,
-      musicTime: this.physics.musicTime,
-      journey: this.journey,
-      hero: this.physics.hero,
-      chapter: this.chapter,
-      visualEra: this.effectiveVisualEra(),
-      spectrum,
-      progress,
-      veilMembranesLeft: this.physics.veilMembranesLeft,
-      ghost,
-      epilogue: this.ui.name === 'epilogue' ||
-        (this.ui.name === 'closure' && this.ui.swapped && this.ui.target.kind === 'epilogue'),
-      epilogueAcknowledged: this.ui.name === 'epilogue' && this.hud.epilogueAcknowledged,
-      finaleProgress: this.ui.name === 'finale' ? Math.min(1, this.ui.t / this.ui.dur) : undefined
-    });
+    // Only the render call sees the smoothed (and, in Chapter I, frame-held) hero pose; the exact physics values are
+    // restored right after it, before the HUD reads the hero.
+    const visualEra = this.effectiveVisualEra();
+    const hero = this.physics.hero;
+    const renderMusicTime = this.heroInterp.apply(
+      hero,
+      this.physics.musicTime,
+      this.accumulator / FIXED_DT,
+      rawDt,
+      playing && hero.alive,
+      visualEra === 1
+    );
+    try {
+      // The ghost is a render-only lookup: sample it at the drawn x so it stays glued to the smoothed timeline.
+      const ghost = playing ? this.ghost.sampleBestAtX(this.currentEra, hero.x) : null;
+      this.scene.render({
+        dt: rawDt,
+        time: this.realTime,
+        musicTime: renderMusicTime,
+        journey: this.journey,
+        hero,
+        chapter: this.chapter,
+        visualEra,
+        spectrum,
+        progress,
+        veilMembranesLeft: this.physics.veilMembranesLeft,
+        ghost,
+        epilogue: this.ui.name === 'epilogue' ||
+          (this.ui.name === 'closure' && this.ui.swapped && this.ui.target.kind === 'epilogue'),
+        epilogueAcknowledged: this.ui.name === 'epilogue' && this.hud.epilogueAcknowledged,
+        finaleProgress: this.ui.name === 'finale' ? Math.min(1, this.ui.t / this.ui.dur) : undefined
+      });
+    } finally {
+      this.heroInterp.restore(hero);
+    }
 
     const h = this.physics.hero;
     const live = playing && !this.advancedOpen;
@@ -1270,6 +1292,7 @@ class LightAtLargeApp {
     const h = this.physics.hero;
     this.lastFrame = performance.now();
     this.accumulator = 0;
+    this.heroInterp.invalidate();
     this.clock.reset();
     this.clock.update(this.physics.musicTime);
     this.synth.setTimeScale(h.timeScale);
