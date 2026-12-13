@@ -221,6 +221,7 @@ class LightAtLargeApp {
 
   private chapter: CompiledChapter;
   private checkpoints: CheckpointState[] = [];
+  private readonly hudSnap = {} as RuntimeSnapshot;
 
   private attempt = 1;
   private totalWalkAttempts = 1;
@@ -1078,40 +1079,40 @@ class LightAtLargeApp {
 
     const h = this.physics.hero;
     const live = playing && !this.advancedOpen;
-    const snap: RuntimeSnapshot = {
-      eraId: this.currentEra,
-      visualOverride: this.visualOverride,
-      playMode: this.playMode,
-      practiceMode: this.practiceMode,
-      zenMode: this.zenMode,
-      progress,
-      attempt: this.attempt,
-      bestProgress: this.bestProgress,
-      beat: this.clock.currentBeat,
-      beatPhase: this.clock.beatPhase,
-      cameraRoll: this.currentEra === 6 && !this.reducedMotion ? gravityRoll(this.clock.currentBeat) : 0,
-      timeScale: h.timeScale,
-      chronoEnergy: h.chronoEnergy,
-      chronoActive: h.chronoActive,
-      chronoInfinite: h.chronoInfinite,
-      quantumPhase: h.quantumPhase,
-      quantumGravity: h.quantumGravity,
-      waveForm: h.waveForm,
-      gravityDir: h.gravityDir,
-      clockBoost: h.clockBoost,
-      busLayer: h.busLayer,
-      inCorridor3D: h.inCorridor3D,
-      mirrorActive: h.mirrorActive,
-      twinDelayBeats: h.twinDelayBeats,
-      twinPendingJumps: h.twinPendingJumps,
-      qualiaCollected: h.qualiaCollected,
-      totalQualia: this.chapter.totalQualia,
-      veilMembranesLeft: this.physics.veilMembranesLeft,
-      checkpointCount: this.checkpoints.length,
-      activePhaseName: this.activePhaseName(this.clock.currentBeat),
-      activeStory: live ? this.activeTransmission(this.clock.currentBeat) : null,
-      activeHint: live ? this.activeHint(h.x) : null
-    };
+    // Reused every frame: HudManager/AdvancedStudio only read the latest snapshot and nothing retains an old one.
+    const snap = this.hudSnap;
+    snap.eraId = this.currentEra;
+    snap.visualOverride = this.visualOverride;
+    snap.playMode = this.playMode;
+    snap.practiceMode = this.practiceMode;
+    snap.zenMode = this.zenMode;
+    snap.progress = progress;
+    snap.attempt = this.attempt;
+    snap.bestProgress = this.bestProgress;
+    snap.beat = this.clock.currentBeat;
+    snap.beatPhase = this.clock.beatPhase;
+    snap.cameraRoll = this.currentEra === 6 && !this.reducedMotion ? gravityRoll(this.clock.currentBeat) : 0;
+    snap.timeScale = h.timeScale;
+    snap.chronoEnergy = h.chronoEnergy;
+    snap.chronoActive = h.chronoActive;
+    snap.chronoInfinite = h.chronoInfinite;
+    snap.quantumPhase = h.quantumPhase;
+    snap.quantumGravity = h.quantumGravity;
+    snap.waveForm = h.waveForm;
+    snap.gravityDir = h.gravityDir;
+    snap.clockBoost = h.clockBoost;
+    snap.busLayer = h.busLayer;
+    snap.inCorridor3D = h.inCorridor3D;
+    snap.mirrorActive = h.mirrorActive;
+    snap.twinDelayBeats = h.twinDelayBeats;
+    snap.twinPendingJumps = h.twinPendingJumps;
+    snap.qualiaCollected = h.qualiaCollected;
+    snap.totalQualia = this.chapter.totalQualia;
+    snap.veilMembranesLeft = this.physics.veilMembranesLeft;
+    snap.checkpointCount = this.checkpoints.length;
+    snap.activePhaseName = this.activePhaseName(this.clock.currentBeat);
+    snap.activeStory = live ? this.activeTransmission(this.clock.currentBeat) : null;
+    snap.activeHint = live ? this.activeHint(h.x) : null;
     this.hud.update(snap, this.synth.isMuted(), h.shieldCharges);
 
     requestAnimationFrame(this.loop);

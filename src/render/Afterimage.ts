@@ -2,11 +2,14 @@ import * as THREE from 'three';
 import { afterimageRoll, SYNC_BEAT } from '../chapters/ch0_afterimage';
 import { GRAVITY, JUMP_VY } from '../core/PhysicsEngine';
 import type { FrameContext } from './types';
-import { AFTERIMAGE_FRAGMENT, WATER_FRAGMENT, WATER_VERTEX } from './shaders/afterimage.glsl';
+import { AFTERIMAGE_CRISP_FRAGMENT, AFTERIMAGE_SOFT_FRAGMENT, WATER_FRAGMENT, WATER_VERTEX } from './shaders/afterimage.glsl';
 import { SKY_VERTEX } from './shaders/skyBackdrop.glsl';
 
-/** The sky is shaded at this fraction of the canvas width and height (~56% of the pixels): it is ~85% of the scene's GPU cost. */
-export const AFTERIMAGE_SKY_SCALE = 0.75;
+/**
+ * The sky's smooth half (mist, curtains, wide glows, the disc's shadow) is shaded at this fraction of the canvas width
+ * and height (a quarter of the pixels); its thin strokes, points and the composite run at full size on the sky plane.
+ */
+export const AFTERIMAGE_SOFT_SCALE = 0.5;
 
 const FULLSCREEN_VERTEX = /* glsl */ `
 void main() {
@@ -14,50 +17,50 @@ void main() {
 }
 `;
 
-// Passes the low-res sky through untouched: no colorspace or tonemapping includes, so the value lands raw in the
-// linear post target exactly as the sky shader's own output used to.
-const BACKDROP_FRAGMENT = /* glsl */ `
-uniform sampler2D tSky;
-uniform vec2 uResolution;
-void main() {
-  gl_FragColor = texture2D(tSky, gl_FragCoord.xy / uResolution);
-}
-`;
-
 /** The two skies and the flight paths written into the water in Chapter 0. */
 export class Afterimage {
-  /** Shaded into its own reduced-size target by `renderSky` (screen space: uSize / uHorizon are in that target's pixels). */
-  readonly sky = new THREE.ShaderMaterial({
+  /** Shared by both sky passes (the same uniform objects): screen space in canvas pixels. */
+  private readonly skyUniforms = {
+    uSize: { value: new THREE.Vector2(1, 1) },
+    uHorizon: { value: new THREE.Vector2() },
+    uRoll: { value: 0 },
+    uBeat: { value: 0 },
+    uMotion: { value: 1 },
+    uPulse: { value: 0 },
+    uSoftSize: { value: new THREE.Vector2(1, 1) }
+  };
+
+  /** Soft pass: shaded by `renderSky` into the two reduced-size targets of `softTarget`. */
+  readonly soft = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
     vertexShader: FULLSCREEN_VERTEX,
-    fragmentShader: AFTERIMAGE_FRAGMENT,
-    uniforms: {
-      uSize: { value: new THREE.Vector2() },
-      uHorizon: { value: new THREE.Vector2() },
-      uRoll: { value: 0 },
-      uBeat: { value: 0 },
-      uMotion: { value: 1 },
-      uPulse: { value: 0 }
-    },
+    fragmentShader: AFTERIMAGE_SOFT_FRAGMENT,
+    uniforms: { ...this.skyUniforms },
     depthWrite: false,
     depthTest: false
   });
 
-  /** Goes on the world sky plane: samples the upscaled sky target by screen position (bilinear). */
+  /**
+   * Crisp pass and composite: goes on the world sky plane (screen space, so only visible sky pixels are shaded) and
+   * samples the soft targets bilinearly. No colorspace or tonemapping includes: the value lands raw in the linear post
+   * target, as the single-pass sky's did.
+   */
   readonly backdrop = new THREE.ShaderMaterial({
     vertexShader: SKY_VERTEX,
-    fragmentShader: BACKDROP_FRAGMENT,
+    fragmentShader: AFTERIMAGE_CRISP_FRAGMENT,
     uniforms: {
-      tSky: { value: null as THREE.Texture | null },
-      uResolution: { value: new THREE.Vector2(1, 1) }
+      ...this.skyUniforms,
+      tSoftOutside: { value: null as THREE.Texture | null },
+      tSoftInside: { value: null as THREE.Texture | null }
     },
     depthWrite: false
   });
 
-  /** Fullscreen quad carrying `sky`; rendered alone into `skyTarget`. */
+  /** Fullscreen quad carrying `soft`; rendered alone into `softTarget`. */
   readonly skyScene = new THREE.Scene();
   readonly skyCamera = new THREE.Camera();
-  private skyQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.sky);
-  private skyTarget: THREE.WebGLRenderTarget | null = null;
+  private skyQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.soft);
+  private softTarget: THREE.WebGLRenderTarget | null = null;
 
   readonly group = new THREE.Group();
   private water = new THREE.Mesh(new THREE.PlaneGeometry(144, 2.4), new THREE.ShaderMaterial({
@@ -91,40 +94,48 @@ export class Afterimage {
     this.skyScene.add(this.skyQuad);
   }
 
-  /** Creates or resizes the sky target for a canvas of this pixel size; returns it. */
-  private ensureSkyTarget(width: number, height: number): THREE.WebGLRenderTarget {
-    const w = Math.max(1, Math.round(width * AFTERIMAGE_SKY_SCALE));
-    const h = Math.max(1, Math.round(height * AFTERIMAGE_SKY_SCALE));
-    let target = this.skyTarget;
+  /** Sizes the soft target for a canvas of this pixel size. */
+  private sizeSoftTarget(target: THREE.WebGLRenderTarget, width: number, height: number): void {
+    const w = Math.max(1, Math.round(width * AFTERIMAGE_SOFT_SCALE));
+    const h = Math.max(1, Math.round(height * AFTERIMAGE_SOFT_SCALE));
+    if (target.width !== w || target.height !== h) target.setSize(w, h);
+    this.skyUniforms.uSoftSize.value.set(w, h);
+  }
+
+  /** Creates the soft target on first use (two attachments: outside colour + g, inside colour + n). */
+  private ensureSoftTarget(renderer: THREE.WebGLRenderer, width: number, height: number): THREE.WebGLRenderTarget {
+    let target = this.softTarget;
     if (!target) {
-      // Same type as the post target (8-bit): it can't keep more precision downstream, and each texel clamps its
-      // highlights before the bilinear upscale, as every pixel used to.
-      target = new THREE.WebGLRenderTarget(w, h, {
+      // Half float keeps soft sums above 1 that the crisp pass later darkens over the water (an 8-bit texel would
+      // clamp them first). Where half float can't be rendered to, 8-bit: only those bright sums differ.
+      const ext = renderer.extensions;
+      const half = ext.has('EXT_color_buffer_half_float') || ext.has('EXT_color_buffer_float');
+      target = new THREE.WebGLRenderTarget(1, 1, {
+        count: 2,
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
         format: THREE.RGBAFormat,
-        type: THREE.UnsignedByteType,
+        type: half ? THREE.HalfFloatType : THREE.UnsignedByteType,
         depthBuffer: false,
         stencilBuffer: false,
         generateMipmaps: false
       });
-      this.skyTarget = target;
-      this.backdrop.uniforms.tSky.value = target.texture;
-    } else if (target.width !== w || target.height !== h) {
-      target.setSize(w, h);
+      this.softTarget = target;
+      this.backdrop.uniforms.tSoftOutside.value = target.textures[0];
+      this.backdrop.uniforms.tSoftInside.value = target.textures[1];
     }
-    this.backdrop.uniforms.uResolution.value.set(Math.max(1, width), Math.max(1, height));
+    this.sizeSoftTarget(target, width, height);
     return target;
   }
 
-  /** Canvas resized (pixel size): follow it if the sky target exists. */
+  /** Canvas resized (pixel size): follow it if the soft target exists. */
   resize(width: number, height: number): void {
-    if (this.skyTarget) this.ensureSkyTarget(width, height);
+    if (this.softTarget) this.sizeSoftTarget(this.softTarget, width, height);
   }
 
-  /** Shades the sky into its target for this frame (call after `update`, before the world pass samples `backdrop`). */
+  /** Shades the soft sky for this frame (call after `update`, before the world pass draws `backdrop`). */
   renderSky(renderer: THREE.WebGLRenderer, canvas: HTMLCanvasElement): void {
-    const target = this.ensureSkyTarget(canvas.width, canvas.height);
+    const target = this.ensureSoftTarget(renderer, canvas.width, canvas.height);
     const prev = renderer.getRenderTarget();
     const face = renderer.getActiveCubeFace();
     const mip = renderer.getActiveMipmapLevel();
@@ -134,21 +145,22 @@ export class Afterimage {
     renderer.setRenderTarget(prev, face, mip);
   }
 
-  /** Frees the sky target (rebuilt on the next `renderSky`). */
+  /** Frees the soft target (rebuilt on the next `renderSky`). */
   dispose(): void {
-    this.skyTarget?.dispose();
-    this.skyTarget = null;
-    this.backdrop.uniforms.tSky.value = null;
+    this.softTarget?.dispose();
+    this.softTarget = null;
+    this.backdrop.uniforms.tSoftOutside.value = null;
+    this.backdrop.uniforms.tSoftInside.value = null;
   }
 
   update(f: FrameContext, camera: THREE.Camera, canvas: HTMLCanvasElement, reduced: boolean): void {
     const { chapter, hero, musicTime } = f;
-    const u = this.sky.uniforms;
+    const u = this.skyUniforms;
     const beat = musicTime * chapter.meta.bpm / 60;
     camera.updateMatrixWorld();
     const seam = this.seam.set(hero.x + 5.5, 0, 0).project(camera);
-    // The sky is shaded in its target's pixel space: same framing, lines keep their relative thickness.
-    const { width, height } = this.ensureSkyTarget(canvas.width, canvas.height);
+    // Both sky passes work in canvas pixels (the soft one maps its texels onto them).
+    const { width, height } = canvas;
     u.uSize.value.set(width, height);
     u.uHorizon.value.set(width * (0.5 + seam.x * 0.5), height * (0.5 + seam.y * 0.5));
     u.uRoll.value = reduced ? 0 : afterimageRoll(beat);

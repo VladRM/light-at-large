@@ -335,6 +335,7 @@ export function buildDoorwayGate(item: LevelItem, ctx: ItemBuildContext, col: nu
     if (era === 0 && pedH > 0.1) {
       const pedestal = glassPrism(1.06, pedH, 0.72, twinGateDelay > 0);
       pedestal.position.y = -ringCenterY + pedH * 0.5;
+      pedestal.userData.pedestalGlass = { twin: false };
       grp.add(pedestal);
     } else if (pedH > 0.1) {
       const pedGeom = new THREE.BoxGeometry(1.06, pedH, 0.72);

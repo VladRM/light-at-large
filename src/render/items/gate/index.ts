@@ -19,10 +19,19 @@ function buildGateMesh(item: LevelItem, ctx: ItemBuildContext): BuiltItem {
 function buildGate(item: LevelItem & { kind: 'gate' }, ctx: ItemBuildContext): BuiltItem {
   const built = buildGateMesh(item, ctx);
   const doorways: THREE.Object3D[] = [];
+  const pedestalGlass: NonNullable<BuiltItem['pedestalGlass']> = [];
   built.mesh.traverse((o) => {
     if (o.userData.isDoorway) doorways.push(o);
+    if (o.userData.pedestalGlass) {
+      pedestalGlass.push({ mat: (o as THREE.Mesh).material as THREE.ShaderMaterial, twin: o.userData.pedestalGlass.twin });
+    }
   });
-  return { ...built, portal: built.portal ?? portalInfo(item, ctx.era, ctx.features, built.mesh), doorways };
+  return {
+    ...built,
+    portal: built.portal ?? portalInfo(item, ctx.era, ctx.features, built.mesh),
+    doorways,
+    pedestalGlass: pedestalGlass.length > 0 ? pedestalGlass : undefined
+  };
 }
 
 function updateGate(v: ItemVisual, f: ItemFrameContext): void {
@@ -35,6 +44,16 @@ function updateGate(v: ItemVisual, f: ItemFrameContext): void {
       const distance = Math.abs(it.x - hero.x);
       const backdrop = THREE.MathUtils.smoothstep(distance, 7, 17);
       f.out.astrolabeOpacity = Math.min(f.out.astrolabeOpacity, 0.10 + 0.90 * backdrop);
+    }
+  }
+  if (v.pedestalGlass) {
+    // Same inputs substrate glass gets: beat clock, beat pulse and the hero's light (twin glass follows the twin).
+    const glassTime = f.reducedMotion ? 0 : f.musicTime;
+    const pulse = f.reducedMotion ? 0 : Math.exp(-5 * beatPhase);
+    for (const { mat, twin } of v.pedestalGlass) {
+      mat.uniforms.uTime.value = glassTime;
+      mat.uniforms.uPulse.value = pulse;
+      mat.uniforms.uLight.value.set(hero.x + 0.5, (twin ? hero.mirrorY : hero.y) + 0.5);
     }
   }
   for (const child of v.mesh.children) {

@@ -124,6 +124,8 @@ export class SceneManager {
     hasSingularity: false,
     singularityPos: new THREE.Vector3()
   };
+  /** Filled in place by updateItems each frame (`out` is fixed here; every other field is overwritten). */
+  private readonly itemFrame = { out: this.itemOut } as ItemFrameContext;
   private irisFlareNdc = new THREE.Vector3();
   private gravityWellNdc = new THREE.Vector3();
   private quantumWaveNdc = new THREE.Vector3();
@@ -148,7 +150,9 @@ export class SceneManager {
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      // The world is drawn into PostPipeline's target; the canvas only ever gets the
+      // full-screen composite quad, so MSAA here would smooth nothing.
+      antialias: false,
       powerPreference: 'high-performance'
     });
     const w = Math.max(1, canvas.clientWidth);
@@ -797,7 +801,7 @@ export class SceneManager {
 
     const photonLens = !this.reducedMotion && visualEra === 5 && hero.alive && !hero.waveForm
       ? this.projTmp.copy(this.hero.worldPosition).project(this.camera) : undefined;
-    // Ch 0 sky: shaded at reduced size into its own target, sampled by the backdrop on the sky plane.
+    // Ch 0 sky: its soft half is shaded at reduced size; the backdrop on the sky plane adds the crisp half over it.
     if (visualEra === 0) this.afterimage.renderSky(this.renderer, this.canvas);
     this.post.render(this.scene, this.camera, {
       trace: visualEra === 1 ? hero.lightTrace : undefined,
@@ -922,26 +926,25 @@ export class SceneManager {
     this.itemOut.hasSingularity = false;
     this.hasSeenWaveForm ||= hero.waveForm;
     const exitVisual = this.portalFx.visual;
-    const frame: ItemFrameContext = {
-      dt: f.dt,
-      time,
-      musicTime,
-      reducedMotion: this.reducedMotion,
-      slitTrailOpacity: this.hasSeenWaveForm ? 0.64 : 0.84,
-      hero,
-      visualEra: f.visualEra,
-      features: this.features,
-      bpm: f.chapter.meta.bpm,
-      baseSpeed: f.chapter.meta.baseSpeed,
-      secPerBeat: this.secPerBeat,
-      bass: f.spectrum.bass,
-      beatPhase: beats - Math.floor(beats),
-      exitVisual,
-      exitDoorScale: exitVisual ? this.portalFx.doorScale(time) : 1,
-      fade: 1,
-      bobDy: 0,
-      out: this.itemOut
-    };
+    // Reused every frame: updateItemVisuals already mutates fade/bobDy per item and modules never retain it.
+    const frame = this.itemFrame;
+    frame.dt = f.dt;
+    frame.time = time;
+    frame.musicTime = musicTime;
+    frame.reducedMotion = this.reducedMotion;
+    frame.slitTrailOpacity = this.hasSeenWaveForm ? 0.64 : 0.84;
+    frame.hero = hero;
+    frame.visualEra = f.visualEra;
+    frame.features = this.features;
+    frame.bpm = f.chapter.meta.bpm;
+    frame.baseSpeed = f.chapter.meta.baseSpeed;
+    frame.secPerBeat = this.secPerBeat;
+    frame.bass = f.spectrum.bass;
+    frame.beatPhase = beats - Math.floor(beats);
+    frame.exitVisual = exitVisual;
+    frame.exitDoorScale = exitVisual ? this.portalFx.doorScale(time) : 1;
+    frame.fade = 1;
+    frame.bobDy = 0;
     updateItemVisuals(this.visuals, frame, reflectK);
   }
 }

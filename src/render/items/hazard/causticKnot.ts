@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { LevelItem } from '../../../core/types';
+import { mergeSplinterKnot } from './splinterMerge';
 
 export function causticKnotKey(item: LevelItem, x: number): string {
   return `${Math.round(x * 100)}|${item.y}|${item.mirror ?? 'top'}|${item.dir ?? 'up'}`;
@@ -14,6 +15,9 @@ export function causticKnotKey(item: LevelItem, x: number): string {
  * Deliberately none of the pickup vocabulary (no ring, no round glow, no bright centre, no gold, no spin).
  * Built in the up-oriented local frame of `place()`: the physics box is x in [-0.25, 0.25],
  * y in [-0.46, 0.22] (floating ones centre on y = -0.12).
+ * The pieces are built as pivot Groups (one per shard) and then merged into one mesh per material
+ * (splinterMerge.ts: ~6-7 draw calls per knot instead of 30-50); the per-shard on-beat jolt runs in the vertex
+ * shader, driven by grp.userData.splinterUniforms (set in updateHazard).
  */
 export function buildCausticKnot(
   grp: THREE.Group,
@@ -214,6 +218,8 @@ export function buildCausticKnot(
     shard(0.16, 0.09, m1.x, m1.y, 0.4 * dx);
     shard(0.14, 0.09, m2.x, m2.y, Math.PI - 0.35 * dx);
   }
+
+  grp.userData.splinterUniforms = mergeSplinterKnot(grp);
 }
 
 /** Keys of every caustic_knot hazard of a chapter (a splinter links to its +1 neighbour when one exists). */

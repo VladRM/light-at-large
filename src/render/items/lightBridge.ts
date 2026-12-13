@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { lightIsSolid, lightSurface, traceHeight, TRACE_RATE } from '../../core/persistence';
+import type { LevelItem } from '../../core/types';
 import type { FrameContext } from '../types';
 import type { ItemVisualModule } from './types';
 
@@ -57,6 +58,19 @@ function shape(mesh: ReturnType<typeof filament>, start: number, length: number,
   pos.needsUpdate = true;
 }
 
+interface ShapeKey { carry: number; path: readonly number[]; pathLength: number; x: number; w: number }
+const lastShape = new WeakMap<THREE.Object3D, ShapeKey>();
+
+// Inputs of bridgeHeight, set before each shape() call so no closure is allocated per frame.
+let heightItem: LevelItem;
+let heightPath: readonly number[] = [];
+let heightCarry = 1;
+function bridgeHeight(u: number) {
+  const span = heightItem.recording!;
+  return THREE.MathUtils.lerp(0.5 + traceHeight(heightPath, span.start + (span.end - span.start) * u),
+    lightSurface(heightItem, heightPath, u), heightCarry);
+}
+
 export const lightBridge: ItemVisualModule<'light_bridge'> = {
   build(_item, ctx) {
     const mesh = filament();
@@ -77,13 +91,19 @@ export const lightBridge: ItemVisualModule<'light_bridge'> = {
     u.t.value = f.reducedMotion ? 0 : f.musicTime;
     u.solid.value = lightIsSolid(item, f.hero) ? 1 : 0;
     u.ignite.value = f.reducedMotion ? 0 : Math.max(0, 1 - Math.abs(beat - span.end - 0.47) * 3);
+    // The strip only changes while it is still flying in (carry < 1) or while the recorded path grows/changes.
+    const last = lastShape.get(mesh);
+    if (last && last.carry === carry && last.path === path && last.pathLength === path.length &&
+      last.x === item.x && last.w === item.w) return;
+    lastShape.set(mesh, { carry, path, pathLength: path.length, x: item.x, w: item.w });
     const stride = f.baseSpeed * f.secPerBeat;
     const x0 = span.start * stride + 0.5;
     const length = (span.end - span.start) * stride;
     const mix = THREE.MathUtils.lerp;
-    shape(mesh as ReturnType<typeof filament>, mix(x0, item.x, carry), mix(length, item.w, carry),
-      t => mix(0.5 + traceHeight(path, span.start + (span.end - span.start) * t),
-        lightSurface(item, path, t), carry));
+    heightItem = item;
+    heightPath = path;
+    heightCarry = carry;
+    shape(mesh as ReturnType<typeof filament>, mix(x0, item.x, carry), mix(length, item.w, carry), bridgeHeight);
   }
 };
 

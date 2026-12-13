@@ -54,6 +54,8 @@ export interface BuiltItem {
   slitFlow?: THREE.ShaderMaterial;
   /** Gates: the ring/doorway sub-groups (origin = ring centre) that flare, pop and collapse on a pass. */
   doorways?: THREE.Object3D[];
+  /** Gates: emitter-pedestal glass materials (collected at build time) lit by the hero each frame; `twin` = lives under the glass. */
+  pedestalGlass?: { mat: THREE.ShaderMaterial; twin: boolean }[];
 }
 
 /** A built item as the renderer tracks it (BuiltItem + the kind-independent bookkeeping of SceneManager). */

@@ -79,6 +79,7 @@ export function buildMirrorExitPortal(grp: THREE.Group, item: LevelItem, ringCen
     if (afterimage && pedH > 0.1) {
       const pedestal = glassPrism(1.06, pedH, 0.72, twin);
       pedestal.position.y = glassY + pedH * 0.5;
+      pedestal.userData.pedestalGlass = { twin };
       half.add(pedestal);
     } else if (pedH > 0.1) {
       const pedGeom = new THREE.BoxGeometry(1.06, pedH, 0.72);

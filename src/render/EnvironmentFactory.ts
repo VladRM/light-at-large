@@ -414,7 +414,12 @@ export class EnvironmentFactory {
     eMat.color.setHex(
       quantumGravity ? 0x44ff77 : onB && floor.edgeOnB !== undefined ? floor.edgeOnB : floor.edge
     );
-    oMat.map = floor.overlay === 'pcb' ? this.pcbFloorTex : floor.overlay === 'deck' ? this.corridorDeckTex : this.gridTex;
+    const overlayTex = floor.overlay === 'pcb' ? this.pcbFloorTex : floor.overlay === 'deck' ? this.corridorDeckTex : this.gridTex;
+    if (oMat.map !== overlayTex) {
+      // Swapping the map can change the program key (texture colour space / mapping), so recompile only on change.
+      oMat.map = overlayTex;
+      oMat.needsUpdate = true;
+    }
     oMat.color.setHex(floor.overlayColor);
     let overlayOpacity = floor.overlayOpacity + spectrum.bass * (floor.overlayBassGain ?? 0);
     // Echo Twin chapters: the floor is translucent glass in every skin, or the twin living under it is hidden.
@@ -435,7 +440,6 @@ export class EnvironmentFactory {
       overlayOpacity = Math.max(0, Math.min(overlayOpacity, cap) - 0.12 * mirrorBlend);
     }
     oMat.opacity = overlayOpacity;
-    oMat.needsUpdate = true;
     // A translucent glass slab must not write depth, or it hides the Echo Twin living under it (Ch IV).
     fMat.depthWrite = !fMat.transparent;
     // three.js bakes `#define OPAQUE` (alpha forced to 1) into the program while transparent is false and does not

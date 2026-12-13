@@ -4,6 +4,7 @@ import type { LevelItem } from '../../../core/types';
 import { itemLayout } from '../common';
 import type { BuiltItem, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from '../types';
 import { buildCausticKnot } from './causticKnot';
+import { wrapAngle, type SplinterUniforms } from './splinterMerge';
 import { makeFault } from './fault';
 import { hazardReach } from '../../../core/hitboxes';
 import { getCh3TrapAssets } from './renderTear';
@@ -145,7 +146,12 @@ function updateHazard(v: ItemVisual, f: ItemFrameContext): void {
   const k = hazardReach(it, f.hero.x, f.musicTime);
   v.mesh.scale.y = k;
   v.mesh.position.y = v.baseY + v.ySign * (f.bobDy + (it.dir === 'down' ? -1 : 1) * (k - 1) / 2);
-  if (f.reducedMotion) return;
+  const splinterU = v.mesh.userData.splinterUniforms as SplinterUniforms | undefined;
+  if (f.reducedMotion) {
+    // Reduced motion: caustic splinters stay dead still.
+    if (splinterU) splinterU.uSplinterCrackle.value = 0;
+    return;
+  }
   if (it.visualStyle === 'caustic_knot') {
     // Caustic splinters crackle for the first ~0.14 beat after each beat (a sharp, stepped jolt, then stillness).
     const splinterPhase = f.beatPhase;
@@ -153,13 +159,13 @@ function updateHazard(v: ItemVisual, f: ItemFrameContext): void {
     const splinterTick = Math.floor(time * 28);
     // Caustic splinter: dead still between beats; on the beat the shards jolt outward with a stepped jitter
     // and the fracture lines flash hot, then snap back.
+    // Each shard turns about its own pivot by crackle * j * 0.09 and stretches along its length by
+    // crackle * (0.07 + 0.05|j|), j = sin((tick + seed) * 91.7 + id * 13.1): done per vertex on the GPU
+    // (hazard/splinterMerge.ts), so only the two uniforms change here.
     const ud = v.mesh.userData as { splinterHot?: THREE.MeshBasicMaterial[]; splinterHotBase?: THREE.Color[] };
-    for (const child of v.mesh.children) {
-      const sd = child.userData as { splinterShard?: boolean; baseRot?: number; seed?: number };
-      if (!sd.splinterShard) continue;
-      const j = Math.sin((splinterTick + (sd.seed ?? 0)) * 91.7 + it.id * 13.1);
-      child.rotation.z = (sd.baseRot ?? 0) + splinterCrackle * j * 0.09;
-      child.scale.set(1, 1 + splinterCrackle * (0.07 + 0.05 * Math.abs(j)), 1);
+    if (splinterU) {
+      splinterU.uSplinterCrackle.value = splinterCrackle;
+      splinterU.uSplinterPhase.value = wrapAngle(splinterTick * 91.7 + it.id * 13.1);
     }
     if (ud.splinterHot && ud.splinterHotBase) {
       const flick = splinterCrackle > 0 ? 1 + splinterCrackle * (splinterTick % 2 === 0 ? 0.6 : 0.25) : 1;
