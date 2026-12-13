@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Photon, PHOTON_TINT } from './Photon';
+import { PhosphorAfterglow } from './PhosphorAfterglow';
 import type { ChapterFeatures } from '../core/types';
 import type { ParticleSystem } from './ParticleSystem';
 import { HERO_OVERLAY_LAYER } from './PostPipeline';
@@ -83,6 +84,9 @@ export class HeroVisual {
   private bowShock: THREE.Mesh;
   private bowShockMat: THREE.ShaderMaterial;
   private dopplerGhosts: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
+
+  /** Chapter I (visual era 1): phosphor persistence, a short faint green echo of where the hero just was. */
+  private afterglow: PhosphorAfterglow;
 
   /** Hero light intensity of the current skin (the chapter exit adds to it). */
   private lightBase = 0;
@@ -237,6 +241,8 @@ export class HeroVisual {
       scene.add(mesh);
     }
 
+    this.afterglow = new PhosphorAfterglow(scene);
+
     for (const root of [this.photon, this.shield, this.chronoHaloGroup, ribbon.group]) {
       root.traverse(o => {
         if ((o as THREE.Mesh).isMesh || (o as THREE.Line).isLine) this.crispParts.push(o);
@@ -261,8 +267,9 @@ export class HeroVisual {
     this.light.color.setHex(lights.heroColor);
   }
 
-  /** Reset transient Gargantua pull/escape/capture FX on restart or seek. */
+  /** Reset transient FX on restart or seek: Gargantua pull/escape/capture and the Chapter I phosphor afterglow. */
   public resetSingularityFx(): void {
+    this.afterglow.reset();
     this.pullBlend = 0;
     this.escapeBlend = 0;
     this.captureActive = false;
@@ -279,6 +286,7 @@ export class HeroVisual {
   /** Epilogue: no hero. */
   public hide(time: number): void {
     this.group.visible = false;
+    this.afterglow.reset();
     this.railGlow.visible = false;
     this.chronoHaloGroup.visible = false;
     this.bowShock.visible = false;
@@ -300,6 +308,9 @@ export class HeroVisual {
     const hx = hero.x + 0.5;
     const hy = hero.y + 0.5;
     const hz = hero.z;
+
+    // Chapter I afterglow: no trail outside era 1, and none across a death / respawn.
+    if (f.visualEra !== 1 || !hero.alive) this.afterglow.reset();
 
     // ---- Cinematic Spaghettification & Capture into Gargantua (when player fails to hold SHIFT) ----
     if (!hero.alive && collapseWho === 'singularity' && singularity) {
@@ -471,6 +482,11 @@ export class HeroVisual {
     if (pb > eb) color.lerp(this.tmpColorB.setHex(0xff943b), pb);
     else if (eb > 0) color.lerp(this.tmpColorB.setHex(0xeeffff), eb);
     this.photon.update(f.visualEra, this.reducedMotion ? 0 : f.musicTime, color.getHex());
+    if (f.visualEra === 1) {
+      // Hidden (history kept) while the body is hidden or blinking after a hit, so the echo never adds a flicker.
+      const showEcho = this.group.visible && hero.invulnTimer <= 0;
+      this.afterglow.update(f.musicTime, this.group.position, this.group.scale, color, showEcho, this.reducedMotion);
+    }
     this.light.color.copy(color);
     this.light.intensity = this.lightBase + eb * 4;
 

@@ -168,7 +168,8 @@ export const ERA_THEMES: Record<EraId, EraTheme> = {
     lights: { ambient: 0.58, sun: 1.5, hero: 4.0, heroColor: 0xffc870 },
     collapse: { count: 38, color: 0xff3377 },
     wave: { primary: 0xffb84d, secondary: 0xff66aa, duetSecondary: 0xfff0c8 },
-    ceiling: 0x44ddff,
+    // Champagne, like the platforms' top hairline (the Ch III cyan read as a stray object here)
+    ceiling: 0xffd8a8,
     floor: {
       color: 0x070512,
       edge: 0xffb84d,

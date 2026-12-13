@@ -234,7 +234,7 @@ class LightAtLargeApp {
 
   private lastFrame = performance.now();
   private accumulator = 0;
-  /** Render-only hero smoothing between fixed steps (+ the intentional Chapter I CRT frame hold). */
+  /** Render-only hero smoothing between fixed steps. */
   private readonly heroInterp = new HeroRenderInterpolation();
   // Edge presses not yet delivered to a physics step (a frame can run zero sub-steps).
   private pendingPress = { primary: false, secondary: false };
@@ -1092,17 +1092,15 @@ class LightAtLargeApp {
     }
 
     this.debug?.onFrame(rawDt);
-    // Only the render call sees the smoothed (and, in Chapter I, frame-held) hero pose; the exact physics values are
-    // restored right after it, before the HUD reads the hero.
+    // Only the render call sees the smoothed hero pose; the exact physics values are restored right after it, before
+    // the HUD reads the hero.
     const visualEra = this.effectiveVisualEra();
     const hero = this.physics.hero;
     const renderMusicTime = this.heroInterp.apply(
       hero,
       this.physics.musicTime,
       this.accumulator / FIXED_DT,
-      rawDt,
-      playing && hero.alive,
-      visualEra === 1
+      playing && hero.alive
     );
     try {
       // The ghost is a render-only lookup: sample it at the drawn x so it stays glued to the smoothed timeline.

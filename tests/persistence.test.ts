@@ -10,23 +10,35 @@ import { ROUTES, EXPECTED_QUALIA, stepTo } from './sim-harness';
 const quiet = { verbose: false, log: () => {} };
 
 describe('Persistence of Light', () => {
-  it('draws the CRT jump and joins the trail to the live photon between samples', () => {
+  it('records the CRT jump in Chapter I without drawing the line trail (the hero leaves a phosphor afterglow)', () => {
     const chapter = compileChapter(1);
     const engine = new PhysicsEngine();
     const feeder = new RouteFeeder(ROUTES[1], chapter.meta.bpm);
     const trail = new PhosphorTrail();
-    const positions = trail.mesh.geometry.attributes.position;
-    const tip = positions.count / 2 - 1;
     expect(chapter.features.persistence).toBe(false);
     for (const beat of [3.7, 4.3]) {
       stepTo(beat, chapter, engine, feeder);
       const { hero, musicTime } = engine;
       trail.update({ hero, chapter, musicTime });
       expect(hero.y).toBeGreaterThan(1);
+      // Still recorded: the CRT scope trace (PostPipeline) draws it.
       expect(hero.lightTrace.some(height => height > 1)).toBe(true);
-      expect(positions.getX(tip)).toBeCloseTo(hero.x + 0.5, 5);
-      expect(positions.getY(tip)).toBeCloseTo(hero.y + 0.5 + 0.6, 5);
+      expect(trail.mesh.visible).toBe(false);
     }
+  });
+
+  it('draws the Palimpsest recording line up to the live photon', () => {
+    const chapter = compileChapter(7);
+    const engine = new PhysicsEngine();
+    const feeder = new RouteFeeder(ROUTES[7], chapter.meta.bpm);
+    const trail = new PhosphorTrail();
+    const positions = trail.mesh.geometry.attributes.position;
+    const tip = positions.count / 2 - 1;
+    stepTo(10, chapter, engine, feeder);
+    const { hero, musicTime } = engine;
+    trail.update({ hero, chapter, musicTime });
+    expect(trail.mesh.visible).toBe(true);
+    expect(positions.getX(tip)).toBeCloseTo(hero.x + 0.5, 5);
   });
 
   it.each([[1, 4], [1, 16.75], [1, 31.7], [5, 54.4], [6, 126.9], [0, 39.5], [7, 44], [7, 105.5]] as const)(

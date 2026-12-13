@@ -337,6 +337,7 @@ export class SceneManager {
     this.twin.reducedMotion = on;
     this.camRig.reducedMotion = on;
     this.portalFx.reducedMotion = on;
+    this.env.reducedMotion = on;
     this.epilogueReducedMotion = on;
   }
 
@@ -694,6 +695,11 @@ export class SceneManager {
     this.skyMat.uniforms.uPaper.value = this.archive ? this.archive.paper : 0;
     if (visualEra === 7 && this.reducedMotion) this.skyMat.uniforms.uTime.value = 0;
     this.skyMat.uniforms.uBass.value = spectrum.bass;
+    if (visualEra === 4 && this.reducedMotion) {
+      // Ch IV: still haze / shafts / strands at a fixed pleasant phase; the bass glow is only a faint lift.
+      this.skyMat.uniforms.uTime.value = 11.5;
+      this.skyMat.uniforms.uBass.value = 0.3 + spectrum.bass * 0.1;
+    }
 
     // Smooth Ch V Photon Frame, X-Ray Reality (after Ring 2 shatters), Surrender ∞ & 1974 CRT Crack
     const targetChrono = hero.chronoActive ? 1.0 : 0.0;

@@ -6,6 +6,7 @@ import { bridgeRevealProgress } from '../../core/observerBridges';
 import { CYAN, GOLD, WHITE } from '../theme';
 import type { LevelItem } from '../../core/types';
 import { FLARE_EMISSIVE, FLARE_WIRE, lockInFlare, itemLayout } from './common';
+import { addRetinaSlabEdges, isRetinaSlab, retinaSlabMaterials, updateRetinaSlab } from './retinaSlab';
 import type { BuiltItem, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from './types';
 
 function buildSubstrate(item: LevelItem & { kind: 'substrate' }, ctx: ItemBuildContext): BuiltItem {
@@ -20,9 +21,22 @@ function buildSubstrate(item: LevelItem & { kind: 'substrate' }, ctx: ItemBuildC
   // Gameplay (which side of the glass it belongs to), so it follows the chapter and wins over every skin —
   // except reality-masked Ch VI walls, which keep their Cosmic (Cyan) / 1974 (Green) identity on both sides.
   const twinLens = ctx.features.twinSpace && item.mirror === 'bottom' && !isRetro && !isCosmic;
+  // Ch IV Retina slabs: one shared smoked-plum glass shader per side of the glass (items whose material the
+  // renderer drives per item — observer render-in, near fades, bus B — keep their own material).
+  const retinaSlab =
+    era === 4 &&
+    !isRetro &&
+    !isCosmic &&
+    !item.observerMaterialize &&
+    !item.hiddenUntilNear &&
+    item.busLayer !== 'b';
+  const retina = retinaSlab ? retinaSlabMaterials(twinLens) : null;
+  if (retinaSlab) addRetinaSlabEdges(geom, item.h, item.visualStyle === 'optical_aperture' && item.y >= 0.5);
 
   let mat: THREE.Material & { opacity?: number; transparent?: boolean };
-  if (twinLens) {
+  if (retina) {
+    mat = retina.body;
+  } else if (twinLens) {
     mat = new THREE.MeshStandardMaterial({
       color: 0x1a0a1e,
       emissive: 0x4a0c40,
@@ -515,11 +529,12 @@ function buildSubstrate(item: LevelItem & { kind: 'substrate' }, ctx: ItemBuildC
   grp.add(
     new THREE.LineSegments(
       new THREE.EdgesGeometry(geom),
-      new THREE.LineBasicMaterial({
-        color: wireCol,
-        transparent: era === 2 && item.busLayer === 'a' && item.visualStyle === 'transistor_lock',
-        opacity: 1
-      })
+      retina?.wire ??
+        new THREE.LineBasicMaterial({
+          color: wireCol,
+          transparent: era === 2 && item.busLayer === 'a' && item.visualStyle === 'transistor_lock',
+          opacity: 1
+        })
     )
   );
   if (item.mirror === 'bottom') {
@@ -540,6 +555,10 @@ function updateSubstrate(v: ItemVisual, f: ItemFrameContext): void {
     u.uTime.value = f.reducedMotion ? 0 : f.musicTime;
     u.uPulse.value = f.reducedMotion ? 0 : Math.exp(-5 * f.beatPhase);
     u.uLight.value.set(hero.x + 0.5, it.mirror === 'bottom' ? hero.mirrorY + 0.5 : hero.y + 0.5);
+    return;
+  }
+  if (isRetinaSlab(v.solidMat)) {
+    updateRetinaSlab(v.solidMat, f);
     return;
   }
   const busB = f.features.busB;

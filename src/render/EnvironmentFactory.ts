@@ -44,6 +44,16 @@ export class EnvironmentFactory {
   private retinaGroup: THREE.Group;
   private retinaIrisRings: THREE.Mesh[] = [];
   private retinaWorld: RetinaEnvironment;
+  private _reducedMotion = false;
+
+  /** Reduced motion: Ch IV / Ch VI lens rings and the Retina world hold still (music only gently lifts glow). */
+  public get reducedMotion(): boolean {
+    return this._reducedMotion;
+  }
+  public set reducedMotion(on: boolean) {
+    this._reducedMotion = on;
+    this.retinaWorld.reducedMotion = on;
+  }
 
   // Ch V / VI: Sculpted Cosmic Crystal Obelisks with orbital starlight rings
   private cosmosGroup: THREE.Group;
@@ -489,8 +499,8 @@ export class EnvironmentFactory {
       const baseRingOp = era === 4 ? RETINA_RING_OPACITY : CH6_RING_OPACITY;
       for (let i = 0; i < this.retinaIrisRings.length; i++) {
         const ring = this.retinaIrisRings[i];
-        ring.rotation.z = time * (i % 2 === 0 ? 0.08 : -0.06) + i * 0.6;
-        const pulse = 1.0 + spectrum.bass * (0.045 + i * 0.015);
+        ring.rotation.z = (this._reducedMotion ? 6 : time) * (i % 2 === 0 ? 0.08 : -0.06) + i * 0.6;
+        const pulse = 1.0 + spectrum.bass * (0.045 + i * 0.015) * (this._reducedMotion ? 0.25 : 1);
         ring.scale.setScalar(pulse * (era === 4 ? 1 : 0.85 + 0.25 * rw));
         (ring.material as THREE.MeshBasicMaterial).opacity = baseRingOp[i] * rw;
       }

@@ -119,26 +119,15 @@ export class PhosphorTrail {
 
   update(f: Pick<FrameContext, 'hero' | 'chapter' | 'musicTime'>) {
     const { hero, chapter } = f;
-    this.mesh.visible = (chapter.meta.id === 1 || (chapter.meta.id === 7 && hero.releasedPages < 3)) && hero.alive && !hero.finished;
+    // The Palimpsest's recorded line (it becomes the light bridges). Chapter I's hero trail is the phosphor afterglow
+    // drawn by HeroVisual (PhosphorAfterglow) instead.
+    this.mesh.visible = chapter.meta.id === 7 && hero.releasedPages < 3 && hero.alive && !hero.finished;
     if (!this.mesh.visible) return;
     const beat = f.musicTime * chapter.meta.bpm / 60;
-    this.mesh.material.uniforms.tint.value.setHex(chapter.meta.id === 7 ? 0xffcd6c : 0x54f999);
-    // Keep the CRT trail close to the moving photon so each jump leaves a fine,
-    // readable phosphor line instead of a broad platform-like band.
+    this.mesh.material.uniforms.tint.value.setHex(0xffcd6c);
     const path = hero.lightTrace;
-    const duration = Math.min(beat, chapter.meta.id === 7 ? 8 : 1.1);
+    const duration = Math.min(beat, 8);
     const length = duration * chapter.meta.baseSpeed * 60 / chapter.meta.bpm * hero.speedMultiplier;
-    const lastSampleBeat = (path.length - 1) / TRACE_RATE;
-    const lastHeight = path.at(-1) ?? hero.y;
-    shape(this.mesh, hero.x + 0.5 - length, length, u => {
-      const sampleBeat = beat - duration * (1 - u);
-      if (chapter.meta.id === 1 && sampleBeat >= lastSampleBeat) {
-        // Join the latest recorded height to the live photon between samples.
-        const span = beat - lastSampleBeat;
-        const t = span > 1e-8 ? (sampleBeat - lastSampleBeat) / span : 1;
-        return 0.5 + THREE.MathUtils.lerp(lastHeight, hero.y, t);
-      }
-      return 0.5 + traceHeight(path, sampleBeat);
-    });
+    shape(this.mesh, hero.x + 0.5 - length, length, u => 0.5 + traceHeight(path, beat - duration * (1 - u)));
   }
 }

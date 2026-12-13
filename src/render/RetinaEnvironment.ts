@@ -234,8 +234,15 @@ function rand(i: number): number {
   return s - Math.floor(s);
 }
 
+const RETINA_STILL_TIME = 7.3;
+const RETINA_STILL_BEAT = 0.35;
+const RETINA_STILL_BAND = 0.4;
+
 export class RetinaEnvironment {
   public readonly group = new THREE.Group();
+  /** Reduced motion: freeze every ambient animation (see `update`). */
+  public reducedMotion = false;
+  private readonly stillSpectrum = { bass: 0, mid: 0, treble: 0 } as SpectrumData;
   private readonly uniforms = {
     uTime: { value: 0 },
     uBeat: { value: 0 },
@@ -343,6 +350,17 @@ export class RetinaEnvironment {
 
   /** Per frame while the 2024 skin shows. `mirror` is the Echo Twin framing blend (0..1). */
   public update(heroX: number, time: number, beat: number, spectrum: SpectrumData, mirror: number): void {
+    if (this.reducedMotion) {
+      // Still composition: fixed phase for glints / caustic / pipe wobble / motes, a frozen beat (static ripple ring and
+      // photons part-way up each pipe), pipes at a mid height; only a subtle bass glow follows the music.
+      time = RETINA_STILL_TIME;
+      beat = RETINA_STILL_BEAT;
+      const g = this.stillSpectrum;
+      g.bass = RETINA_STILL_BAND + spectrum.bass * 0.08;
+      g.mid = RETINA_STILL_BAND;
+      g.treble = RETINA_STILL_BAND;
+      spectrum = g;
+    }
     const u = this.uniforms;
     u.uTime.value = time;
     u.uBeat.value = beat;
