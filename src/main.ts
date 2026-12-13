@@ -1068,6 +1068,7 @@ class LightAtLargeApp {
 
   // ---- frame loop -----------------------------------------------------------
   private loop = (now: number): void => {
+    this.debug?.beginFrame(now);
     const rawDt = Math.min(0.05, Math.max(0.0001, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
     this.realTime += rawDt;
@@ -1166,6 +1167,7 @@ class LightAtLargeApp {
     snap.activeHint = live ? this.activeHint(h.x) : null;
     this.hud.update(snap, this.synth.isMuted(), h.shieldCharges);
 
+    this.debug?.endFrame();
     requestAnimationFrame(this.loop);
   };
 
@@ -1336,6 +1338,7 @@ class LightAtLargeApp {
       fixedDt: FIXED_DT,
       chapter: () => this.chapter,
       era: () => this.currentEra,
+      visualEra: () => this.effectiveVisualEra(),
       uiState: () => this.ui.name,
       seek: (beat) => {
         const p = new URLSearchParams({ beat: String(beat) });

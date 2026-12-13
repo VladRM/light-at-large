@@ -6,6 +6,20 @@ import { CHAPTER_CATALOG, EPILOGUE_LINES } from '../chapters';
 import { AdvancedStudio, type StudioCallbacks } from './AdvancedStudio';
 import { PassageScreen } from './PassageScreen';
 
+/**
+ * Chapters whose Overclock gate gets the full announcement (a short centred banner, then a beat-lit badge). The wording
+ * follows each chapter's telemetry voice. Chapter VIII (era 6) also has an Overclock gate; adding an entry here enables it.
+ */
+const OVERCLOCK_ANNOUNCE: Partial<Record<EraId, { source: string; line: string }>> = {
+  1: { source: 'CRT_74', line: 'MASTER CLOCK LOCK LOST' },
+  2: { source: 'DIE_87', line: 'BUS SATURATED · TEMPO UP' }
+};
+/** Banner timing in beats (the beat clock freezes with the sim, so a pause also holds the banner). */
+const OC_HOLD_BEATS = 3;
+const OC_OUT_BEATS = 1;
+/** Share of each beat during which the overclock badge is lit (it then decays via a CSS transition). */
+const OC_KICK_PHASE = 0.16;
+
 export interface HudCallbacks extends StudioCallbacks {
   onToggleMute: () => void;
   onOpenAdvanced: () => void;
@@ -43,6 +57,11 @@ export class HudManager {
   private mobileShiftKey!: HTMLElement;
   private mobileShiftLabel!: HTMLElement;
 
+  private ocAnnounce!: HTMLElement;
+  private ocMult!: HTMLElement;
+  private ocSource!: HTMLElement;
+  private ocLine!: HTMLElement;
+
   private titleOverlay!: HTMLElement;
   private titleZenBtn!: HTMLButtonElement;
 
@@ -71,6 +90,13 @@ export class HudManager {
   private lastShiftLabel = '';
   private lastShiftMode = '';
   private lastShiftFill = '';
+  /** Overclock banner: 'off' (hidden), 'in' (entering / holding), 'out' (collapsing into the status strip). */
+  private ocState: 'off' | 'in' | 'out' = 'off';
+  private ocOnsetBeat = 0;
+  private ocWasBoosted = false;
+  private ocLastAttempt = -1;
+  private ocBadgeEl: HTMLElement | null = null;
+  private ocKick = false;
 
   constructor(root: HTMLElement, canvas: HTMLCanvasElement, cb: HudCallbacks) {
     this.root = root;
@@ -124,6 +150,11 @@ export class HudManager {
           <span class="mobile-shift-label" id="mobile-shift-label">PHASE</span>
         </span>
       </button>
+
+      <div class="oc-announce" id="oc-announce" role="status" hidden>
+        <div class="oc-title"><span class="oc-chev" aria-hidden="true">»</span>OVERCLOCK <b id="oc-mult">×1.24</b></div>
+        <div class="oc-sub"><span id="oc-source"></span> <span id="oc-line"></span></div>
+      </div>
 
       <footer class="hud-captions" id="hud-captions" hidden>
         <div class="world-hint" id="world-hint"></div>
@@ -193,6 +224,11 @@ export class HudManager {
     this.mobileShiftBtn = this.root.querySelector('#btn-mobile-shift')!;
     this.mobileShiftKey = this.root.querySelector('#mobile-shift-key')!;
     this.mobileShiftLabel = this.root.querySelector('#mobile-shift-label')!;
+
+    this.ocAnnounce = this.root.querySelector('#oc-announce')!;
+    this.ocMult = this.root.querySelector('#oc-mult')!;
+    this.ocSource = this.root.querySelector('#oc-source')!;
+    this.ocLine = this.root.querySelector('#oc-line')!;
 
     this.titleOverlay = this.root.querySelector('#title-overlay')!;
     this.titleZenBtn = this.root.querySelector('#btn-title-zen')!;
@@ -293,6 +329,8 @@ export class HudManager {
       this.lastBadgeKey = '';
       this.echoNotesEl = null;
       this.echoNotePool = [];
+      this.ocBadgeEl = null;
+      this.setOverclockBanner('off');
       this.mobileShiftBtn.hidden = true;
       this.resetMobileShift();
     }
@@ -335,6 +373,46 @@ export class HudManager {
     if (this.textCache.get(el) === value) return;
     this.textCache.set(el, value);
     el.textContent = value;
+  }
+
+  private setOverclockBanner(state: 'off' | 'in' | 'out'): void {
+    if (state === this.ocState) return;
+    this.ocState = state;
+    const el = this.ocAnnounce;
+    el.classList.remove('in', 'out');
+    if (state === 'off') {
+      el.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    if (state === 'in') void el.offsetWidth; // restart the entrance animation on a repeat overclock (practice respawn)
+    el.classList.add(state);
+  }
+
+  /** Starts the banner when the clock boost engages; runs it on the beat clock; drops it on rewind or clock reset. */
+  private updateOverclockBanner(
+    snap: RuntimeSnapshot,
+    boosted: boolean,
+    mult: string,
+    copy: { source: string; line: string }
+  ): void {
+    const respawned = snap.attempt !== this.ocLastAttempt;
+    this.ocLastAttempt = snap.attempt;
+    const engaged = boosted && !this.ocWasBoosted && !respawned && this.hudVisible;
+    this.ocWasBoosted = boosted;
+    if (engaged) {
+      this.ocOnsetBeat = snap.beat;
+      this.setText(this.ocMult, mult);
+      this.setText(this.ocSource, `[${copy.source}]`);
+      this.setText(this.ocLine, copy.line);
+      this.setOverclockBanner('off');
+      this.setOverclockBanner('in');
+      return;
+    }
+    if (this.ocState === 'off') return;
+    const t = snap.beat - this.ocOnsetBeat;
+    if (!boosted || !this.hudVisible || t < 0 || t >= OC_HOLD_BEATS + OC_OUT_BEATS) this.setOverclockBanner('off');
+    else if (t >= OC_HOLD_BEATS) this.setOverclockBanner('out');
   }
 
   public update(snap: RuntimeSnapshot, muted: boolean, shieldCharges: number): void {
@@ -390,7 +468,16 @@ export class HudManager {
       const gravityLabel = snap.eraId === 3 ? 'Y-AXIS INVERTED' : 'GRAVITY INVERTED';
       badges.push(`<div class="status-badge" style="border-color:#33ddff;color:#78eeff">${gravityLabel}</div>`);
     }
-    if (snap.clockBoost > 1.05) {
+    const ocCopy = OVERCLOCK_ANNOUNCE[snap.eraId];
+    const boosted = snap.clockBoost > 1.05;
+    const ocMult = `×${snap.clockBoost.toFixed(2)}`;
+    if (ocCopy) this.updateOverclockBanner(snap, boosted, ocMult, ocCopy);
+    if (boosted && ocCopy) {
+      // Held back while the banner is up, so the banner reads as collapsing into this badge.
+      if (this.ocState !== 'in') {
+        badges.push(`<div class="status-badge oc-badge" data-oc><span class="oc-chev" aria-hidden="true">»</span>OVERCLOCK ${ocMult}</div>`);
+      }
+    } else if (boosted) {
       badges.push(`<div class="status-badge" style="border-color:#ff9933;color:#ffcc88">OVERCLOCK</div>`);
     }
     if (snap.eraId === 2 && snap.busLayer === 'b') {
@@ -472,6 +559,16 @@ export class HudManager {
       this.statusStrip.innerHTML = badgeKey;
       this.echoNotesEl = echoLefts ? this.statusStrip.querySelector<HTMLElement>('[data-echo-notes]') : null;
       this.echoNotePool = [];
+      this.ocBadgeEl = this.statusStrip.querySelector<HTMLElement>('[data-oc]');
+      if (this.ocBadgeEl && this.ocKick) this.ocBadgeEl.classList.add('kick');
+    }
+    if (this.ocBadgeEl) {
+      // Lit on the downbeat, then decays through a CSS transition: two class writes per beat, no per-frame styles.
+      const kick = snap.beatPhase < OC_KICK_PHASE;
+      if (kick !== this.ocKick) {
+        this.ocKick = kick;
+        this.ocBadgeEl.classList.toggle('kick', kick);
+      }
     }
     if (echoLefts && this.echoNotesEl) {
       const pool = this.echoNotePool;

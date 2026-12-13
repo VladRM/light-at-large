@@ -6,7 +6,7 @@ Three.js + TypeScript + Vite, a beat-locked rhythm-platformer. This document des
 
 ## 1. Principle: Story → Chapters → Phases → Items
 
-A chapter is not a flat bag of coordinates. Each `src/chapters/chN_*.ts` exports a `CHN_META: ChapterMeta` (title, year, bpm, baseSpeed, interlude prose, controls) and a `buildChapterN()` that drives a `ChapterBuilder`:
+A chapter is not a flat bag of coordinates. Each `src/chapters/chN_*.ts` (N = era id) exports a `CHN_META: ChapterMeta` (title, year, bpm, baseSpeed, interlude prose, controls) and a `buildChapterN()` that drives a `ChapterBuilder`; The Palimpsest (era 7) is `palimpsest.ts` with `PALIMPSEST_META` / `buildPalimpsest()`:
 
 ```ts
 const b = new ChapterBuilder(CH5_META);
@@ -43,7 +43,7 @@ return b.compile(...);
 
 ```text
 light-at-large/
-├── docs/                  GUIDING_LIGHT.md, LEVEL_DESIGN.md, ARCHITECTURE.md (this)
+├── docs/                  GUIDING_LIGHT.md, LEVEL_DESIGN.md, ARCHITECTURE.md (this), PERFORMANCE.md
 ├── index.html, vite.config.ts, vitest.config.ts, eslint.config.js
 ├── tsconfig.json          src (strict)         tsconfig.scripts.json  scripts + tests
 ├── .github/workflows/ci.yml
@@ -64,7 +64,7 @@ light-at-large/
 │   │   ├── InputManager.ts  buffered keyboard / pointer input (edge presses queued)
 │   │   └── GhostRecorder.ts best-run ghost trail
 │   ├── chapters/          ChapterBuilder.ts (DSL, deriveChapterFeatures, resetChapterRuntimeState),
-│   │                      ch1_pinhole … ch6_mind_at_large, index.ts
+│   │                      ch0_afterimage … ch6_mind_at_large, palimpsest.ts (era 7), index.ts
 │   ├── render/
 │   │   ├── SceneManager.ts  facade: world, chapter build, per-frame update(FrameContext)
 │   │   ├── CameraRig.ts     camera follow / focus / shake / FOV kicks
@@ -81,17 +81,18 @@ light-at-large/
 │   │   ├── theme.ts         ERA_THEMES (skin palettes/mood), GATE_COLORS, shared colours
 │   │   ├── dispose.ts       disposeObject3D + markShared (cached resources are never freed)
 │   │   ├── WaveRibbon, VeilIris, VeilSingularity, OriginCathedral, RetinaAperture, EraTextures,
-│   │   │   EnvironmentFactory, ParticleSystem, PostPipeline
-│   │   └── shaders/         skyBackdrop, postComposite, interference, tether (.glsl.ts)
+│   │   │   EnvironmentFactory, ParticleSystem, PostPipeline, RetinaEnvironment (Ch IV world),
+│   │   │   Palimpsest, Afterimage, PhosphorAfterglow (Ch I), HeroRenderInterpolation
+│   │   └── shaders/         skyBackdrop, postComposite, interference, tether, retina, afterimage, mind (.glsl.ts)
 │   ├── audio/             SynthEngine (bus, filters, FFT), LeitmotifTracks, SfxEngine (SimEvent -> SFX)
 │   ├── ui/                HudManager.ts (title, HUD, epilogue, Advanced Studio), PassageScreen.ts (closure →
 │   │                      interlude → begin, incl. the #game-canvas collapse / aperture), fonts.ts (@fontsource)
-│   └── debug/             DEV-only: DebugTools, DebugPanel, HitboxOverlay, debug.css, types.ts
+│   └── debug/             DEV-only: DebugTools, DebugPanel, HitboxOverlay, PerfProbe, debug.css, types.ts
 ├── scripts/               headless tooling (Node, bundled by esbuild)
 │   ├── sim-core.ts        runSim(chapter, route): PhysicsEngine without WebGL/audio
 │   ├── sim-chapter.ts     CLI for one chapter       sim-all.ts  all eight reference routes
 │   ├── route-search.ts    beam-search route finder  route-feeder.ts  RouteStep[] -> per-step input
-│   └── routes/            types.ts (RouteStep), ch1.ts … ch6.ts reference routes
+│   └── routes/            types.ts (RouteStep), ch0.ts … ch7.ts reference routes (file = era id)
 └── tests/                 routes.test.ts, sim-harness.ts, __snapshots__/chN.events.txt
 ```
 
@@ -191,7 +192,11 @@ CI (`.github/workflows/ci.yml`, push/PR to main, Node 22): `npm ci` → typechec
 
 ### Debug tools (DEV only, `src/debug`, dynamically imported so production never bundles it)
 
-Keys: `H` hitbox overlay, `` ` `` / `F1` state panel, `K` / `Pause` pause, `.` single fixed step, `[` / `]` timescale (0.25 / 0.5 / 1), `B` copy a `?era=N&beat=B` URL for the current moment. `window.__lal` exposes `app` plus console helpers (`seek(beat)`, `events()`, `toggleHitboxes()`, `togglePause()`, ...).
+Keys: `H` hitbox overlay, `` ` `` / `F1` state panel, `K` / `Pause` pause, `.` single fixed step, `[` / `]` timescale (0.25 / 0.5 / 1), `B` copy a `?era=N&beat=B` URL for the current moment. `window.__lal` exposes `app` plus console helpers (`seek(beat)`, `events()`, `toggleHitboxes()`, `togglePause()`, `perf(seconds)`, ...).
+
+### Performance
+
+Every chapter holds 120 fps at 3200×1800 on the reference machine; [PERFORMANCE.md](PERFORMANCE.md) has the baseline per chapter, the budgets, the rendering patterns to follow and a checklist for rendering changes. Measure with `await __lal.perf()` in the dev console (CPU / GPU ms per frame, draw calls, triangles, live GPU resources) before and after any change that touches rendering.
 
 ### Headless simulator and golden snapshots
 

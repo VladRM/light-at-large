@@ -23,7 +23,7 @@ function smooth01(t: number): number {
 }
 
 /**
- * Stateless, seek-safe visual & audio choreography for Chapter VI (MIND AT LARGE, 139 beats).
+ * Stateless, seek-safe visual & audio choreography for Chapter VIII (MIND AT LARGE, 139 beats).
  * Derived purely from the current musical beat so seeking, checkpoints, and normal play match exactly.
  */
 export function getCh6Choreography(beat: number): Ch6Choreography {

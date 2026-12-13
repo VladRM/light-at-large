@@ -266,7 +266,7 @@ export function buildChapter4(): CompiledChapter {
       // Story: two minds, one gaze, focusing outward on the horizon.
       b.waveChannel(75.3, 1.6, 2.9, 1.35, lens);
       b.waveChannel(75.3, 1.6, 2.9, 1.35, twinLens);
-      // Exit (beat 76): elevated Retinal Horizon Aperture (y 1.5..5.7) into Chapter V (THE VEIL).
+      // Exit (beat 76): elevated Retinal Horizon Aperture (y 1.5..5.7) into Chapter V (THE PALIMPSEST).
     }
   );
 

@@ -11,6 +11,9 @@
  *   [ / ]        timescale 0.25 / 0.5 / 1
  *   B            copy a `?era=N&beat=B` URL for the current moment
  *
+ * Console: `window.__lal.perf(seconds)` measures CPU / GPU time, draw calls and GPU resources per frame (PerfProbe,
+ * docs/PERFORMANCE.md).
+ *
  * Music: the synth is sequenced from physics.musicTime (BeatClock → triggerStep), so pausing or slowing the sim
  * pauses / slows the music's tempo with it (notes already sounding ring out; pitch is unchanged).
  */
@@ -19,6 +22,7 @@ import type { SimEvent } from '../core/types';
 import type { DebugConsoleApi, DebugContext, DebugHooks } from './types';
 import { HitboxOverlay } from './HitboxOverlay';
 import { DebugPanel } from './DebugPanel';
+import { PerfProbe } from './PerfProbe';
 
 const TIME_SCALES = [0.25, 0.5, 1] as const;
 const EVENT_RING = 12;
@@ -39,6 +43,7 @@ class DebugTools implements DebugHooks {
   private readonly overlay = new HitboxOverlay();
   private readonly panel = new DebugPanel();
   private readonly ring: StampedEvent[] = [];
+  private readonly perf: PerfProbe;
 
   private paused = false;
   private stepRequests = 0;
@@ -50,6 +55,7 @@ class DebugTools implements DebugHooks {
   public readonly console: DebugConsoleApi;
 
   constructor(private readonly ctx: DebugContext) {
+    this.perf = new PerfProbe(ctx);
     ctx.scene.addOverlay(this.overlay.group);
     window.addEventListener('keydown', this.onKeyDown);
     this.console = {
@@ -61,7 +67,8 @@ class DebugTools implements DebugHooks {
       },
       events: () => this.ring.map((e) => ({ ...e })),
       toggleHitboxes: () => this.toggleHitboxes(),
-      togglePause: () => this.togglePause()
+      togglePause: () => this.togglePause(),
+      perf: (seconds?: number) => this.perf.measure(seconds)
     };
   }
 
@@ -100,6 +107,14 @@ class DebugTools implements DebugHooks {
     this.panel.setBadge(
       this.panel.visible ? null : this.paused ? 'PAUSED' : this.timeScale !== 1 ? `${this.timeScale}×` : null
     );
+  }
+
+  public beginFrame(now: number): void {
+    this.perf.beginFrame(now);
+  }
+
+  public endFrame(): void {
+    this.perf.endFrame();
   }
 
   // ---- actions ----------------------------------------------------------------------------------

@@ -419,7 +419,7 @@ void main() {
   else if (uEra < 4.5) col = shade2024Retina(uv);
   else if (uEra < 5.5) col = shade2038Cosmos(uv);
   else {
-    // Chapter VI (MIND AT LARGE): Living Quantum Rift + Expanding Circular Phase Wavefront!
+    // Chapter VIII (MIND AT LARGE): Living Quantum Rift + Expanding Circular Phase Wavefront!
     vec2 sampleUv = uv;
 
     // Circular Quantum Wavefront radial ripple when tapping SHIFT

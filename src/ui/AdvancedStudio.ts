@@ -8,7 +8,7 @@ import interfaceImage from './studio/interface.webp';
 import retina from './studio/retina.webp';
 import veil from './studio/veil.webp';
 import mindAtLarge from './studio/mind-at-large.webp';
-import palimpsest from './studio/palimpsest.svg';
+import palimpsest from './studio/palimpsest.webp';
 
 const ERA_ART: Record<EraId, { image: string; preset: string }> = {
   0: { image: afterimage, preset: 'Afterimage' },
