@@ -7,14 +7,22 @@ import { AdvancedStudio, type StudioCallbacks } from './AdvancedStudio';
 import { PassageScreen } from './PassageScreen';
 
 /**
- * Chapters whose Overclock gate gets the full announcement (a short centred banner, then a beat-lit badge). The wording
- * follows each chapter's telemetry voice. The Palimpsest (era 7) speeds up after its last page is released. Chapter VIII
- * (era 6) also has an Overclock gate; adding an entry here enables it.
+ * The 1.24x speed-boost gate (item kind 'overclock') gets a per-era name and voice: OVERCLOCK in the hardware chapters
+ * (I, II; the default), ACCELERANDO in the Palimpsest (era 7) and UNBOUND in Mind at Large (era 6). Each entry drives the
+ * full announcement (a short centred banner, then a beat-lit badge); `title` names the banner and badge. The wording
+ * follows each chapter's telemetry voice.
  */
-const OVERCLOCK_ANNOUNCE: Partial<Record<EraId, { source: string; line: string }>> = {
+interface OverclockCopy {
+  title?: string;
+  source: string;
+  line: string;
+}
+const OVERCLOCK_TITLE = 'OVERCLOCK';
+const OVERCLOCK_ANNOUNCE: Partial<Record<EraId, OverclockCopy>> = {
   1: { source: 'CRT_74', line: 'MASTER CLOCK LOCK LOST' },
   2: { source: 'DIE_87', line: 'BUS SATURATED · TEMPO UP' },
-  7: { source: 'ARCHIVE', line: 'NO PAGES LEFT · NOTHING TO REPLAY' }
+  6: { title: 'UNBOUND', source: 'MIND AT LARGE', line: 'NOTHING LEFT TO HOLD THE LIGHT' },
+  7: { title: 'ACCELERANDO', source: 'ARCHIVE', line: 'NO PAGES LEFT · NOTHING TO REPLAY' }
 };
 /** Banner timing in beats (the beat clock freezes with the sim, so a pause also holds the banner). */
 const OC_HOLD_BEATS = 3;
@@ -61,6 +69,7 @@ export class HudManager {
 
   private ocAnnounce!: HTMLElement;
   private ocMult!: HTMLElement;
+  private ocName!: HTMLElement;
   private ocSource!: HTMLElement;
   private ocLine!: HTMLElement;
 
@@ -154,7 +163,7 @@ export class HudManager {
       </button>
 
       <div class="oc-announce" id="oc-announce" role="status" hidden>
-        <div class="oc-title"><span class="oc-chev" aria-hidden="true">»</span>OVERCLOCK <b id="oc-mult">×1.24</b></div>
+        <div class="oc-title"><span class="oc-chev" aria-hidden="true">»</span><span id="oc-name">OVERCLOCK</span> <b id="oc-mult">×1.24</b></div>
         <div class="oc-sub"><span id="oc-source"></span> <span id="oc-line"></span></div>
       </div>
 
@@ -229,6 +238,7 @@ export class HudManager {
 
     this.ocAnnounce = this.root.querySelector('#oc-announce')!;
     this.ocMult = this.root.querySelector('#oc-mult')!;
+    this.ocName = this.root.querySelector('#oc-name')!;
     this.ocSource = this.root.querySelector('#oc-source')!;
     this.ocLine = this.root.querySelector('#oc-line')!;
 
@@ -396,7 +406,7 @@ export class HudManager {
     snap: RuntimeSnapshot,
     boosted: boolean,
     mult: string,
-    copy: { source: string; line: string }
+    copy: OverclockCopy
   ): void {
     const respawned = snap.attempt !== this.ocLastAttempt;
     this.ocLastAttempt = snap.attempt;
@@ -404,6 +414,7 @@ export class HudManager {
     this.ocWasBoosted = boosted;
     if (engaged) {
       this.ocOnsetBeat = snap.beat;
+      this.setText(this.ocName, copy.title ?? OVERCLOCK_TITLE);
       this.setText(this.ocMult, mult);
       this.setText(this.ocSource, `[${copy.source}]`);
       this.setText(this.ocLine, copy.line);
@@ -477,7 +488,7 @@ export class HudManager {
     if (boosted && ocCopy) {
       // Held back while the banner is up, so the banner reads as collapsing into this badge.
       if (this.ocState !== 'in') {
-        badges.push(`<div class="status-badge oc-badge" data-oc><span class="oc-chev" aria-hidden="true">»</span>OVERCLOCK ${ocMult}</div>`);
+        badges.push(`<div class="status-badge oc-badge" data-oc><span class="oc-chev" aria-hidden="true">»</span>${ocCopy.title ?? OVERCLOCK_TITLE} ${ocMult}</div>`);
       }
     } else if (boosted) {
       badges.push(`<div class="status-badge" style="border-color:#ff9933;color:#ffcc88">OVERCLOCK</div>`);

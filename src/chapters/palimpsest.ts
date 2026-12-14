@@ -111,7 +111,7 @@ export function buildPalimpsest() {
     b.qualia(110.9, 3.05);
   });
 
-  // Nothing is recorded or replayed after the last seal, so the Overclock (x1.24) cannot desync the score.
+  // Nothing is recorded or replayed after the last seal, so the Accelerando gate (overclock item, ×1.24) cannot desync the score.
   // From the gate on, item beats are positions (bx) at the base speed: the hero reaches them sooner. The run
   // tightens: two jumps two beats apart, a roof, then 5-wide and 6-wide banks 1.75 and then 1.55 beats
   // apart (the last two are landing-to-takeoff), and the exit jump. The page turns white underneath.

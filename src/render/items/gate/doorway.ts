@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { quantumPanel } from '../quantumPanel';
 import { glassPrism } from '../afterimageGlass';
 import { portalCurrent } from './afterimagePortal';
+import { OVERCLOCK_COLORS } from './portal';
 import { BUS_B_Z } from '../../../core/constants';
 import type { LevelItem } from '../../../core/types';
 import { itemLayout } from '../common';
@@ -203,7 +204,7 @@ export function buildDoorwayGate(item: LevelItem, ctx: ItemBuildContext, col: nu
     const isOverclock = item.gateKind === 'overclock';
     const bezelMat = new THREE.MeshStandardMaterial({
       color: 0x0d1224,
-      emissive: isOverclock ? 0x4a2408 : 0x162c48,
+      emissive: isOverclock ? (era === 7 ? 0x4a3a14 : era === 6 ? 0x14403a : 0x4a2408) : 0x162c48,
       emissiveIntensity: 0.55,
       metalness: 0.84,
       roughness: 0.18
@@ -271,12 +272,12 @@ export function buildDoorwayGate(item: LevelItem, ctx: ItemBuildContext, col: nu
       qGlyph.position.set(0, ringTall * 0.5 + 0.55, 0.3);
       grp.add(qGlyph);
     } else if (isOverclock) {
-      // Overclock Speed Turbine Gate: blazing gold/amber outer ring + spinning 6-spoke velocity halo!
+      // Overclock / Accelerando / Unbound speed gate: blazing outer ring (amber; gold in era 7, mint in era 6) + spinning 6-spoke velocity halo!
       const outer = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.43, 0.09, 10, 32), glowMat);
       outer.scale.set(0.78, 1.0, 1.0);
       const turbine = new THREE.Mesh(
         new THREE.TorusGeometry(ringTall * 0.34, 0.055, 6, 6),
-        new THREE.MeshBasicMaterial({ color: 0xfff0a8 })
+        new THREE.MeshBasicMaterial({ color: era === 7 ? 0xfff1d2 : era === 6 ? 0xe6fff8 : 0xfff0a8 })
       );
       turbine.scale.set(0.78, 1.0, 1.0);
       turbine.userData.isSpinRing = true;
@@ -286,7 +287,7 @@ export function buildDoorwayGate(item: LevelItem, ctx: ItemBuildContext, col: nu
       doorway.add(outer, turbine, field);
       // Forward speed-chevrons above the Overclock portal
       const chevGrp = new THREE.Group();
-      const cMat = new THREE.MeshBasicMaterial({ color: 0xffc850 });
+      const cMat = new THREE.MeshBasicMaterial({ color: OVERCLOCK_COLORS[era] ?? 0xffc850 });
       for (const ox of [-0.24, 0.0, 0.24]) {
         const cone = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.26, 3), cMat);
         cone.rotation.z = -Math.PI / 2;

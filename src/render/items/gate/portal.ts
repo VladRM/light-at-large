@@ -8,9 +8,13 @@ export function twinModeColor(delayBeats: number): number {
   return delayBeats > 0 ? 0xff7eb6 : delayBeats < 0 ? 0xfff0c8 : 0xffc84a;
 }
 
+/** The speed-boost gate's per-skin hue: ACCELERANDO gold (Palimpsest), UNBOUND mint (Mind at Large); orange elsewhere. */
+export const OVERCLOCK_COLORS: Partial<Record<EraId, number>> = { 7: 0xffda91, 6: 0x7dffd6 };
+
 export function gateColor(item: LevelItem, era: EraId): number {
   if (era === 1) return 0xffffff;
   if (era === 7 && item.gateKind === 'chapter_aperture') return 0xb08747;
+  if (item.gateKind === 'overclock') return OVERCLOCK_COLORS[era] ?? GATE_COLORS.overclock;
   if (item.gateKind === 'twin_shift' || item.gateKind === 'mirror_sync') {
     return twinModeColor(item.twinDelay ?? (item.gateKind === 'mirror_sync' ? 1 : 0));
   }
