@@ -179,7 +179,7 @@ export function buildChapter2(): CompiledChapter {
       b.transmit(70.8, 88.0, 'DIE_87', '2D ADDRESS SPACE EXHAUSTED. ALLOCATING Z-BUFFER...');
       b.hint(69.5, 'LEAP THROUGH OVERCLOCK · CLIMB THE Z-RISERS');
 
-      // Overclock Gate (elevated jump-through portal) surges tempo & speed (1.24x) into the Mode-7 finale
+      // Overclock Gate (elevated jump-through portal) surges running speed (×1.25, the default boost) into the Mode-7 finale
       b.gate(69.5, 'overclock', 1.25, 2.9, true);
 
       // Overclocked High Capacitor -> air-to-air Dash Relay over saturated floor surges

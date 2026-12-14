@@ -73,22 +73,24 @@
  112.017 jump y=0.00
  112.640 gate overclock y=3.03
  113.520 land y=0.00
- 114.510 jump y=0.00
- 116.013 land y=0.00
- 116.508 jump y=0.00
- 118.012 land y=0.00
- 119.002 jump y=0.00
- 120.505 land y=0.00
- 120.762 jump y=0.00
- 122.265 land y=0.00
- 122.503 jump y=0.00
- 124.007 land y=0.00
- 124.062 jump y=0.00
- 125.565 land y=0.00
- 125.602 jump y=0.00
- 126.225 chapter_complete y=3.03
+ 114.253 jump y=0.00
+ 115.757 land y=0.00
+ 116.252 jump y=0.00
+ 117.755 land y=0.00
+ 118.763 jump y=0.00
+ 120.267 land y=0.00
+ 120.413 jump y=0.00
+ 121.917 land y=0.00
+ 121.953 jump y=0.00
+ 123.457 land y=0.00
+ 123.512 jump y=0.00
+ 125.015 land y=0.00
+ 125.052 jump y=0.00
+ 126.555 land y=0.00
+ 126.610 jump y=0.00
+ 127.123 chapter_complete y=2.83
 --
 result PASS
 qualia 3/3
-beat 126.225
-hero x=706.020 y=3.033 twinY=0.000
+beat 127.123
+hero x=720.665 y=2.827 twinY=0.000

@@ -2,7 +2,7 @@ import { FALL_CUES } from '../../src/core/quantumFlight';
 import type { RouteStep } from './types';
 
 /**
- * Chapter VI reference route for `npm run sim -- 6` — completes MIND AT LARGE (139 beats) with all 3 qualia.
+ * Chapter VI reference route for `npm run sim -- 6` — completes MIND AT LARGE (143.1 beats of road) with all 3 qualia.
  * Pure 2-button mastery: Space (jump / synapse / wave) + Shift taps ('secondary', Quantum Phase — and
  * Quantum Gravity flip inside Phase 6.3!). Starts in ∞ Cosmic (Cyan).
  */
@@ -57,10 +57,12 @@ export const route: RouteStep[] = [
   { beat: 115.7, action: 'jump' },
 
   // ---- 6.4 THE PINHOLE WAS ALWAYS OPEN — OVERCLOCK CATHEDRAL SPRINT (currently Retro) ----
-  { beat: 118.5, action: 'jump' }, // through elevated Overclock gate (119.2, 1.24x speed!)
+  { beat: 118.5, action: 'jump' }, // through the elevated UNBOUND gate (119.2, ×1.5 speed!)
   { beat: 123.1, action: 'jump' }, // link 1974 Green Relay 1 (124.4) after High Capacitor sky-launch (122.4)
   { beat: 123.8, action: 'secondary' }, // mid-air SHIFT Retro -> Cosmic: materialize Cosmic Cyan Relay 2 (126.2)!
   { beat: 124.6, action: 'jump' }, // link Cosmic Cyan Relay 2 -> soar onto elevated Starlight Runway (128.4)!
-  { beat: 129.4, action: 'secondary' }, // final triumphant SHIFT Cosmic -> Retro: final clock hand & guillotine (133.8/134.6) dissolve!
-  { beat: 134.4, action: 'jump' } // leap straight into the 42u Origin Aperture (139.0) -> THE OBSERVER WAKES UP!
+  { beat: 130, action: 'secondary' }, // SHIFT Cosmic -> Retro once past the green blade (134.6): clock-hand & cyan blade dissolve
+  { beat: 131, action: 'jump' }, // over the first spike bank (137.86)
+  { beat: 133, action: 'jump' }, // through the dissolved cyan blade, over the last spike bank (140.77)
+  { beat: 134.55, action: 'jump' } // linked: leap straight into the 42u Origin Aperture (143.1) -> THE OBSERVER WAKES UP!
 ];

@@ -281,7 +281,7 @@ export class ChapterBuilder {
     h = 6.5,
     requireAperture = false,
     dir: 'up' | 'down' = 'up',
-    opts: { twinDelay?: number; hiddenUntilNear?: boolean; membraneIndex?: 1 | 2 | 3 } = {}
+    opts: { twinDelay?: number; hiddenUntilNear?: boolean; membraneIndex?: 1 | 2 | 3; boost?: number } = {}
   ): this {
     this.items.push({
       id: this.nextId++,
@@ -297,6 +297,7 @@ export class ChapterBuilder {
       busLayer: 'both',
       realityMask: 'any',
       twinDelay: opts.twinDelay,
+      boost: opts.boost,
       membraneIndex: opts.membraneIndex,
       hiddenUntilNear: opts.hiddenUntilNear
     });

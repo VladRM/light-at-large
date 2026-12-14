@@ -19,8 +19,9 @@ export const SEALS = [101, 106, 111] as const;
 export const RELEASE_WINDOW = 3.5;
 /** The last page: from here the sky turns to white paper and the floor fades out (music beats). */
 export const WHITE_PAGE = { from: 113, to: 123 } as const;
-/** The live pulse that replaces the released score runs until the jump into the white (music beats). */
-export const SCORE_END = 125;
+/** The live pulse that replaces the released score runs until the jump into the white (music beats); a soft D
+ *  follows at SCORE_END + 1, as the hero reaches the exit (~127.1 on the reference route). */
+export const SCORE_END = 126;
 export const NOTE_HEIGHT = 1.55;
 
 export function hasMissedNote(samples: readonly number[], beat: number) {

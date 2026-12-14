@@ -13,6 +13,9 @@ export const CEILING_Y = 7.6;
 /** Top of the playfield (= CEILING_Y + hero height): floor-to-ceiling walls and wave channels end here. */
 export const WORLD_TOP_Y = CEILING_Y + 1.0;
 
+/** Speed multiplier of a speed-boost gate (item kind 'overclock') that sets no `boost` of its own. */
+export const DEFAULT_CLOCK_BOOST = 1.25;
+
 /** Hero (and Echo Twin) box edge length, world units. */
 export const HERO_SIZE = 1.0;
 

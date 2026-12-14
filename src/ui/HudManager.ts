@@ -7,10 +7,11 @@ import { AdvancedStudio, type StudioCallbacks } from './AdvancedStudio';
 import { PassageScreen } from './PassageScreen';
 
 /**
- * The 1.24x speed-boost gate (item kind 'overclock') gets a per-era name and voice: OVERCLOCK in the hardware chapters
+ * The speed-boost gate (item kind 'overclock') gets a per-era name and voice: OVERCLOCK in the hardware chapters
  * (I, II; the default), ACCELERANDO in the Palimpsest (era 7) and UNBOUND in Mind at Large (era 6). Each entry drives the
  * full announcement (a short centred banner, then a beat-lit badge); `title` names the banner and badge. The wording
- * follows each chapter's telemetry voice.
+ * follows each chapter's telemetry voice. The multiplier grows across the walk (×1.25 in I and II, ×1.35 in V, ×1.5 in
+ * VIII; each gate's `boost`), and the badge shows the live `clockBoost`.
  */
 interface OverclockCopy {
   title?: string;
@@ -163,7 +164,7 @@ export class HudManager {
       </button>
 
       <div class="oc-announce" id="oc-announce" role="status" hidden>
-        <div class="oc-title"><span class="oc-chev" aria-hidden="true">»</span><span id="oc-name">OVERCLOCK</span> <b id="oc-mult">×1.24</b></div>
+        <div class="oc-title"><span class="oc-chev" aria-hidden="true">»</span><span id="oc-name">OVERCLOCK</span> <b id="oc-mult">×1.25</b></div>
         <div class="oc-sub"><span id="oc-source"></span> <span id="oc-line"></span></div>
       </div>
 

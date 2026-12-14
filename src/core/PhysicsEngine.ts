@@ -8,7 +8,7 @@ import type {
 } from './types';
 import type { FrameInput } from './InputManager';
 import { getIrisOpening, IRIS_FORGIVENESS } from './iris';
-import { BUS_B_Z, CEILING_Y, CORRIDOR_LANE_WIDTH, corridorLaneZ, FLOOR_Y, twinMirrorY } from './constants';
+import { BUS_B_Z, CEILING_Y, CORRIDOR_LANE_WIDTH, corridorLaneZ, DEFAULT_CLOCK_BOOST, FLOOR_Y, twinMirrorY } from './constants';
 import {
   aabbOverlap,
   capacitorTriggerBox,
@@ -1235,7 +1235,7 @@ export class PhysicsEngine {
         h.mirrorActive = false;
         break;
       case 'overclock':
-        h.clockBoost = 1.24;
+        h.clockBoost = item.boost ?? DEFAULT_CLOCK_BOOST;
         break;
       case 'normal_clock':
         h.clockBoost = 1.0;

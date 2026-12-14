@@ -28,6 +28,6 @@ export const route: RouteStep[] = [
   { beat: 78.95, action: 'jump' }, // jump from the fixed bridge
   { beat: 81.05, action: 'jump' },
   { beat: 85.6, action: 'jump' },
-  { beat: 87.6, action: 'jump' },
-  { beat: 88.65, action: 'jump' } // take the high route through the exit
+  { beat: 87.5, action: 'jump' },
+  { beat: 88.6, action: 'jump' } // take the high route through the exit
 ];

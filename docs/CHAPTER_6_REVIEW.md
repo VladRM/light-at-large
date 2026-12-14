@@ -15,8 +15,8 @@ Times below are music beats from the reference run at 144 BPM. One beat lasts ab
 | Bridges → twist, 68–91 | Enter gravity at 69.34. Jump off the narrowing rail at 81.55 and change faces at 82.3. | The view turns with the track and levels by 90.2. The gravity indicator follows the view. |
 | Twist → freefall, 91–101 | Shift at 91.2 to enter the first arc. Alternate direction through three openings. | Chevrons point into the next arc. Red marks the outer limits and gold marks the openings. |
 | Freefall → black hole, 101–110.46 | Switch to cyan at 103 to skim above the core, then green at 104.9 to bend back down. Return to green at 108.45 before landing. | The seam fades as the star field bends around the core. The last Qualia sits above it. |
-| Landing → Overclock, 110.46–121.66 | Jump over the spikes, leave gravity at 116.24 and enter Overclock at 119.04. | The ceiling dims and star trails converge on the cathedral. |
-| Sprint → Origin, 121.66–135.06 | Tap Jump at 123.1 and 124.6 with Shift at 123.8. Switch again at 129.4 and jump at 134.4. | Two relay hits open the glass. The recorded flight and mirrored duet remain visible as the window blooms into the supernova. |
+| Landing → Overclock, 110.46–121.70 | Jump over the spikes, leave gravity at 116.24 and enter Overclock at 119.04. | The ceiling dims and star trails converge on the cathedral. |
+| Sprint → Origin, 121.70–135.06 | At ×1.5, tap Jump at 123.1 and 124.6 with Shift at 123.8. Switch again at 130 after the green blade, jump the spikes at 131 and 133, and leap into the aperture on the landing at 134.55. | Two relay hits open the glass. The recorded flight and mirrored duet remain visible as the window blooms into the supernova. |
 
 ## Verification
 

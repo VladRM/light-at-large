@@ -179,40 +179,45 @@ export function buildChapter6(): CompiledChapter {
     b.gate(116.4, 'quantum_gravity_off', 1.25, 4.2, true);
   });
 
-  // ---- PHASE 6.4: THE FIRST LINE (118 .. 139) --------------------------------------------------------
-  // High-speed 1.24x Overclock Cathedral Sprint: High Capacitor -> Double Mid-Air Phase-Relay Chain ->
-  // Starlight Runway -> Final Spinning Cosmic Clock-Hand & paired blades -> Origin Aperture -> 8.6 s Grand Finale!
+  // ---- PHASE 6.4: THE FIRST LINE (118 .. 143.1) ------------------------------------------------------
+  // High-speed ×1.5 UNBOUND sprint (the fastest gate of the walk): High Capacitor -> Double Mid-Air Phase-Relay Chain ->
+  // Starlight Runway -> green blade, SHIFT, spike bank -> Spinning Cosmic Clock-Hand & cyan blade -> linked spike bank
+  // -> Origin Aperture -> 8.6 s Grand Finale! From the gate on, item beats are road positions (bx) at the base speed;
+  // the road runs to 143.1 so the aperture still lands near music beat 135 (cathedral arrival 130-134, rift fade 129-134).
   b.phase(
     '6.4',
     'THE FIRST LINE',
     118,
-    139,
+    143.1,
     'Overclock Cathedral sprint: High Capacitor into a double mid-air Phase-Relay chain, slicing the final blade into the Origin Aperture.',
     () => {
       b.transmit(132.0, 138.8, 'MIND AT LARGE', 'You were the light looking through it.');
       b.hint(118.4, 'TAP GREEN RELAY · SHIFT IN MID-AIR · TAP CYAN RELAY');
-      b.hint(129.3, 'SHIFT BETWEEN THE BLADES · JUMP INTO THE LIGHT');
+      b.hint(132, 'SHIFT BETWEEN THE BLADES · JUMP INTO THE LIGHT');
 
-      b.gate(119.2, 'overclock', 1.25, 4.2, true);
-      b.capacitor(122.4, 0, 'high');
+      b.gate(119.2, 'overclock', 1.25, 4.2, true, 'up', { boost: 1.5 });
+      b.capacitor(123.08, 0, 'high');
 
       // Double Mid-Air Phase-Relay Chain (currently Retro -> hit Green Relay 1 -> SHIFT mid-air -> hit Cyan Relay 2!)
-      b.relay(124.4, 3.8, 'excite', { realityMask: 'retro' });
-      b.relay(126.2, 4.3, 'excite', { realityMask: 'cosmic' });
+      b.relay(125.39, 3.8, 'excite', { realityMask: 'retro' });
+      b.relay(127.58, 4.3, 'excite', { realityMask: 'cosmic' });
 
       // Floor hazards under the elevated Starlight Runway
-      b.hazard(129.0, 0, 2);
-      b.hazard(130.8, 0, 2);
+      b.hazard(130.75, 0, 2);
+      b.hazard(132.6, 0, 2);
       // The first crest through the black hole becomes the last landing.
-      b.lightBridge(128.25, 130.55, 103, 106.3, { base: 2.85, gain: 0.16 });
+      b.lightBridge(130.0, 132.5, 103, 106.3, { base: 2.85, gain: 0.16 });
 
-      // Final Spinning Cosmic Clock-Hand & paired blades guarding the 42u OriginCathedral!
-      b.clockBeam(133.8, 2.4, 5.4, { periodBeats: 4, phaseBeats: 131.8, spinDir: -1, realityMask: 'cosmic' });
-      b.phaseBlade(131.28, 'retro', 'up');
-      b.phaseBlade(134.6, 'cosmic', 'down', 8.6);
+      // Final Spinning Cosmic Clock-Hand & paired blades guarding the 42u OriginCathedral, with a spike bank
+      // on either side of the clock-hand: SHIFT after the green blade, then two jumps into the aperture.
+      b.phaseBlade(134.6, 'retro', 'up');
+      b.hazard(137.86, 0, 3);
+      b.clockBeam(139.0, 2.4, 5.4, { periodBeats: 4, phaseBeats: 133.4, spinDir: -1, realityMask: 'cosmic' });
+      b.phaseBlade(140.1, 'cosmic', 'down', 8.6);
+      b.hazard(140.77, 0, 4);
     }
   );
 
   // The Origin Aperture (interlocked 1974 Phosphor Square + ∞ Cosmic Circle) framed by the 42u OriginCathedral!
-  return b.compile(139.0, false, { y: 1.25, h: 4.5, requireAperture: true });
+  return b.compile(143.1, false, { y: 1.25, h: 4.5, requireAperture: true });
 }

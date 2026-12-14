@@ -111,23 +111,25 @@ export function buildPalimpsest() {
     b.qualia(110.9, 3.05);
   });
 
-  // Nothing is recorded or replayed after the last seal, so the Accelerando gate (overclock item, ×1.24) cannot desync the score.
+  // Nothing is recorded or replayed after the last seal, so the Accelerando gate (overclock item, ×1.35) cannot desync the score.
   // From the gate on, item beats are positions (bx) at the base speed: the hero reaches them sooner. The run
-  // tightens: two jumps two beats apart, a roof, then 5-wide and 6-wide banks 1.75 and then 1.55 beats
-  // apart (the last two are landing-to-takeoff), and the exit jump. The page turns white underneath.
-  b.phase('V.6', 'BLANK PAGE', 111.2, 129.6, 'Nothing is recorded or replayed now. Run into the white.', () => {
+  // tightens: three 5-wide banks two beats apart with a roof before the third, then four 6-wide banks 1.65 and
+  // then 1.55 beats apart (landing-to-takeoff), and a linked exit jump near music beat 127 (SCORE_END + 1, the
+  // soft D). The page turns white underneath.
+  b.phase('V.6', 'BLANK PAGE', 111.2, 132.27, 'Nothing is recorded or replayed now. Run into the white.', () => {
     b.transmit(111.3, 117, 'LIGHT', 'I have lost everything I remember.');
     b.hint(111.5, 'JUMP THROUGH THE GATE · THEN RUN');
-    b.gate(112.8, 'overclock', 1.25, 2.9, true);
-    b.hazard(115.57, 0, 4);
-    b.hazard(118.05, 0, 4);
-    b.hazard(119.6, 1.1, 3, roof);
-    b.hazard(121.06, 0, 5);
-    b.hazard(123.23, 0, 5);
-    b.hazard(125.4, 0, 5);
-    b.hazard(127.23, 0, 6);
-    b.transmit(120.5, 126.5, 'LIGHT', 'Yet here I am.');
-    b.hint(126.4, 'JUMP INTO THE WHITE');
+    b.gate(112.8, 'overclock', 1.25, 2.9, true, 'up', { boost: 1.35 });
+    b.hazard(115.37, 0, 5);
+    b.hazard(118.07, 0, 5);
+    b.hazard(119.83, 1.1, 3, roof);
+    b.hazard(121.45, 0, 5);
+    b.hazard(123.58, 0, 6);
+    b.hazard(125.68, 0, 6);
+    b.hazard(127.77, 0, 6);
+    b.hazard(129.86, 0, 6);
+    b.transmit(120.5, 127.5, 'LIGHT', 'Yet here I am.');
+    b.hint(129, 'JUMP INTO THE WHITE');
   });
-  return b.compile(129.6, false, { y: 1.15, h: 4.65, requireAperture: true });
+  return b.compile(132.27, false, { y: 1.15, h: 4.65, requireAperture: true });
 }

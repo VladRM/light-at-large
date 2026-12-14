@@ -29,7 +29,7 @@ export const route: RouteStep[] = [
   // 2.4 ALLOCATING THE Z-AXIS
   { beat: 69.5, action: 'jump' }, // through the overclock portal (69.5); high capacitor 72.6
   { beat: 75.5, action: 'jump', hold: 2.75 }, // hop across all three Z-risers (76.3–79.7)
-  { beat: 79.85, action: 'jump' }, // off the third riser and over the 81.6 resistors …
-  { beat: 81.25, action: 'jump' }, // … tap the apex relay onto the last riser
+  { beat: 79.65, action: 'jump' }, // off the third riser and over the 81.6 resistors …
+  { beat: 80.9, action: 'jump' }, // … tap the apex relay onto the last riser
   { beat: 84.5, action: 'jump' } // jump from the runout into the exit
 ];

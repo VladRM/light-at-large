@@ -14,6 +14,15 @@ function smooth01(t: number): number {
 }
 
 /**
+ * Extra FOV (degrees) while a speed-boost gate is active: 16° per unit of boost up to ×1.25 (Ch I/II look),
+ * then half that rate, so the faster gates (×1.35, ×1.5) widen the view without fish-eye distortion.
+ */
+function boostFovWidening(clockBoost: number): number {
+  const boost = clockBoost - 1.0;
+  return 16 * Math.min(boost, 0.25) + 8 * Math.max(0, boost - 0.25);
+}
+
+/**
  * The dynamic camera rig: per-chapter / per-skin framings, the 3D-corridor orbit and Ch IV mirror blends, the Ch IV
  * aperture push-in, the chapter-exit swing onto the final portal, FOV kicks and shake.
  * Gameplay framings (bus B / Echo Twin / Chrono-Dilate) follow the chapter's features; the rest follow the skin.
@@ -333,7 +342,7 @@ export class CameraRig {
     fov += this.screen.fovKick + exit.fovPunch;
     this.screen.fovKick = Math.max(0, this.screen.fovKick - dt * 10);
 
-    if (hero.clockBoost > 1.05) fov += (hero.clockBoost - 1.0) * 16;
+    if (hero.clockBoost > 1.05) fov += boostFovWidening(hero.clockBoost);
 
     const rate = Math.min(1, dt * (hero.inCorridor3D ? 8.5 : 10.5));
     this.camPos.lerp(pos, rate);

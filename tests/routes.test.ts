@@ -69,7 +69,7 @@ describe('chapter 1 pacing and alternate routes', () => {
   });
 
   it('can finish with a floor jump after walking off the final shelf', () => {
-    const res = run([...ROUTES[1].filter((s) => s.beat < 87.6), { beat: 89.3, action: 'jump' }]);
+    const res = run([...ROUTES[1].filter((s) => s.beat < 87.5), { beat: 89.3, action: 'jump' }]);
     expect(res.pass, formatResult(res)).toBe(true);
     expect(res.qualia).toBe(EXPECTED_QUALIA[1] - 1);
     expect(res.events.filter(({ ev }) => ev.type === 'relay')).toHaveLength(3);

@@ -48,22 +48,22 @@
   69.511 jump y=0.00
   70.880 gate overclock y=0.70
   70.969 land y=0.00
-  73.422 capacitor high y=0.00
-  75.289 land y=0.00
+  73.404 capacitor high y=0.00
+  75.271 land y=0.00
   75.502 jump y=0.00
   76.569 land y=2.45
   76.587 jump y=2.45
   77.956 land y=3.25
   77.973 jump y=3.25
   79.342 land y=4.05
-  79.858 jump y=4.05
-  81.262 relay excite y=4.10
-  82.684 land y=4.65
-  84.196 land y=0.00
+  79.662 jump y=4.05
+  80.924 relay excite y=4.10
+  82.453 land y=4.65
+  84.107 land y=0.00
   84.516 jump y=0.00
-  85.849 chapter_complete y=0.96
+  85.724 chapter_complete y=1.74
 --
 result PASS
 qualia 3/3
-beat 85.849
-hero x=436.413 y=0.961 twinY=0.000
+beat 85.724
+hero x=436.374 y=1.744 twinY=0.000

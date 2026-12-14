@@ -72,18 +72,22 @@
  118.500 jump y=0.00
  119.040 gate overclock y=2.78
  120.140 land y=0.00
- 121.660 capacitor high y=0.00
- 123.200 relay excite y=3.80
- 123.800 phase_shift cosmic y=6.59
+ 121.700 capacitor high y=0.00
+ 123.180 relay excite y=3.80
+ 123.800 phase_shift cosmic y=6.87
  124.660 relay excite y=4.30
- 126.500 land y=2.88
- 126.500 trace_contact y=2.88
- 129.080 land y=0.00
- 129.400 phase_shift retro y=0.00
- 134.400 jump y=0.00
- 135.060 chapter_complete y=3.01
+ 126.500 land y=3.01
+ 126.500 trace_contact y=3.01
+ 128.820 land y=0.00
+ 130.000 phase_shift retro y=0.00
+ 131.000 jump y=0.00
+ 132.640 land y=0.00
+ 133.000 jump y=0.00
+ 134.640 land y=0.00
+ 134.660 jump y=0.00
+ 135.060 chapter_complete y=2.35
 --
 result PASS
 qualia 3/3
 beat 135.060
-hero x=775.257 y=3.008 twinY=0.000
+hero x=798.193 y=2.351 twinY=0.000

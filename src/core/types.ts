@@ -130,6 +130,8 @@ export interface LevelItem {
   bobPhase?: number;
   /** mirror_sync / twin_shift gates: twin echo delay in beats (>0 echo, 0 sync, <0 lead). */
   twinDelay?: number;
+  /** overclock gates: running-speed multiplier set on pass (default DEFAULT_CLOCK_BOOST). */
+  boost?: number;
   /** iris_gate: opening at full contraction (h = opening at full dilation, y = pupil centre). */
   irisMinOpening?: number;
   /** iris_gate: beats per breathing cycle (default 1). */
