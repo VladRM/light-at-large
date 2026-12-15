@@ -11,9 +11,9 @@ import { FakeAudioContext, FakeNode, SeededRandom, installFakeWindow } from './f
 /**
  * Golden recordings of the synth's output graph. Each case drives the audio code against a recording fake context
  * (node creation order and types, every property / AudioParam automation call with its arguments, connections by
- * node id, start / stop times) with Math.random replaced by a seeded LCG, and compares a sha256 of the recording
- * with tests/fixtures/audio-recording.json. The fixture was generated from the code before the chapter-vs-skin /
- * voice-profile refactor, so a passing run proves the refactor did not change a single scheduled sound.
+ * node id, start / stop times) with Math.random replaced by a seeded LCG. The SHA-256 comparison against
+ * tests/fixtures/audio-recording.json is exact after rounding floating-point arguments to nine decimal places.
+ * The reference is from before the chapter-vs-skin / voice-profile refactor.
  *
  * UPDATE_AUDIO_FIXTURE=1 rewrites the fixture; AUDIO_RECORD_DUMP=<dir> writes every full recording for diffing.
  */
@@ -55,10 +55,17 @@ const expected: Record<string, string> = existsSync(FIXTURE)
   ? (JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, string>)
   : {};
 
+function canonicalAudioTrace(text: string): string {
+  // Node/V8 versions can differ in the last bit of Math.pow. Ignore that noise without
+  // changing operation order, node IDs, or the raw diagnostic dump.
+  return text.replace(/(?<![\w.#])[-+]?(?:\d+\.\d+(?:e[+-]?\d+)?|\d+e[+-]?\d+)(?![\w.])/gi,
+    (literal) => String(Number(Number(literal).toFixed(9))));
+}
+
 function record(name: string, log: readonly string[], exclude?: (line: string) => boolean): void {
   const lines = exclude ? log.filter((l) => !exclude(l)) : log;
   const text = lines.join('\n');
-  const hash = createHash('sha256').update(text).digest('hex');
+  const hash = createHash('sha256').update(canonicalAudioTrace(text)).digest('hex');
   results[name] = hash;
   if (DUMP) {
     mkdirSync(DUMP, { recursive: true });
@@ -117,6 +124,15 @@ const EVENTS: SimEvent[] = [
   { type: 'collapse', x: 0, y: 0, detail: 'singularity' },
   { type: 'chapter_complete', x: 0, y: 0 }
 ];
+
+it('normalizes floating-point noise without hiding a scheduled change', () => {
+  const cue = 'osc#440.frequency.setValueAtTime(783.9908719634985,12.6)';
+  const stop = 'osc#440.stop(13.1)';
+  expect(canonicalAudioTrace(cue)).toBe(canonicalAudioTrace(cue.replace('4985', '4986')));
+  expect(canonicalAudioTrace(cue)).not.toBe(canonicalAudioTrace(cue.replace('783.', '784.')));
+  expect(canonicalAudioTrace(cue)).not.toBe(canonicalAudioTrace(cue.replace('12.6)', '12.7)')));
+  expect(canonicalAudioTrace(cue + '\n' + stop)).not.toBe(canonicalAudioTrace(stop + '\n' + cue));
+});
 
 describe('audio recordings match the pre-refactor golden fixture', () => {
   let restore: () => void;
