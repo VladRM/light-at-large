@@ -5,6 +5,20 @@ import { PalimpsestScore } from './PalimpsestScore';
 import { SfxEngine } from './SfxEngine';
 import { releaseVoice } from './voice';
 
+/** The Veil's step music fades from VEIL_OUTRO_START to VEIL_OUTRO_END (chapter exit is ~beat 92). */
+const VEIL_OUTRO_START = 84;
+const VEIL_OUTRO_END = 91.5;
+/** Below this factor a note is inaudible, so it is not scheduled at all. */
+const VEIL_OUTRO_CUTOFF = 0.02;
+
+/** Pure per-step gain for the Veil outro: 1 before the fade, cosine-eased down to 0 at the end. */
+export function veilOutroGain(beat: number): number {
+  if (beat <= VEIL_OUTRO_START) return 1;
+  if (beat >= VEIL_OUTRO_END) return 0;
+  const t = (beat - VEIL_OUTRO_START) / (VEIL_OUTRO_END - VEIL_OUTRO_START);
+  return 0.5 * (1 + Math.cos(Math.PI * t));
+}
+
 export interface SpectrumData {
   bass: number;
   mid: number;
@@ -173,6 +187,7 @@ export class SynthEngine {
 
   /** Bring both the master output and music bus back to their normal levels (respects mute); filter fully open. */
   public restoreMaster(seconds = 0.3): void {
+    this.setChronoState(false, false);
     if (!this.masterGain || !this.ctx) return;
     const t = this.ctx.currentTime;
     const g = this.masterGain.gain;
@@ -261,9 +276,11 @@ export class SynthEngine {
     const beat = stepIndex / 4;
     const afterimage = eraId === 0;
     const now = this.ctx.currentTime;
-    // Let the final membrane close on silence. The first notes in the ocean
-    // can then arrive alone, without the Veil's percussion under them.
-    if (eraId === 5 && beat >= 88) return;
+    // The Veil's step music fades out over its last beats (stateless, per-step gain, so seeking or a
+    // respawn can never leave a bus stuck) and the final membrane closes on silence. The first notes
+    // in the ocean can then arrive alone, without the Veil's percussion under them.
+    const og = eraId === 5 ? veilOutroGain(beat) : 1;
+    if (og < VEIL_OUTRO_CUTOFF) return;
     if (afterimage && (beat < 1.5 || beat >= 100)) {
       if (beat === 101.5) this.playRetrace(now);
       if (beat === 103) this.playLead(now, midiToFreq(62), 1);
@@ -283,24 +300,24 @@ export class SynthEngine {
       (afterimage && (beat < 4 || (beat >= 37.5 && beat < 41) || (beat >= 56 && beat < 60)));
     if (!stripDrums) {
       if (track.kick[s16] > 0) {
-        this.playKick(now, track.kick[s16], synthEra);
+        this.playKick(now, track.kick[s16], synthEra, og);
         if (symAll && s16 === 0) this.playKick(now, track.kick[s16] * 0.45, 1);
       }
-      if (track.snare[s16] > 0) this.playSnare(now, track.snare[s16], synthEra);
-      if (track.hat[s16] > 0) this.playHat(now, track.hat[s16], synthEra);
+      if (track.snare[s16] > 0) this.playSnare(now, track.snare[s16], synthEra, og);
+      if (track.hat[s16] > 0) this.playHat(now, track.hat[s16], synthEra, og);
     }
 
     const bass = track.bass[s32];
     if (bass !== null && !(afterimage && stripDrums)) {
       const f = midiToFreq(bass) * this.pitchFactor;
-      this.playBass(now, f, synthEra);
+      this.playBass(now, f, synthEra, og);
       if (symAll && quantumPhase === 'retro') this.playBass(now, f, 1);
     }
 
     const lead = track.lead[s64];
     if (lead !== null) {
       const f = midiToFreq(lead) * this.pitchFactor;
-      this.playLead(now, f, synthEra);
+      this.playLead(now, f, synthEra, og);
       // The reflection answers one beat later, then locks to the lead at the gold ring.
       if (afterimage && beat >= 24) {
         const answer = track.lead[(s64 + (beat < 56 ? 60 : 0)) % 64];
@@ -314,7 +331,7 @@ export class SynthEngine {
 
     const arp = track.arp[s16];
     if (arp !== null && (synthEra >= 2 || (afterimage && beat >= 60 && beat < 100))) {
-      this.playArp(now, midiToFreq(arp) * this.pitchFactor, symAll ? 2 : synthEra);
+      this.playArp(now, midiToFreq(arp) * this.pitchFactor, symAll ? 2 : synthEra, og);
     }
 
     if (s16 === 0 && (synthEra >= 3 || afterimage) && !(eraId === 5 && beat >= 84)) {
@@ -395,7 +412,7 @@ export class SynthEngine {
     return buf;
   }
 
-  private playKick(now: number, vel: number, era: EraId): void {
+  private playKick(now: number, vel: number, era: EraId, gain = 1): void {
     if (!this.ctx || !this.musicBus) return;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
@@ -403,7 +420,7 @@ export class SynthEngine {
     const dur = era >= 4 ? 0.19 : 0.12;
     osc.frequency.setValueAtTime(era >= 4 ? 155 : era === 1 ? 120 : 140, now);
     osc.frequency.exponentialRampToValueAtTime(era >= 4 ? 38 : 48, now + dur * 0.7);
-    g.gain.setValueAtTime((era >= 4 ? 0.42 : 0.28) * vel, now);
+    g.gain.setValueAtTime((era >= 4 ? 0.42 : 0.28) * vel * gain, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
     osc.connect(g);
     g.connect(this.musicBus);
@@ -412,7 +429,7 @@ export class SynthEngine {
     releaseVoice(osc, [g]);
   }
 
-  private playSnare(now: number, vel: number, era: EraId): void {
+  private playSnare(now: number, vel: number, era: EraId, gain = 1): void {
     if (!this.ctx || !this.musicBus || !this.noiseBuffer) return;
     const n = this.ctx.createBufferSource();
     n.buffer = this.noiseBuffer;
@@ -422,7 +439,7 @@ export class SynthEngine {
     f.Q.value = era === 1 ? 2.5 : 0.9;
     const g = this.ctx.createGain();
     const dur = era >= 4 ? 0.14 : 0.09;
-    g.gain.setValueAtTime((era === 1 ? 0.16 : 0.24) * vel, now);
+    g.gain.setValueAtTime((era === 1 ? 0.16 : 0.24) * vel * gain, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
     n.connect(f);
     f.connect(g);
@@ -432,7 +449,7 @@ export class SynthEngine {
     releaseVoice(n, [f, g]);
   }
 
-  private playHat(now: number, vel: number, era: EraId): void {
+  private playHat(now: number, vel: number, era: EraId, gain = 1): void {
     if (!this.ctx || !this.musicBus || !this.noiseBuffer) return;
     const n = this.ctx.createBufferSource();
     n.buffer = this.noiseBuffer;
@@ -441,7 +458,7 @@ export class SynthEngine {
     hp.frequency.value = era === 1 ? 4500 : 7500;
     const g = this.ctx.createGain();
     const dur = era >= 4 ? 0.045 : 0.03;
-    g.gain.setValueAtTime(0.085 * vel, now);
+    g.gain.setValueAtTime(0.085 * vel * gain, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
     n.connect(hp);
     hp.connect(g);
@@ -451,7 +468,7 @@ export class SynthEngine {
     releaseVoice(n, [hp, g]);
   }
 
-  private playBass(now: number, freq: number, era: EraId): void {
+  private playBass(now: number, freq: number, era: EraId, gain = 1): void {
     if (!this.ctx || !this.musicBus) return;
     const osc = this.ctx.createOscillator();
     const f = this.ctx.createBiquadFilter();
@@ -463,7 +480,7 @@ export class SynthEngine {
     f.frequency.exponentialRampToValueAtTime(240, now + 0.16);
     f.Q.value = era >= 4 ? 4.2 : 1.5;
     const dur = era >= 4 ? 0.19 : 0.15;
-    g.gain.setValueAtTime(era === 1 ? 0.15 : 0.24, now);
+    g.gain.setValueAtTime((era === 1 ? 0.15 : 0.24) * gain, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
     osc.connect(f);
     f.connect(g);
@@ -484,7 +501,7 @@ export class SynthEngine {
     releaseVoice(sources, [f, g]);
   }
 
-  private playLead(now: number, freq: number, era: EraId): void {
+  private playLead(now: number, freq: number, era: EraId, gain = 1): void {
     if (!this.ctx || !this.musicBus) return;
     const detunes = era >= 5 ? [-10, 0, 10] : era >= 4 ? [-6, 6] : [0];
     const f = this.ctx.createBiquadFilter();
@@ -493,7 +510,7 @@ export class SynthEngine {
     f.frequency.exponentialRampToValueAtTime(1100, now + 0.22);
     const g = this.ctx.createGain();
     const dur = era === 0 ? 0.86 : era === 1 ? 0.14 : 0.24;
-    g.gain.setValueAtTime((era === 1 ? 0.13 : 0.14) / detunes.length, now);
+    g.gain.setValueAtTime(((era === 1 ? 0.13 : 0.14) * gain) / detunes.length, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
     f.connect(g);
     g.connect(this.musicBus);
@@ -511,13 +528,13 @@ export class SynthEngine {
     releaseVoice(sources, [f, g]);
   }
 
-  private playArp(now: number, freq: number, era: EraId): void {
+  private playArp(now: number, freq: number, era: EraId, gain = 1): void {
     if (!this.ctx || !this.musicBus) return;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = era === 2 ? 'square' : 'triangle';
     osc.frequency.setValueAtTime(freq, now);
-    g.gain.setValueAtTime(era >= 5 ? 0.075 : 0.06, now);
+    g.gain.setValueAtTime((era >= 5 ? 0.075 : 0.06) * gain, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
     osc.connect(g);
     g.connect(this.musicBus);

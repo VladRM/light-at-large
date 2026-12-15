@@ -364,7 +364,10 @@ class LightAtLargeApp {
         this.synth.stopInterludeMusic(AMBIENCE_QUICK_FADE);
         this.hud.setHudVisible(false);
         break;
-      case 'complete': // the closure's ambience plays on under the Advanced Studio (returnTitle stops it)
+      case 'complete':
+        // The closure's ambience plays on under the Advanced Studio (returnTitle stops it). The Veil's closure (era 5, Ch VI) starts
+        // none (the Veil closes on silence), so make sure it is playing here: idempotent when it already is.
+        this.synth.startInterludeMusic(this.currentEra, 2);
         this.hud.setHudVisible(false);
         break;
       case 'interlude':
@@ -552,6 +555,9 @@ class LightAtLargeApp {
     }
     if (this.ui.name === 'finishing') this.beginClosure(true);
     if (this.ui.name === 'closure') this.landOnClosureTarget(this.ui, true);
+    // The simulation (and its per-frame chrono audio update) is frozen under the menu: release a held Photon Frame
+    // so its pad and muffle do not hang over the studio. The next played frame re-applies the hero's state.
+    if (this.ui.name === 'playing') this.synth.setChronoState(false, false);
     this.advancedOpen = true;
     this.hud.setAdvancedVisible(true, this.canResume(), this.currentEra);
   }
