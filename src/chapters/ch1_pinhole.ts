@@ -24,7 +24,9 @@ export const CH1_META: ChapterMeta = {
       anim: 'hop',
       legend: 'Tap to jump or trigger a *Relay* in midair. Hold to keep hopping.'
     }
-  ]
+  ],
+  secondaryAbility: 'none',
+  heroStyle: 'crt'
 };
 
 export function buildChapter1(): CompiledChapter {

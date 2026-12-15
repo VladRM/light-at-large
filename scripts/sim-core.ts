@@ -2,10 +2,10 @@
  * Headless chapter simulator core: steps PhysicsEngine at 120 Hz exactly like src/main.ts
  * (one FrameInput per fixed step; "pressed" flags last one step), feeding a scripted route.
  */
-import type { FrameInput } from '../src/core/InputManager';
+import { emptyFrameInput } from '../src/core/InputManager';
 import { PhysicsEngine } from '../src/core/PhysicsEngine';
 import { resetChapterRuntimeState } from '../src/chapters/ChapterBuilder';
-import type { CompiledChapter, SimEvent } from '../src/core/types';
+import type { CheckpointState, CompiledChapter, SimEvent } from '../src/core/types';
 import type { RouteStep } from './routes/types';
 import { RouteFeeder } from './route-feeder';
 
@@ -37,46 +37,86 @@ export interface SimResult {
   events: { beat: number; ev: SimEvent }[];
 }
 
-function emptyInput(): FrameInput {
-  return {
-    primaryHeld: false,
-    primaryPressed: false,
-    secondaryHeld: false,
-    secondaryPressed: false,
-    dropCheckpointPressed: false,
-    removeCheckpointPressed: false,
-    togglePracticePressed: false,
-    restartPressed: false,
-    menuPressed: false
-  };
+/**
+ * One headless run of a chapter: a fresh PhysicsEngine fed by a RouteFeeder, stepped exactly like
+ * src/main.ts (the route merges its presses for the step ending at musicTime + FIXED_DT). Shared by
+ * runSim, route-search and the tests, so checkpoints and seeks behave the same everywhere.
+ */
+export class SimSession {
+  public readonly engine: PhysicsEngine;
+  public readonly feeder: RouteFeeder;
+  /** Seconds per beat. */
+  public readonly spb: number;
+
+  constructor(
+    public readonly chapter: CompiledChapter,
+    route: RouteStep[],
+    public readonly zenMode = false
+  ) {
+    this.spb = 60 / chapter.meta.bpm;
+    resetChapterRuntimeState(chapter);
+    this.engine = new PhysicsEngine(zenMode);
+    this.engine.reset(zenMode);
+    this.feeder = new RouteFeeder(route, chapter.meta.bpm);
+  }
+
+  /** Current music beat. */
+  public get beat(): number {
+    return this.engine.musicTime / this.spb;
+  }
+
+  /** The hero collapsed or reached the exit: stepping further does nothing useful. */
+  public get done(): boolean {
+    return !this.engine.hero.alive || this.engine.hero.finished;
+  }
+
+  /** One fixed step; the step's events are appended to `events`. */
+  public step(events: SimEvent[] = []): SimEvent[] {
+    const input = emptyFrameInput();
+    this.feeder.apply(this.engine.musicTime + FIXED_DT, input);
+    this.engine.step(FIXED_DT, this.chapter, input, events);
+    return events;
+  }
+
+  /** Steps until music time reaches `beat` (or the run ends). */
+  public stepTo(beat: number): void {
+    const endTime = beat * this.spb;
+    while (this.engine.musicTime < endTime - 1e-8 && !this.done) this.step();
+  }
+
+  public checkpoint(): CheckpointState {
+    return this.engine.captureCheckpoint(this.chapter);
+  }
+
+  /** Resume from `checkpoint` (or restart the chapter without one), exactly as a practice retry does. */
+  public restore(checkpoint?: CheckpointState): void {
+    resetChapterRuntimeState(this.chapter, checkpoint);
+    this.engine.reset(this.zenMode, checkpoint);
+    this.feeder.seek(this.engine.musicTime);
+  }
 }
 
 const f2 = (n: number): string => n.toFixed(2);
 
-export function runSim(chapter: CompiledChapter, route: RouteStep[], opts: SimOptions = {}): SimResult {
+export function runSim(
+  chapter: CompiledChapter,
+  route: RouteStep[],
+  opts: SimOptions = {},
+  /** Continue this session (e.g. one restored from a checkpoint) instead of starting a fresh run. */
+  session: SimSession = new SimSession(chapter, route)
+): SimResult {
   const log = opts.log ?? ((l: string) => console.log(l));
   const verbose = opts.verbose ?? true;
-  const spb = 60 / chapter.meta.bpm;
+  const spb = session.spb;
   const beatX = chapter.meta.baseSpeed * spb;
+  const physics = session.engine;
 
-  resetChapterRuntimeState(chapter);
-  const physics = new PhysicsEngine(false);
-  physics.reset(false);
-
-  const feeder = new RouteFeeder(route, chapter.meta.bpm);
   let lastTraceBeat = -1;
   const allEvents: { beat: number; ev: SimEvent }[] = [];
   const maxTime = (chapter.totalBeats + 16) * spb;
 
   while (true) {
-    const h = physics.hero;
-    const input = emptyInput();
-    const stepEnd = physics.musicTime + FIXED_DT * h.timeScale;
-
-    feeder.apply(stepEnd, input);
-
-    const events: SimEvent[] = [];
-    physics.step(FIXED_DT, chapter, input, events);
+    const events = session.step();
     const beat = physics.musicTime / spb;
 
     for (const ev of events) {

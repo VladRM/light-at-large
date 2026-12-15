@@ -35,6 +35,3 @@ export function lookupRoute(key: string | number): RouteInfo | undefined {
   const s = String(key).trim().toLowerCase();
   return Object.values(ROUTE_BY_ERA).find((r) => r.slug === s || String(r.era) === s);
 }
-
-/** "5 (veil)" style label for messages. */
-export const routeLabel = (era: EraId): string => `${era} (${routeSlug(era)})`;

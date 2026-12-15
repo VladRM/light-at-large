@@ -2,10 +2,15 @@ import * as THREE from 'three';
 import { quantumPanel } from '../quantumPanel';
 import type { LevelItem } from '../../../core/types';
 import { itemLayout } from '../common';
-import type { BuiltItem, ItemBuildContext } from '../types';
+import { DOORWAY_ROT_Y } from '../eraParams';
+import type { ItemBuildContext } from '../types';
+import type { GateBuild } from './types';
+
+/** Horizontal squash of the detector's portal frame (a narrow measurement window). */
+const WINDOW_SX = 0.6;
 
 /** Ch II observer_gate: the golden photon detector framing its measurement window (origin on the floor). */
-export function buildObserverGate(item: LevelItem, ctx: ItemBuildContext, col: number): BuiltItem {
+export function buildObserverGate(item: LevelItem, ctx: ItemBuildContext, col: number): GateBuild {
   const { cx, zPos } = itemLayout(item, ctx.era);
   const grp = new THREE.Group();
   // Bespoke Golden Photon Detector: solid lower & upper housings framing the active golden measurement window!
@@ -72,5 +77,16 @@ export function buildObserverGate(item: LevelItem, ctx: ItemBuildContext, col: n
   reticle.position.y = winCenterY;
   grp.add(beam, scanPlane, reticle);
   grp.position.set(cx, 0, zPos);
-  return { mesh: grp };
+  // The portal frame spans the authored window (not the 1.2u minimum the housings keep open); it has no doorway,
+  // so it turns like the skin's doorways.
+  const portal = {
+    x: cx,
+    y: (winBottom + winTop) * 0.5,
+    z: zPos,
+    r: (winTop - winBottom) * 0.46,
+    rotY: DOORWAY_ROT_Y[ctx.era],
+    sx: WINDOW_SX,
+    color: col
+  };
+  return { mesh: grp, portal, doorways: [], pedestalGlass: [], spins: [] };
 }

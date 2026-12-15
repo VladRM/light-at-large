@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { smoothstep } from './mathUtil';
+import { HASH_GLSL, VALUE_NOISE_GLSL } from './shaders/noise.glsl';
 import type { LevelItem } from '../core/types';
 
 /**
@@ -50,27 +52,15 @@ const vec3 CYAN = vec3(0.22, 0.88, 1.0);
 const vec3 SAPPHIRE = vec3(0.12, 0.52, 0.98);
 const vec3 WHITE = vec3(0.97, 0.99, 1.0);
 
-float hash21(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
-    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
-    u.y
-  );
-}
+${HASH_GLSL}
+${VALUE_NOISE_GLSL}
 
 float fbm(vec2 p) {
   float v = 0.0;
   float a = 0.5;
   mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
   for (int i = 0; i < 3; i++) {
-    v += a * noise(p);
+    v += a * valueNoise(p);
     p = rot * p * 2.05;
     a *= 0.5;
   }
@@ -192,20 +182,8 @@ const vec3 CRIMSON = vec3(0.95, 0.16, 0.24);
 const vec3 CYAN = vec3(0.24, 0.90, 1.0);
 const vec3 WHITE = vec3(0.98, 0.99, 1.0);
 
-float hash21(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
-    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
-    u.y
-  );
-}
+${HASH_GLSL}
+${VALUE_NOISE_GLSL}
 
 void main() {
   vec2 p = vLocal;
@@ -220,7 +198,7 @@ void main() {
   float streamY = tp.y + 0.18;
   float ribbonCore = exp(-pow(streamY / 0.24, 2.0));
   float ribbonGlow = exp(-pow(streamY / 0.82, 2.0));
-  float streak = noise(vec2(tp.x * 0.72 - uVeilTime * 3.8, streamY * 3.2));
+  float streak = valueNoise(vec2(tp.x * 0.72 - uVeilTime * 3.8, streamY * 3.2));
   float filament = 0.48 + 0.52 * sin(tp.x * 1.4 - uVeilTime * 5.2 + streak * 4.0);
 
   float shadowSpan = 0.55 + 0.55 * exp(-pow(tp.x / 4.2, 2.0));
@@ -247,11 +225,6 @@ const BACK_HALF_X = 15.0;
 const BACK_HALF_Y = 11.0;
 const FRONT_HALF_X = 13.0;
 const FRONT_HALF_Y = 2.8;
-
-function smoothstep(e0: number, e1: number, x: number): number {
-  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
-  return t * t * (3 - 2 * t);
-}
 
 export class VeilSingularity {
   public readonly root = new THREE.Group();

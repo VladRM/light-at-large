@@ -34,7 +34,9 @@ export const CH3_META: ChapterMeta = {
       isNew: true,
       legend: 'Switch lanes inside the 3D *Z-Corridor*.'
     }
-  ]
+  ],
+  secondaryAbility: 'laneSwitch',
+  heroStyle: 'squash'
 };
 
 export function buildChapter3(): CompiledChapter {

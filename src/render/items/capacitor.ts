@@ -2,9 +2,19 @@ import * as THREE from 'three';
 import { GOLD, TRACE_B_VIOLET } from '../theme';
 import type { LevelItem } from '../../core/types';
 import { itemLayout } from './common';
-import type { BuiltItem, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from './types';
+import type { BuiltItemWith, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from './types';
 
-function buildCapacitor(item: LevelItem & { kind: 'capacitor' }, ctx: ItemBuildContext): BuiltItem {
+/** A piece that floats on its own sine about its rest height and swells with the bass. */
+interface PulsePart {
+  obj: THREE.Object3D;
+  baseY: number;
+}
+
+interface CapacitorParts {
+  pulses: PulsePart[];
+}
+
+function buildCapacitor(item: LevelItem & { kind: 'capacitor' }, ctx: ItemBuildContext): BuiltItemWith<CapacitorParts> {
   const { cx, zPos } = itemLayout(item, ctx.era);
   const { era } = ctx;
   const col =
@@ -19,8 +29,9 @@ function buildCapacitor(item: LevelItem & { kind: 'capacitor' }, ctx: ItemBuildC
       new THREE.MeshBasicMaterial({ color: 0xffffff })
     );
     m.position.set(cx, item.y + 0.12, zPos);
-    return { mesh: m };
+    return { mesh: m, parts: { pulses: [] } };
   }
+  const pulses: PulsePart[] = [];
 
   const grp = new THREE.Group();
   const glowMat = new THREE.MeshBasicMaterial({ color: col });
@@ -57,8 +68,7 @@ function buildCapacitor(item: LevelItem & { kind: 'capacitor' }, ctx: ItemBuildC
     }
     // Subtle floating upward charge chevron
     const chev = new THREE.Group();
-    chev.userData.isPulse = true;
-    chev.userData.baseY = 0.5;
+    pulses.push({ obj: chev, baseY: 0.5 });
     const cL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.08), glowMat);
     cL.position.set(-0.12, 0, 0);
     cL.rotation.z = 0.52;
@@ -91,8 +101,7 @@ function buildCapacitor(item: LevelItem & { kind: 'capacitor' }, ctx: ItemBuildC
     const hoverRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 6, 8), pulseMat);
     hoverRing.rotation.x = Math.PI / 2;
     hoverRing.position.y = 0.44;
-    hoverRing.userData.isPulse = true;
-    hoverRing.userData.baseY = 0.44;
+    pulses.push({ obj: hoverRing, baseY: 0.44 });
     grp.add(pad, wire, emitter, hoverRing);
   } else if (era === 4) {
     // Ch IV (2024 Retina): Obsidian & Golden Photonic Synapse Dome
@@ -121,8 +130,7 @@ function buildCapacitor(item: LevelItem & { kind: 'capacitor' }, ctx: ItemBuildC
     const halo = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.04, 8, 24), glowMat);
     halo.rotation.x = Math.PI / 2;
     halo.position.y = 0.36;
-    halo.userData.isPulse = true;
-    halo.userData.baseY = 0.36;
+    pulses.push({ obj: halo, baseY: 0.36 });
     grp.add(disc, dome, halo);
   } else if (era === 5) {
     // Ch V (2038 Veil): Cosmic Gravity Slingshot Cradle with twin curved thrust arcs
@@ -144,8 +152,7 @@ function buildCapacitor(item: LevelItem & { kind: 'capacitor' }, ctx: ItemBuildC
     );
     arc.rotation.z = Math.PI + Math.PI * 0.075;
     arc.position.y = 0.44;
-    arc.userData.isPulse = true;
-    arc.userData.baseY = 0.44;
+    pulses.push({ obj: arc, baseY: 0.44 });
     const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), pulseMat);
     core.position.y = 0.24;
     grp.add(cradle, arc, core);
@@ -177,13 +184,11 @@ function buildCapacitor(item: LevelItem & { kind: 'capacitor' }, ctx: ItemBuildC
     const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.045, 6, 4), pulseMat);
     ring2.rotation.x = Math.PI / 2;
     ring2.position.y = 0.44;
-    ring2.userData.isPulse = true;
-    ring2.userData.baseY = 0.44;
+    pulses.push({ obj: ring2, baseY: 0.44 });
     // Floating upward plasma lift chevrons
     const lift = new THREE.Group();
     lift.position.y = 0.68;
-    lift.userData.isPulse = true;
-    lift.userData.baseY = 0.68;
+    pulses.push({ obj: lift, baseY: 0.68 });
     for (const dy of [0, 0.18]) {
       const cL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.06), glowMat);
       cL.position.set(-0.11, dy, 0);
@@ -197,19 +202,18 @@ function buildCapacitor(item: LevelItem & { kind: 'capacitor' }, ctx: ItemBuildC
   }
 
   grp.position.set(cx, item.y, zPos);
-  return { mesh: grp };
+  return { mesh: grp, parts: { pulses } };
 }
 
-function updateCapacitor(v: ItemVisual, f: ItemFrameContext): void {
-  const it = v.item;
-  const { time } = f;
-  for (const child of v.mesh.children) {
-    if (child.userData.isPulse) {
-      const by = (child.userData.baseY as number) ?? 0.44;
-      child.position.y = by + Math.sin(time * 5.2 + it.id) * 0.08;
-      child.scale.setScalar(1.0 + f.bass * 0.18);
-    }
+function updateCapacitor(v: ItemVisual<CapacitorParts>, f: ItemFrameContext): void {
+  const { pulses } = v.parts;
+  const bob = Math.sin(f.time * 5.2 + v.item.id) * 0.08;
+  const swell = 1.0 + f.bass * 0.18;
+  for (let i = 0; i < pulses.length; i++) {
+    const p = pulses[i];
+    p.obj.position.y = p.baseY + bob;
+    p.obj.scale.setScalar(swell);
   }
 }
 
-export const capacitor: ItemVisualModule<'capacitor'> = { build: buildCapacitor, update: updateCapacitor };
+export const capacitor: ItemVisualModule<'capacitor', CapacitorParts> = { build: buildCapacitor, update: updateCapacitor };

@@ -1,0 +1,161 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`deriveChapterFeatures > chapter 0 features match the snapshot > afterimage 1`] = `
+{
+  "busB": false,
+  "chrono": false,
+  "corridor3D": false,
+  "gravityFlip": false,
+  "interferenceChamber": false,
+  "irisGates": false,
+  "mirror": true,
+  "mirrorAtExit": true,
+  "persistence": true,
+  "quantumPhase": false,
+  "twinCues": false,
+  "twinSpace": true,
+  "veil": false,
+  "veilObstacles": false,
+  "waveForm": true,
+}
+`;
+
+exports[`deriveChapterFeatures > chapter 1 features match the snapshot > pinhole 1`] = `
+{
+  "busB": false,
+  "chrono": false,
+  "corridor3D": false,
+  "gravityFlip": false,
+  "interferenceChamber": false,
+  "irisGates": false,
+  "mirror": false,
+  "mirrorAtExit": false,
+  "persistence": false,
+  "quantumPhase": false,
+  "twinCues": false,
+  "twinSpace": false,
+  "veil": false,
+  "veilObstacles": false,
+  "waveForm": false,
+}
+`;
+
+exports[`deriveChapterFeatures > chapter 2 features match the snapshot > duality 1`] = `
+{
+  "busB": true,
+  "chrono": false,
+  "corridor3D": false,
+  "gravityFlip": false,
+  "interferenceChamber": true,
+  "irisGates": false,
+  "mirror": false,
+  "mirrorAtExit": false,
+  "persistence": false,
+  "quantumPhase": false,
+  "twinCues": false,
+  "twinSpace": false,
+  "veil": false,
+  "veilObstacles": false,
+  "waveForm": true,
+}
+`;
+
+exports[`deriveChapterFeatures > chapter 3 features match the snapshot > interface 1`] = `
+{
+  "busB": false,
+  "chrono": false,
+  "corridor3D": true,
+  "gravityFlip": true,
+  "interferenceChamber": false,
+  "irisGates": false,
+  "mirror": false,
+  "mirrorAtExit": false,
+  "persistence": false,
+  "quantumPhase": false,
+  "twinCues": false,
+  "twinSpace": false,
+  "veil": false,
+  "veilObstacles": false,
+  "waveForm": true,
+}
+`;
+
+exports[`deriveChapterFeatures > chapter 4 features match the snapshot > retina 1`] = `
+{
+  "busB": false,
+  "chrono": false,
+  "corridor3D": false,
+  "gravityFlip": false,
+  "interferenceChamber": false,
+  "irisGates": true,
+  "mirror": true,
+  "mirrorAtExit": true,
+  "persistence": false,
+  "quantumPhase": false,
+  "twinCues": true,
+  "twinSpace": true,
+  "veil": false,
+  "veilObstacles": false,
+  "waveForm": true,
+}
+`;
+
+exports[`deriveChapterFeatures > chapter 5 features match the snapshot > veil 1`] = `
+{
+  "busB": false,
+  "chrono": true,
+  "corridor3D": false,
+  "gravityFlip": true,
+  "interferenceChamber": true,
+  "irisGates": true,
+  "mirror": false,
+  "mirrorAtExit": false,
+  "persistence": true,
+  "quantumPhase": false,
+  "twinCues": false,
+  "twinSpace": false,
+  "veil": true,
+  "veilObstacles": true,
+  "waveForm": true,
+}
+`;
+
+exports[`deriveChapterFeatures > chapter 6 features match the snapshot > mind-at-large 1`] = `
+{
+  "busB": false,
+  "chrono": false,
+  "corridor3D": false,
+  "gravityFlip": true,
+  "interferenceChamber": true,
+  "irisGates": true,
+  "mirror": true,
+  "mirrorAtExit": false,
+  "persistence": true,
+  "quantumPhase": true,
+  "twinCues": false,
+  "twinSpace": true,
+  "veil": false,
+  "veilObstacles": true,
+  "waveForm": true,
+}
+`;
+
+exports[`deriveChapterFeatures > chapter 7 features match the snapshot > palimpsest 1`] = `
+{
+  "busB": false,
+  "chrono": false,
+  "corridor3D": false,
+  "gravityFlip": false,
+  "interferenceChamber": false,
+  "irisGates": false,
+  "mirror": false,
+  "mirrorAtExit": false,
+  "persistence": true,
+  "quantumPhase": false,
+  "twinCues": false,
+  "twinSpace": false,
+  "veil": false,
+  "veilObstacles": false,
+  "waveForm": false,
+}
+`;

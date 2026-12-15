@@ -37,7 +37,11 @@ const channels = [
   [34.5, 6.6, 1.35, 2.1], [35.3, 6.9, 3.35, 2.35], [36.35, 1.4, 6.9, 2.15],
   [37.2, 1.25, 6.5, 2.23], [38, 1.8, 3.65, 2.3], [38.5, 1.65, 1.65, 2.35],
   [39.25, 1.15, 5.3, 2.05], [40.7, 1.45, 6.7, 2.16], [41.45, 2.6, 6.7, 2.55]
-];
+] as const;
+
+/** First and last channel beat: the Ch VIII phase tunnel spans exactly these (ch6_mind_at_large). */
+export const TUNNEL_START = channels[0][0];
+export const TUNNEL_END = channels[channels.length - 1][0];
 
 export function tunnelSection(beat: number, retro: boolean) {
   let i = 1;

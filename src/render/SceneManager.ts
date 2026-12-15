@@ -1,24 +1,26 @@
 import * as THREE from 'three';
+import { smooth01 } from './mathUtil';
 import type { ChapterFeatures, CompiledChapter, EraId, HeroState, LevelItem, SimEvent } from '../core/types';
-import { getCh6Choreography } from '../core/quantum';
-import { QuantumRails, buildTwist } from './QuantumRails';
+import { getCh6Choreography, type Ch6Choreography } from '../core/quantum';
+import { QuantumRails, buildTwist, type QuantumRailsFrame } from './QuantumRails';
 import { ObserverBridges } from './ObserverBridges';
 import { Afterimage } from './Afterimage';
 import { SkySoftPass } from './SkySoftPass';
 import { SKY_FRAGMENT, SKY_VERTEX } from './shaders/skyBackdrop.glsl';
 import { INTERFERENCE_FRAGMENT, INTERFERENCE_VERTEX } from './shaders/interference.glsl';
-import { PostPipeline, type PostState } from './PostPipeline';
-import { EnvironmentFactory } from './EnvironmentFactory';
+import { createPostState, PostPipeline, type PostState } from './PostPipeline';
+import { EnvironmentFactory, type EnvFrame } from './EnvironmentFactory';
 import { getEraTextures } from './EraTextures';
 import { ParticleSystem } from './ParticleSystem';
 import { WaveRibbon } from './WaveRibbon';
 import { VeilIris } from './VeilIris';
-import { OriginCathedral } from './OriginCathedral';
+import { OriginCathedral, type CathedralFrame } from './OriginCathedral';
 import { ERA_THEMES } from './theme';
+import { ERA, ERA_RENDER } from './eraRender';
 import { disposeObject3D, markShared } from './dispose';
 import { collectCausticKnotKeys } from './items/hazard/causticKnot';
 import { tickCh3Trap } from './items/hazard/renderTear';
-import type { ItemBuildContext, ItemFrameContext, ItemVisual } from './items/types';
+import type { ItemBuildContext, ItemFrameContext, ItemFrameOutputs, ItemVisual } from './items/types';
 import { buildItemVisual, updateItemVisuals } from './ItemLayer';
 import { ScreenFx } from './ScreenFx';
 import { PulseFx } from './PulseFx';
@@ -26,17 +28,10 @@ import { HeroVisual } from './HeroVisual';
 import { TwinRenderer } from './TwinRenderer';
 import { PortalFx } from './PortalFx';
 import { EventFx } from './EventFx';
-import { PhosphorTrail } from './items/lightBridge';
 import { Photon } from './Photon';
 import { Palimpsest } from './Palimpsest';
-import { CameraRig } from './CameraRig';
+import { CameraRig, type CameraSnap } from './CameraRig';
 import type { FrameContext } from './types';
-
-/** Smoothstep of t over [0, 1]. */
-function smooth01(t: number): number {
-  const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
-  return c * c * (3 - 2 * c);
-}
 
 /** Features before the first buildChapter (title screen / no chapter yet): no gameplay structures. */
 const NO_FEATURES: ChapterFeatures = {
@@ -60,6 +55,40 @@ const NO_FEATURES: ChapterFeatures = {
 // Side-scrolling cameras look ahead of the hero. Keep enough horizontal view on narrow screens.
 const MIN_VIEW_ASPECT = 1.2;
 
+type ItemOutputScalars = Omit<ItemFrameOutputs, 'irisFocusPos' | 'irisFlarePos' | 'singularityPos'>;
+
+/** The item updates' outputs at rest ("nothing to report"); their position vectors are only read when an amount is > 0. */
+const ITEM_OUTPUTS_AT_REST = {
+  astrolabeOpacity: 1,
+  irisFocus: 0,
+  irisFlare: 0,
+  irisFlareTint: undefined,
+  singularityFocus: 0,
+  singularityLens: 0,
+  singularityPull: 0,
+  singularityEscape: 0,
+  singularityDive: 0,
+  singularityDivePhase: 0,
+  singularityReveal: 1,
+  singularityAstrolabe: 1,
+  hasSingularity: false
+} as const satisfies Partial<ItemOutputScalars> & Record<keyof ItemOutputScalars, unknown>;
+
+/** Resets this frame's item outputs before the item updates write them (no allocation). */
+function resetItemOutputs(out: ItemFrameOutputs): void {
+  Object.assign(out, ITEM_OUTPUTS_AT_REST);
+}
+
+/** Where to snap the camera and the framing state that goes with it (seek / respawn / closure). */
+export interface SceneSnap extends CameraSnap {
+  /** Ch VI: the Veil's membranes still standing (resets the astrolabe's rings); undefined = leave them. */
+  veilMembranesLeft?: number;
+  /** Ch VIII: the quantum phase at the snap (default 'cosmic'). */
+  quantumPhase?: 'cosmic' | 'retro';
+  /** Ch VIII: the music beat at the snap (default 0). */
+  beat?: number;
+}
+
 /**
  * The renderer facade: owns the THREE renderer / scene / camera / post pipeline, the sky, lights, environment and
  * the chapter's item visuals, and wires the subsystems (HeroVisual, TwinRenderer, PulseFx, PortalFx, EventFx,
@@ -80,7 +109,6 @@ export class SceneManager {
   private skyMesh: THREE.Mesh;
   private gravityWell?: LevelItem;
   private archive?: Palimpsest;
-  private phosphor = new PhosphorTrail();
   private skyMat: THREE.ShaderMaterial;
   private afterimage = new Afterimage();
   /** Eras 5 & 6: the sky's smooth layers at reduced size (sampled by skyMat). */
@@ -107,6 +135,8 @@ export class SceneManager {
   private ghostMesh: THREE.Mesh;
 
   private chapterGroup: THREE.Group;
+  /** This frame's Ch VIII choreography (getCh6Choreography writes into it; read within the frame only). */
+  private ch6Frame: Ch6Choreography = getCh6Choreography(0);
   private chamberInterference: THREE.ShaderMaterial[] = [];
   private visuals: ItemVisual[] = [];
   private visualById = new Map<number, ItemVisual>();
@@ -118,21 +148,10 @@ export class SceneManager {
   private checkpointFlags: THREE.Mesh[] = [];
 
   // What this frame's item updates report back (Ch IV aperture & Ch V Gargantua Event Horizon).
-  private itemOut: ItemFrameContext['out'] = {
-    astrolabeOpacity: 1,
-    irisFocus: 0,
+  private readonly itemOut: ItemFrameOutputs = {
+    ...ITEM_OUTPUTS_AT_REST,
     irisFocusPos: new THREE.Vector3(),
-    irisFlare: 0,
     irisFlarePos: new THREE.Vector3(),
-    singularityFocus: 0,
-    singularityLens: 0,
-    singularityPull: 0,
-    singularityEscape: 0,
-    singularityDive: 0,
-    singularityDivePhase: 0,
-    singularityReveal: 1,
-    singularityAstrolabe: 1,
-    hasSingularity: false,
     singularityPos: new THREE.Vector3()
   };
   /** Filled in place by updateItems each frame (`out` is fixed here; every other field is overwritten). */
@@ -145,59 +164,28 @@ export class SceneManager {
   /** Per-frame scratch (filled in place, never retained by the callee): Gargantua core for HeroVisual. */
   private readonly singHero = { coreX: 0, coreY: 0, coreZ: -1.85, pull: 0, escape: 0 };
   /** Per-frame post state of the live world, mutated in place each frame (PostPipeline only reads it). */
-  private readonly postState: PostState = {
-    trace: undefined,
-    photonLens: undefined,
-    time: 0,
-    era: 1,
-    bass: 0,
-    progress: 0,
-    chrono: 0,
-    chronoInfinite: 0,
-    veilRiftCrack: 0,
-    gravityWellX: 0.5,
-    gravityWellY: 0.5,
-    gravityWellStrength: 0,
-    horizonDive: 0,
-    horizonDivePhase: 0,
-    flash: 0,
-    riftSplitX: 0,
-    quantumWaveX: 0.35,
-    quantumWaveY: 0.35,
-    quantumWaveRadius: 0,
-    quantumWaveStrength: 0,
-    quantumLeftEra: 1,
-    quantumRetro: 0,
-    quantumRiftGlow: 1,
-    quantumWaveToRetro: 0,
-    finaleSupernova: 0,
-    finaleImplode: 0,
-    finaleCrtReveal: 0,
-    finalePinpoint: 0,
-    viewportTilt: 0,
-    lensFlare: 0,
-    lensFlareX: 0.5,
-    lensFlareY: 0.5,
-    lensFlareTint: undefined
-  };
+  private readonly postState: PostState = createPostState();
   /** The epilogue's post state: constant but for the fields renderEpilogue sets each frame. */
-  private readonly epiloguePostState: PostState = {
+  private readonly epiloguePostState: PostState = createPostState({ era: 5, bass: 0.18, progress: 1 });
+  /** Per-frame inputs of the environment, sky rails and cathedral, filled in place each frame. */
+  private readonly envFrame: EnvFrame = {
+    features: NO_FEATURES,
     time: 0,
-    era: 5,
-    bass: 0.18,
-    progress: 1,
-    chrono: 0,
-    flash: 0,
-    riftSplitX: 0,
-    finaleSupernova: 0,
-    finaleImplode: 0,
-    finaleCrtReveal: 0,
-    finalePinpoint: 0,
-    viewportTilt: 0,
-    lensFlare: 0,
-    lensFlareX: 0.5,
-    lensFlareY: 0.5
+    inCorridor3D: false,
+    showCeiling: false,
+    mirrorBlend: 0,
+    veilReveal: 1,
+    beat: 0,
+    ch6: null
   };
+  private readonly railsFrame: QuantumRailsFrame = {
+    x: 0, y: 0, time: 0, retro: 0, mirror: 0, gravity: 0, wave: 0, fade: 0, beatWidth: 0
+  };
+  private readonly cathedralFrame: CathedralFrame = {
+    visible: false, time: 0, beat: 0, finaleAlign: 0, finaleImplode: 0, finaleBlast: 0, finale: 0, reduced: false
+  };
+  /** Ch VIII Grand Finale envelopes of this frame (Stages 1 & 2, fu in [0, 0.55)); all 0 outside the finale. */
+  private readonly finale = { align: 0, blast: 0, supernova: 0, implode: 0, pinpoint: 0 };
 
   /** Smoothed Ch V shader envelopes (Photon Frame stillness, Phase 5.3 X-Ray, Surrender ∞ & 1974 Rift Crack). */
   private chronoBlend = 0;
@@ -213,6 +201,10 @@ export class SceneManager {
   private quantumWaveToRetro = 0;
 
   public riftSplitX = 0.5;
+  /** This frame's Ch VIII rift seam glow and Quantum Wavefront ring (updateQuantumRift -> post state). */
+  private riftGlow = 1;
+  private quantumWaveRadius = 0;
+  private quantumWaveStrength = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({
@@ -280,7 +272,6 @@ export class SceneManager {
     this.scene.add(
       this.env.group,
       this.particles.mesh,
-      this.phosphor.mesh,
       this.waveRibbon.group,
       this.veil.group,
       this.cathedral.group,
@@ -397,18 +388,16 @@ export class SceneManager {
     this.screen.addShake(amount);
   }
 
-  public resetTrails(): void {
-    for (const v of this.visuals) {
-      v.iris?.reset();
-      v.singularity?.reset();
-    }
+  /**
+   * Clears the transient FX shared by a restart and a chapter build: the hero's wave ribbon, portal / particle / pulse
+   * FX, the last collapse, the camera blends and the smoothed Ch VI / Ch VIII shader envelopes.
+   */
+  private resetTransientFx(): void {
     this.waveRibbon.reset();
-    this.twin.reset();
-    this.hero.resetSingularityFx();
+    this.portalFx.clear();
     this.eventFx.collapseWho = null;
     this.particles.clear();
     this.pulses.clear();
-    this.portalFx.clear();
     this.camRig.resetBlends();
     this.chronoBlend = 0;
     this.chronoInfBlend = 0;
@@ -417,26 +406,26 @@ export class SceneManager {
     this.quantumRetroBlend = 0;
     this.quantumWaveAge = -1;
     this.riftSplitX = 0.5;
+  }
+
+  public resetTrails(): void {
+    for (const v of this.visuals) {
+      v.iris?.reset();
+      v.singularity?.reset();
+    }
+    this.resetTransientFx();
+    this.twin.reset();
+    this.hero.resetSingularityFx();
     this.veil.reset(3);
   }
 
-  public snapCamera(
-    heroX: number,
-    heroY: number,
-    heroZ: number,
-    visualEra: EraId,
-    progress: number,
-    inCorridor3D = false,
-    mirrorActive = false,
-    veilMembranesLeft?: number,
-    horizonRoll = 0,
-    quantumPhase: 'cosmic' | 'retro' = 'cosmic',
-    beat = 0
-  ): void {
-    this.camRig.snap(heroX, heroY, heroZ, visualEra, progress, inCorridor3D, mirrorActive, this.features, horizonRoll);
-    if (veilMembranesLeft !== undefined) this.veil.reset(veilMembranesLeft);
+  /** Puts the camera (and the Veil rings / Ch VIII rift) where they would be at this moment, with no blending. */
+  public snapCameraTo(s: Readonly<SceneSnap>): void {
+    this.camRig.snap(s, this.features);
+    if (s.veilMembranesLeft !== undefined) this.veil.reset(s.veilMembranesLeft);
     if (this.features.quantumPhase) {
-      const ch6 = getCh6Choreography(beat);
+      const quantumPhase = s.quantumPhase ?? 'cosmic';
+      const ch6 = getCh6Choreography(s.beat ?? 0);
       this.quantumRetroBlend = quantumPhase === 'retro' ? 1 : 0;
       this.riftSplitX = ch6.centerSplit
         ? 0.5 + (quantumPhase === 'retro' ? 0.025 : -0.025)
@@ -514,26 +503,15 @@ export class SceneManager {
     this.visuals = [];
     this.visualById.clear();
     this.eventFx.setChapter(this.visuals, this.features);
-    this.waveRibbon.reset();
+    this.resetTransientFx();
     this.twin.ribbon.reset();
-    this.portalFx.clear();
-    this.eventFx.collapseWho = null;
-    this.particles.clear();
-    this.pulses.clear();
-    this.camRig.resetBlends();
-    this.chronoBlend = 0;
-    this.chronoInfBlend = 0;
-    this.veilXrayBlend = 0;
-    this.veilCrackBlend = 0;
-    this.quantumRetroBlend = 0;
-    this.quantumWaveAge = -1;
-    this.riftSplitX = 0.5;
     this.chamberInterference.length = 0;
     this.cathedral.setAnchor(chapter.lengthX, 3.5, -2.8);
 
     const ctx: ItemBuildContext = {
       beatWidth: chapter.meta.baseSpeed * this.secPerBeat,
       era: visualEra,
+      chapterId: chapter.meta.id,
       palette: theme.palette,
       tex: getEraTextures(),
       features: this.features,
@@ -584,11 +562,12 @@ export class SceneManager {
 
     // Warm every shader of the new chapter now, not on the frame a material first shows up (hidden objects
     // included). The sky plane's material is swapped per frame, so put this chapter's one on it first.
-    this.skyMesh.material = visualEra === 0 ? this.afterimage.backdrop : this.skyMat;
+    const sky = ERA_RENDER[visualEra].sky;
+    this.skyMesh.material = sky === 'afterimage' ? this.afterimage.backdrop : this.skyMat;
     this.post.precompile(this.scene, this.camera);
-    if (visualEra === 0) this.post.precompile(this.afterimage.skyScene, this.afterimage.skyCamera);
+    if (sky === 'afterimage') this.post.precompile(this.afterimage.skyScene, this.afterimage.skyCamera);
     else this.afterimage.dispose();
-    if (visualEra === 5 || visualEra === 6) this.post.precompile(this.skySoft.scene, this.camera);
+    if (sky === 'soft') this.post.precompile(this.skySoft.scene, this.camera);
     else this.skySoft.dispose();
   }
 
@@ -645,7 +624,6 @@ export class SceneManager {
       singHero.pull = this.itemOut.singularityPull;
       singHero.escape = this.itemOut.singularityEscape;
     }
-    this.phosphor.update(f);
     this.archive?.update(f, this.reducedMotion);
     this.hero.update(f, this.features, collapseWho, this.portalFx, singHero);
 
@@ -674,32 +652,94 @@ export class SceneManager {
     // 5. Dynamic Camera Rig
     this.camRig.update(f, this.features, this.itemOut, this.portalFx, collapseWho);
 
+    // Sky plane, Ch VII content and the sky's uniforms (+ the smoothed Ch VI / Ch VIII shader envelopes).
+    const beats = f.musicTime / this.secPerBeat;
+    // One choreography object per frame, shared by the Ch VIII chapter (any skin) and the era-6 skin's environment.
+    const ch6All = this.features.quantumPhase || visualEra === 6 ? getCh6Choreography(beats, this.ch6Frame) : null;
+    const ch6 = this.features.quantumPhase ? ch6All : null;
+    const veilReveal = this.itemOut.hasSingularity ? this.itemOut.singularityReveal : 1.0;
+    const astrolabeReveal = this.itemOut.hasSingularity ? this.itemOut.singularityAstrolabe : 1.0;
+    this.updateSky(f, ch6, veilReveal);
+    this.updateQuantumRails(f, beats);
+
+    // 6. Environment, Dissolving Veil Iris & Particles
+    const env = this.envFrame;
+    env.features = this.features;
+    env.time = this.features.veil ? hero.veilTime : time;
+    env.inCorridor3D = hero.inCorridor3D || this.camRig.corridorBlend > 0.04;
+    env.showCeiling = hero.waveForm || hero.gravityDir === -1 || hero.quantumGravity;
+    env.mirrorBlend = this.features.mirror ? this.camRig.mirrorBlend : 0;
+    env.veilReveal = astrolabeReveal;
+    env.beat = beats;
+    env.ch6 = visualEra === 6 ? ch6All : null;
+    this.env.update(f, env);
+    this.veil.update(f, this.features.veil && progress > 0.04, astrolabeReveal, this.itemOut.astrolabeOpacity);
+    const fin = this.finaleEnvelopes(fu);
+
+    // Colossal 42u Nested-Era OriginCathedral looming at the end of Chapter VI!
+    const cath = this.cathedralFrame;
+    cath.visible = this.features.quantumPhase && (beats >= 115 || fu !== undefined);
+    cath.time = this.reducedMotion ? 0 : time;
+    cath.beat = beats;
+    cath.finaleAlign = fin.align;
+    cath.finaleImplode = fin.implode;
+    cath.finaleBlast = fin.blast;
+    cath.finale = fu ?? 0;
+    cath.reduced = this.reducedMotion;
+    this.cathedral.update(f, cath);
+
+    this.particles.update(hero.chronoActive && this.features.veil ? dt * 0.12 : dt);
+
+    // 7. Ch VI Living 50/50 Quantum Rift & Expanding Circular Wavefront
+    this.updateQuantumRift(f, beats, ch6);
+
+    this.screen.flash = Math.max(0, this.screen.flash - dt * 2.4);
+    this.screen.shake = Math.max(0, this.screen.shake - dt * 2.2);
+
+    this.post.render(this.scene, this.camera, this.fillPostState(f, ch6, veilReveal));
+  }
+
+  /**
+   * Places the sky plane on the camera and picks its material and size by the skin's sky (ERA_RENDER): Afterimage's
+   * backdrop updates its own uniforms whenever it is on the plane, in any chapter. Ch VII's water and flight paths
+   * follow the chapter. Then the shared sky's uniforms: its clock (reduced motion freezes it per ERA_RENDER
+   * `skyClock`), the smoothed Ch VI Photon Frame / X-Ray / Surrender / Rift Crack and Ch VIII retro envelopes.
+   */
+  private updateSky(f: FrameContext, ch6: Readonly<Ch6Choreography> | null, veilReveal: number): void {
+    const { dt, time, hero, visualEra, spectrum } = f;
+    const skyKind = ERA_RENDER[visualEra].sky;
+    const ch7 = f.chapter.meta.id === 0;
     const camDir = this.camDir;
     this.camera.getWorldDirection(camDir);
     this.skyMesh.position.copy(this.camera.position).addScaledVector(camDir, 95);
     this.skyMesh.quaternion.copy(this.camera.quaternion);
-    this.afterimage.group.visible = f.chapter.meta.id === 0;
-    this.skyMesh.material = visualEra === 0 ? this.afterimage.backdrop : this.skyMat;
-    if (f.chapter.meta.id === 0) {
+    this.afterimage.group.visible = ch7;
+    this.skyMesh.material = skyKind === 'afterimage' ? this.afterimage.backdrop : this.skyMat;
+    // Ch VII keeps the backdrop's plane size in any skin.
+    if (skyKind === 'afterimage' || ch7) {
       this.skyMesh.scale.setScalar(Math.max(2.2, 0.65 * this.camera.aspect) / this.camera.zoom);
-      this.afterimage.update(f, this.camera, this.canvas, this.reducedMotion);
     } else if (visualEra === 6) {
       this.skyMesh.scale.setScalar(Math.max(2.2, this.camera.aspect) / this.camera.zoom);
     } else {
       this.skyMesh.scale.set(2.2, 2.2, 1);
     }
+    if (skyKind === 'afterimage') this.afterimage.updateSky(f, this.camera, this.canvas, this.reducedMotion);
+    if (ch7) this.afterimage.update(f, this.reducedMotion);
 
-    this.skyMat.uniforms.uTime.value = time;
-    this.skyMat.uniforms.uVeilTime.value = this.features.veil ? hero.veilTime : time;
-    this.skyMat.uniforms.uEra.value = visualEra;
-    this.skyMat.uniforms.uPaper.value = this.archive ? this.archive.paper : 0;
-    if (visualEra === 7 && this.reducedMotion) this.skyMat.uniforms.uTime.value = 0;
-    this.skyMat.uniforms.uBass.value = spectrum.bass;
-    if (visualEra === 4 && this.reducedMotion) {
-      // Ch IV: still haze / shafts / strands at a fixed pleasant phase; the bass glow is only a faint lift.
-      this.skyMat.uniforms.uTime.value = 11.5;
-      this.skyMat.uniforms.uBass.value = 0.3 + spectrum.bass * 0.1;
+    // Ch VIII runs the mind sky's clock in any skin.
+    const clock = ERA_RENDER[this.features.quantumPhase ? ERA.mind : visualEra].skyClock;
+    let skyTime = clock.source === 'music' ? f.musicTime : time;
+    let skyBass = spectrum.bass;
+    if (this.reducedMotion) {
+      if (clock.reducedTime !== null) skyTime = clock.reducedTime;
+      if (clock.reducedBass) skyBass = clock.reducedBass.base + spectrum.bass * clock.reducedBass.gain;
     }
+    const sky = this.skyMat.uniforms;
+    sky.uTime.value = skyTime;
+    sky.uVeilTime.value = this.features.veil ? hero.veilTime : time;
+    sky.uEra.value = visualEra;
+    sky.uPaper.value = this.archive ? this.archive.paper : 0;
+    sky.uBass.value = skyBass;
 
     // Smooth Ch V Photon Frame, X-Ray Reality (after Ring 2 shatters), Surrender ∞ & 1974 CRT Crack
     const targetChrono = hero.chronoActive ? 1.0 : 0.0;
@@ -711,106 +751,66 @@ export class SceneManager {
     const targetCrack = this.features.veil && hero.surrenderPassed ? 1.0 : 0.0;
     this.veilCrackBlend += (targetCrack - this.veilCrackBlend) * Math.min(1, dt * 3.4);
 
-    const beats = f.musicTime / this.secPerBeat;
-    const ch6 = this.features.quantumPhase ? getCh6Choreography(beats) : null;
     const targetRetro = hero.quantumPhase === 'retro' ? 1.0 : 0.0;
     this.quantumRetroBlend += (targetRetro - this.quantumRetroBlend) * Math.min(1, dt * 14);
 
-    const veilReveal = this.itemOut.hasSingularity ? this.itemOut.singularityReveal : 1.0;
-    const astrolabeReveal = this.itemOut.hasSingularity ? this.itemOut.singularityAstrolabe : 1.0;
-    this.skyMat.uniforms.uChrono.value = this.chronoBlend;
-    this.skyMat.uniforms.uVeilReveal.value = veilReveal;
-    this.skyMat.uniforms.uVeilXray.value = this.veilXrayBlend;
-    this.skyMat.uniforms.uQuantumRetro.value = this.quantumRetroBlend;
-    this.skyMat.uniforms.uSymEra.value = ch6 ? ch6.symEra : 5;
-    this.skyMat.uniforms.uSymBlend.value = ch6 ? ch6.symBlend : 0;
+    sky.uChrono.value = this.chronoBlend;
+    sky.uVeilReveal.value = veilReveal;
+    sky.uVeilXray.value = this.veilXrayBlend;
+    sky.uQuantumRetro.value = this.quantumRetroBlend;
+    sky.uSymEra.value = ch6 ? ch6.symEra : 5;
+    sky.uSymBlend.value = ch6 ? ch6.symBlend : 0;
+  }
 
-    if (this.features.quantumPhase) this.quantumRails.group.visible = true;
-    if (visualEra === 6 || this.features.quantumPhase) {
-      const motionTime = this.reducedMotion ? 0 : f.musicTime;
-      const ramp = THREE.MathUtils.smoothstep;
-      this.quantumRails.update(
-        hero.x, hero.y, motionTime, this.quantumRetroBlend, this.camRig.mirrorBlend,
-        ramp(beats, 68.3, 69.5) * (1 - ramp(beats, 116.4, 118)),
-        ramp(beats, 28, 29) * (1 - ramp(beats, 53.8, 54.2)),
-        1 - ramp(fu ?? 0, 0, 0.17),
-        this.features.quantumPhase ? f.chapter.meta.baseSpeed * this.secPerBeat : 0
-      );
-      this.skyMat.uniforms.uTime.value = motionTime;
-      this.skyMat.uniforms.uBass.value = this.reducedMotion ? 0 : spectrum.bass;
+  /** Ch VIII's floor / ceiling rails (the era-6 skin or any Ch VIII skin). */
+  private updateQuantumRails(f: FrameContext, beats: number): void {
+    const quantum = this.features.quantumPhase;
+    if (quantum) this.quantumRails.group.visible = true;
+    if (f.visualEra !== 6 && !quantum) return;
+    const ramp = THREE.MathUtils.smoothstep;
+    const r = this.railsFrame;
+    r.x = f.hero.x;
+    r.y = f.hero.y;
+    r.time = this.reducedMotion ? 0 : f.musicTime;
+    r.retro = this.quantumRetroBlend;
+    r.mirror = this.camRig.mirrorBlend;
+    r.gravity = ramp(beats, 68.3, 69.5) * (1 - ramp(beats, 116.4, 118));
+    r.wave = ramp(beats, 28, 29) * (1 - ramp(beats, 53.8, 54.2));
+    r.fade = 1 - ramp(f.finaleProgress ?? 0, 0, 0.17);
+    r.beatWidth = quantum ? f.chapter.meta.baseSpeed * this.secPerBeat : 0;
+    this.quantumRails.update(r);
+  }
+
+  /** Ch VIII Grand Finale envelopes of Stages 1 & 2 (fu in [0, 0.55)); all 0 outside the finale. */
+  private finaleEnvelopes(fu: number | undefined): SceneManager['finale'] {
+    const e = this.finale;
+    if (fu === undefined) {
+      e.align = e.blast = e.supernova = e.implode = e.pinpoint = 0;
+      return e;
     }
+    e.align = smooth01(fu / 0.19);
+    e.blast = Math.exp(-Math.pow((fu - 0.195) / 0.038, 2));
+    e.supernova = Math.max(0, Math.min(1, (fu - 0.18) / 0.16));
+    e.implode = smooth01((fu - 0.35) / 0.16);
+    e.pinpoint = smooth01((fu - 0.43) / 0.10);
+    return e;
+  }
 
-    // 6. Environment, Dissolving Veil Iris & Particles
-    this.env.update(
-      visualEra,
-      this.features,
-      hero.x,
-      this.features.veil ? hero.veilTime : time,
-      spectrum,
-      hero.inCorridor3D || this.camRig.corridorBlend > 0.04,
-      hero.waveForm || hero.gravityDir === -1 || hero.quantumGravity,
-      false,
-      hero.busLayer,
-      hero.corridorZOffset,
-      this.features.mirror ? this.camRig.mirrorBlend : 0,
-      astrolabeReveal,
-      beats,
-      hero.quantumGravity
-    );
-    this.veil.update(
-      dt,
-      time,
-      hero.veilTime,
-      hero.x,
-      spectrum.bass,
-      progress,
-      f.veilMembranesLeft,
-      hero.chronoActive,
-      this.features.veil && progress > 0.04,
-      astrolabeReveal,
-      this.itemOut.astrolabeOpacity
-    );
-    // Ch VI Grand Finale envelopes during Stages 1 & 2 (fu in [0, 0.55))
-    let fAlign = 0;
-    let fBlast = 0;
-    let fSupernova = 0;
-    let fImplode = 0;
-    let fPinpoint = 0;
-    if (fu !== undefined) {
-      fAlign = smooth01(fu / 0.19);
-      fBlast = Math.exp(-Math.pow((fu - 0.195) / 0.038, 2));
-      fSupernova = Math.max(0, Math.min(1, (fu - 0.18) / 0.16));
-      fImplode = smooth01((fu - 0.35) / 0.16);
-      fPinpoint = smooth01((fu - 0.43) / 0.10);
-    }
-
-    // Colossal 42u Nested-Era OriginCathedral looming at the end of Chapter VI!
-    this.cathedral.update(
-      this.features.quantumPhase && (beats >= 115 || fu !== undefined),
-      this.reducedMotion ? 0 : time,
-      beats,
-      spectrum.bass,
-      fAlign,
-      fImplode,
-      fBlast,
-      hero,
-      fu ?? 0,
-      this.reducedMotion,
-      f.journey
-    );
-
-    this.particles.update(dt * (hero.chronoActive && this.features.veil ? 0.12 : hero.timeScale));
-
-    // 7. Ch VI Living 50/50 Quantum Rift & Expanding Circular Wavefront
-    // During the live Grand Finale Stages 1 & 2, the 50/50 rift converges dead-center and dissolves into pure Cosmos!
+  /**
+   * Ch VIII Living 50/50 Quantum Rift (during the live finale's Stages 1 & 2 it converges dead-center and dissolves
+   * into pure Cosmos), the gravity-well eclipse lens on the sky and the expanding Quantum Wavefront ripple.
+   */
+  private updateQuantumRift(f: FrameContext, beats: number, ch6: Readonly<Ch6Choreography> | null): void {
+    const { dt, time, hero } = f;
+    const fu = f.finaleProgress;
     const quantum = this.features.quantumPhase;
     const eclipse = THREE.MathUtils.smoothstep(beats, 99, 102) * (1 - THREE.MathUtils.smoothstep(beats, 106, 109));
     const twist = THREE.MathUtils.smoothstep(beats, 71, 74) * (1 - THREE.MathUtils.smoothstep(beats, 89, 92));
-    const riftGlow = (1 - eclipse) * (1 - 0.76 * twist) * (ch6?.centerSplit ? 1.1 : 0.85) * (1 - THREE.MathUtils.smoothstep(beats, 129, 134));
+    this.riftGlow = (1 - eclipse) * (1 - 0.76 * twist) * (ch6?.centerSplit ? 1.1 : 0.85) * (1 - THREE.MathUtils.smoothstep(beats, 129, 134));
     const drift = this.reducedMotion ? 0 : 1;
     const targetSplit = quantum
       ? fu !== undefined
-        ? 0.5 * (1 - fAlign)
+        ? 0.5 * (1 - this.finale.align)
         : ch6?.centerSplit
           ? 0.5 + (hero.quantumPhase === 'retro' ? 0.025 : -0.025) + drift * Math.sin(time * 2.4) * 0.016
           : (hero.quantumPhase === 'retro' ? 0.85 : 0.15) + drift * Math.sin(time * 2.2) * 0.018
@@ -841,12 +841,16 @@ export class SceneManager {
         waveStrength = Math.sin(u * Math.PI) * (1 - u * 0.35);
       }
     }
+    this.quantumWaveRadius = waveRadius;
+    this.quantumWaveStrength = waveStrength;
+  }
 
-    const viewportTilt = 0;
-
-    this.screen.flash = Math.max(0, this.screen.flash - dt * 2.4);
-    this.screen.shake = Math.max(0, this.screen.shake - dt * 2.2);
-
+  /**
+   * The screen-space effects anchored in the world (aperture / exit lens flare, Gargantua lensing, the photon lens),
+   * the reduced-size sky passes, then this frame's post state.
+   */
+  private fillPostState(f: FrameContext, ch6: Readonly<Ch6Choreography> | null, veilReveal: number): PostState {
+    const { time, hero, visualEra, spectrum, progress } = f;
     // Ch IV / Ch V monumental aperture crossing: anamorphic lens flare anchored on the aperture's screen position.
     let lensFlare = 0;
     let flareTint: THREE.Color | undefined;
@@ -880,10 +884,16 @@ export class SceneManager {
 
     const photonLens = !this.reducedMotion && visualEra === 5 && hero.alive && !hero.waveForm
       ? this.projTmp.copy(this.hero.worldPosition).project(this.camera) : undefined;
+    const skyKind = ERA_RENDER[visualEra].sky;
     // Ch 0 sky: its soft half is shaded at reduced size; the backdrop on the sky plane adds the crisp half over it.
-    if (visualEra === 0) this.afterimage.renderSky(this.renderer, this.canvas);
+    if (skyKind === 'afterimage') this.afterimage.renderSky(this.renderer, this.canvas);
     // Ch V (once the Veil shows) and Ch VI skies: their fbm layers likewise, sampled by skyMat.
-    this.skySoft.render(this.renderer, this.camera, this.canvas, visualEra === 6 || (visualEra === 5 && veilReveal > 0.005));
+    this.skySoft.render(
+      this.renderer,
+      this.camera,
+      this.canvas,
+      skyKind === 'soft' && (visualEra !== ERA.cosmos || veilReveal > 0.005)
+    );
     const ps = this.postState;
     ps.trace = visualEra === 1 ? hero.lightTrace : undefined;
     ps.photonLens = photonLens;
@@ -903,32 +913,30 @@ export class SceneManager {
     ps.riftSplitX = this.riftSplitX;
     ps.quantumWaveX = this.quantumWaveOriginX;
     ps.quantumWaveY = this.quantumWaveOriginY;
-    ps.quantumWaveRadius = waveRadius;
-    ps.quantumWaveStrength = this.reducedMotion ? 0 : waveStrength;
+    ps.quantumWaveRadius = this.quantumWaveRadius;
+    ps.quantumWaveStrength = this.reducedMotion ? 0 : this.quantumWaveStrength;
     ps.quantumLeftEra = ch6 ? 1 + (ch6.leftSplitEra - 1) * Math.min(1, ch6.symBlend / 0.65) : 1;
     ps.quantumRetro = this.quantumRetroBlend;
-    ps.quantumRiftGlow = riftGlow;
+    ps.quantumRiftGlow = this.riftGlow;
     ps.quantumWaveToRetro = this.quantumWaveToRetro;
-    ps.finaleSupernova = fSupernova;
-    ps.finaleImplode = fImplode;
+    ps.finaleSupernova = this.finale.supernova;
+    ps.finaleImplode = this.finale.implode;
     ps.finaleCrtReveal = 0;
-    ps.finalePinpoint = fPinpoint;
-    ps.viewportTilt = viewportTilt;
+    ps.finalePinpoint = this.finale.pinpoint;
     ps.lensFlare = lensFlare;
     ps.lensFlareX = flareNdc.x * 0.5 + 0.5;
     ps.lensFlareY = flareNdc.y * 0.5 + 0.5;
     ps.lensFlareTint = flareTint;
-    this.post.render(this.scene, this.camera, ps);
+    return ps;
   }
 
   private renderEpilogue(f: FrameContext, pullback = 1, crtReveal = 0, pinpoint = 0): void {
-    const { dt, time, visualEra, spectrum } = f;
-    this.phosphor.mesh.visible = false;
-    this.hero.hide(time);
-    this.twin.hide(time);
+    const { dt, time } = f;
+    this.hero.hide();
+    this.twin.hide();
     this.ghostMesh.visible = false;
-    this.cathedral.update(false, time, 0, 0);
-    this.veil.update(dt, time, time, 0, spectrum.bass, 1, 0, false, false);
+    this.cathedral.hide();
+    this.veil.hide();
 
     this.camRig.epilogue(pullback);
 
@@ -962,7 +970,7 @@ export class SceneManager {
     (sky.uEpilogueFocus.value as THREE.Vector2).set(focus.x * 0.5 + 0.5, focus.y * 0.5 + 0.5);
     (sky.uEpilogueResolution.value as THREE.Vector2).set(this.canvas.width, this.canvas.height);
 
-    this.env.update(visualEra, this.features, 0, time, spectrum, false, false, true);
+    this.env.hide();
     const ps = this.epiloguePostState;
     ps.time = motionTime;
     ps.flash = this.screen.flash;
@@ -981,19 +989,7 @@ export class SceneManager {
       ? 0.14 * this.camRig.mirrorBlend
       : 1 - 0.85 * this.camRig.mirrorBlend;
     const beats = musicTime / this.secPerBeat;
-    this.itemOut.astrolabeOpacity = 1;
-    this.itemOut.irisFocus = 0;
-    this.itemOut.irisFlare = 0;
-    this.itemOut.irisFlareTint = undefined;
-    this.itemOut.singularityFocus = 0;
-    this.itemOut.singularityLens = 0;
-    this.itemOut.singularityPull = 0;
-    this.itemOut.singularityEscape = 0;
-    this.itemOut.singularityDive = 0;
-    this.itemOut.singularityDivePhase = 0;
-    this.itemOut.singularityReveal = 1;
-    this.itemOut.singularityAstrolabe = 1;
-    this.itemOut.hasSingularity = false;
+    resetItemOutputs(this.itemOut);
     this.hasSeenWaveForm ||= hero.waveForm;
     const exitVisual = this.portalFx.visual;
     // Reused every frame: updateItemVisuals already mutates fade/bobDy per item and modules never retain it.

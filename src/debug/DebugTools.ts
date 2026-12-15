@@ -19,6 +19,7 @@
  */
 import './debug.css';
 import type { SimEvent } from '../core/types';
+import { beatAt } from '../core/BeatClock';
 import type { DebugConsoleApi, DebugContext, DebugHooks } from './types';
 import { HitboxOverlay } from './HitboxOverlay';
 import { DebugPanel } from './DebugPanel';
@@ -185,7 +186,7 @@ class DebugTools implements DebugHooks {
 
   // ---- readout ----------------------------------------------------------------------------------
   private beat(): number {
-    return this.ctx.physics.musicTime / (60 / this.ctx.chapter().meta.bpm);
+    return beatAt(this.ctx.physics.musicTime, this.ctx.chapter().meta.bpm);
   }
 
   private describe(): string {

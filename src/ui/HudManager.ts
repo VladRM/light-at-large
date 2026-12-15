@@ -31,6 +31,45 @@ const OC_OUT_BEATS = 1;
 /** Share of each beat during which the overclock badge is lit (it then decays via a CSS transition). */
 const OC_KICK_PHASE = 0.16;
 
+/** Pre-built strings so the per-frame path never concatenates: `n%` for 0..100, arrows by quarter-turn of the camera roll. */
+const PCT: string[] = Array.from({ length: 101 }, (_, i) => `${i}%`);
+const pctStr = (n: number): string => (n >= 0 && n <= 100 ? PCT[n] : `${n}%`);
+const GREEN_ARROWS = ['↓', '↙', '←', '↖', '↑'];
+const CYAN_ARROWS = ['↑', '↗', '→', '↘', '↓'];
+/** Index 0 = gravity off; 1 + turn = with the arrow for that turn. */
+const RETRO_TEXT = ['□ 1974', ...GREEN_ARROWS.map((a) => `□ 1974 ${a}`)];
+const COSMIC_TEXT = ['○ COSMIC', ...CYAN_ARROWS.map((a) => `○ COSMIC ${a}`)];
+const SHIFT_KEY_GREEN = ['SHIFT', ...GREEN_ARROWS.map((a) => `SHIFT ${a}`)];
+const SHIFT_KEY_CYAN = ['SHIFT', ...CYAN_ARROWS.map((a) => `SHIFT ${a}`)];
+
+/** Fixed badge slots of the status strip, created once in buildDom and toggled with `hidden`. */
+interface StripSlots {
+  shield: HTMLElement;
+  wave: HTMLElement;
+  gravity: HTMLElement;
+  oc: HTMLElement;
+  ocText: HTMLElement;
+  ocPlain: HTMLElement;
+  parallel: HTMLElement;
+  corridor: HTMLElement;
+  echo: HTMLElement;
+  echoNotes: HTMLElement;
+  echoBeats: Text;
+  sync: HTMLElement;
+  mirror: HTMLElement;
+  photon: HTMLElement;
+  photonLabel: HTMLElement;
+  photonFill: HTMLElement;
+  veil: HTMLElement;
+  miss: HTMLElement;
+  pages: HTMLElement;
+  phase: HTMLElement;
+  phaseMode: HTMLElement;
+  phaseRetro: HTMLElement;
+  phaseShift: HTMLElement;
+  phaseCosmic: HTMLElement;
+}
+
 export interface HudCallbacks extends StudioCallbacks {
   onToggleMute: () => void;
   onOpenAdvanced: () => void;
@@ -88,9 +127,21 @@ export class HudManager {
   private epilogueClosing!: HTMLElement;
 
   private lastStoryKey = '';
-  private lastBadgeKey = '';
-  private echoNotesEl: HTMLElement | null = null;
+  private strip!: StripSlots;
   private echoNotePool: HTMLElement[] = [];
+  private echoNoteLeft: number[] = [];
+  private lastShield = -1;
+  private lastGravityEra3 = -1;
+  private lastEchoBeats = -1;
+  private lastOcTitle = '';
+  private lastOcBoost = NaN;
+  private lastOcBadgeBoost = NaN;
+  private boostStr = '';
+  private photonMode = -1;
+  private lastPhotonFill = '';
+  private lastVeil = NaN;
+  private lastPagesKey = -1;
+  private lastPhaseRetro: boolean | null = null;
   private lastEra = '';
   private lastAccent = '';
   private lastProgressWidth = '';
@@ -107,7 +158,6 @@ export class HudManager {
   private ocOnsetBeat = 0;
   private ocWasBoosted = false;
   private ocLastAttempt = -1;
-  private ocBadgeEl: HTMLElement | null = null;
   private ocKick = false;
 
   constructor(root: HTMLElement, canvas: HTMLCanvasElement, cb: HudCallbacks) {
@@ -146,7 +196,28 @@ export class HudManager {
             <button class="hud-btn" id="btn-menu-hud" title="Advanced Studio & Chapters (ESC)">⚙ MENU</button>
           </div>
         </div>
-        <div class="status-strip" id="status-strip"></div>
+        <div class="status-strip" id="status-strip">
+          <div class="status-badge sb-shield" hidden></div>
+          <div class="status-badge sb-wave" hidden>WAVE FORM · HOLD SPACE / CLICK</div>
+          <div class="status-badge sb-gravity" hidden></div>
+          <div class="status-badge oc-badge" data-oc hidden><span class="oc-chev" aria-hidden="true">»</span><span class="oc-text"></span></div>
+          <div class="status-badge sb-overclock" hidden>OVERCLOCK</div>
+          <div class="status-badge sb-parallel" hidden>PARALLEL TRACE B</div>
+          <div class="status-badge sb-corridor" hidden>3D CORRIDOR · SHIFT / RIGHT-CLICK</div>
+          <div class="echo-score" data-echo hidden>ECHO <span data-echo-notes></span> +0 BEATS</div>
+          <div class="echo-score" data-sync hidden>IN SYNC</div>
+          <div class="status-badge sb-mirror" hidden>MIRROR RESONANCE</div>
+          <div class="status-badge sb-photon" hidden><span class="photon-label"></span><div class="mini-meter"><div class="mini-meter-fill"></div></div></div>
+          <div class="status-badge sb-veil" hidden></div>
+          <div class="status-badge palimpsest-miss" hidden>MISSED A NOTE</div>
+          <div class="status-badge palimpsest-pages" hidden></div>
+          <div class="phase-switch" hidden>
+            <span hidden></span>
+            <b class="retro" aria-current="true"></b>
+            <span></span>
+            <b class="cosmic" aria-current="false"></b>
+          </div>
+        </div>
       </header>
 
       <button
@@ -229,6 +300,35 @@ export class HudManager {
     this.practiceBtn = this.root.querySelector('#btn-practice')!;
     this.muteBtn = this.root.querySelector('#btn-mute')!;
     this.statusStrip = this.root.querySelector('#status-strip')!;
+    const q = <T extends HTMLElement>(sel: string): T => this.statusStrip.querySelector<T>(sel)!;
+    const echo = q('[data-echo]');
+    const phase = q('.phase-switch');
+    this.strip = {
+      shield: q('.sb-shield'),
+      wave: q('.sb-wave'),
+      gravity: q('.sb-gravity'),
+      oc: q('[data-oc]'),
+      ocText: q('.oc-text'),
+      ocPlain: q('.sb-overclock'),
+      parallel: q('.sb-parallel'),
+      corridor: q('.sb-corridor'),
+      echo,
+      echoNotes: q('[data-echo-notes]'),
+      echoBeats: echo.lastChild as Text,
+      sync: q('[data-sync]'),
+      mirror: q('.sb-mirror'),
+      photon: q('.sb-photon'),
+      photonLabel: q('.photon-label'),
+      photonFill: q('.mini-meter-fill'),
+      veil: q('.sb-veil'),
+      miss: q('.palimpsest-miss'),
+      pages: q('.palimpsest-pages'),
+      phase,
+      phaseMode: phase.children[0] as HTMLElement,
+      phaseRetro: q('.phase-switch .retro'),
+      phaseShift: phase.children[2] as HTMLElement,
+      phaseCosmic: q('.phase-switch .cosmic')
+    };
     this.storyBox = this.root.querySelector('#story-box')!;
     this.storySpeaker = this.root.querySelector('#story-speaker')!;
     this.storyText = this.root.querySelector('#story-text')!;
@@ -338,11 +438,10 @@ export class HudManager {
     if (!visible) {
       this.storyBox.classList.remove('visible');
       this.worldHint.classList.remove('visible');
-      this.statusStrip.innerHTML = '';
-      this.lastBadgeKey = '';
-      this.echoNotesEl = null;
+      for (const slot of this.statusStrip.children) (slot as HTMLElement).hidden = true;
+      this.strip.echoNotes.replaceChildren();
       this.echoNotePool = [];
-      this.ocBadgeEl = null;
+      this.echoNoteLeft = [];
       this.setOverclockBanner('off');
       this.mobileShiftBtn.hidden = true;
       this.resetMobileShift();
@@ -402,11 +501,23 @@ export class HudManager {
     el.classList.add(state);
   }
 
+  /** `×N.NN` for the live clock boost, rebuilt only when the number changes. */
+  private boostText(clockBoost: number): string {
+    if (clockBoost !== this.lastOcBoost) {
+      this.lastOcBoost = clockBoost;
+      this.boostStr = `×${clockBoost.toFixed(2)}`;
+    }
+    return this.boostStr;
+  }
+
+  private show(el: HTMLElement, on: boolean): void {
+    if (el.hidden === on) el.hidden = !on;
+  }
+
   /** Starts the banner when the clock boost engages; runs it on the beat clock; drops it on rewind or clock reset. */
   private updateOverclockBanner(
     snap: RuntimeSnapshot,
     boosted: boolean,
-    mult: string,
     copy: OverclockCopy
   ): void {
     const respawned = snap.attempt !== this.ocLastAttempt;
@@ -416,7 +527,7 @@ export class HudManager {
     if (engaged) {
       this.ocOnsetBeat = snap.beat;
       this.setText(this.ocName, copy.title ?? OVERCLOCK_TITLE);
-      this.setText(this.ocMult, mult);
+      this.setText(this.ocMult, this.boostText(snap.clockBoost));
       this.setText(this.ocSource, `[${copy.source}]`);
       this.setText(this.ocLine, copy.line);
       this.setOverclockBanner('off');
@@ -427,6 +538,36 @@ export class HudManager {
     const t = snap.beat - this.ocOnsetBeat;
     if (!boosted || !this.hudVisible || t < 0 || t >= OC_HOLD_BEATS + OC_OUT_BEATS) this.setOverclockBanner('off');
     else if (t >= OC_HOLD_BEATS) this.setOverclockBanner('out');
+  }
+
+  /** Moves the pooled echo notes; the `left` percentage is only rewritten when it changes by 0.01. */
+  private updateEchoNotes(snap: RuntimeSnapshot, bpm: number): void {
+    const host = this.strip.echoNotes;
+    const pool = this.echoNotePool;
+    const lefts = this.echoNoteLeft;
+    let n = 0;
+    for (const time of snap.twinPendingJumps) {
+      const due = time * bpm / 60;
+      if (snap.eraId === 0 && due >= SYNC_BEAT) continue;
+      const left = Math.round((due - snap.beat) / snap.twinDelayBeats * 10000);
+      let note = pool[n];
+      if (!note) {
+        note = document.createElement('i');
+        host.appendChild(note);
+        pool[n] = note;
+        lefts[n] = NaN;
+      } else if (note.hidden) {
+        note.hidden = false;
+      }
+      if (lefts[n] !== left) {
+        lefts[n] = left;
+        note.style.left = `${(left / 100).toFixed(2)}%`;
+      }
+      n++;
+    }
+    for (let i = n; i < pool.length; i++) {
+      if (!pool[i].hidden) pool[i].hidden = true;
+    }
   }
 
   public update(snap: RuntimeSnapshot, muted: boolean, shieldCharges: number): void {
@@ -442,6 +583,18 @@ export class HudManager {
       document.documentElement.style.setProperty('--accent', m.accentHex);
     }
 
+    this.titleZenBtn.classList.toggle('active', snap.zenMode);
+    this.setText(this.titleZenBtn, `ZEN SHIELD: ${snap.zenMode ? 'ON (3 HITS)' : 'OFF'}`);
+
+    this.advanced.update(snap);
+
+    // The banner tracker keeps following the boost while the HUD is hidden, so a seek that ends already boosted doesn't fire it later.
+    const ocCopy = OVERCLOCK_ANNOUNCE[snap.eraId];
+    const boosted = snap.clockBoost > 1.05;
+    if (ocCopy) this.updateOverclockBanner(snap, boosted, ocCopy);
+
+    if (!this.hudVisible) return;
+
     const att = String(snap.attempt).padStart(3, '0');
     this.setText(this.eraLabel, `${m.year} // ${m.title}`);
     const qStr = snap.totalQualia > 0 ? `  ·  ★ ${snap.qualiaCollected}/${snap.totalQualia}` : '';
@@ -449,7 +602,7 @@ export class HudManager {
 
     this.setText(this.phaseLabel, `${m.chapterNum} · ${snap.activePhaseName}`);
     const pct = Math.min(100, Math.max(0, Math.round(snap.progress * 100)));
-    const widthStr = `${pct}%`;
+    const widthStr = PCT[pct];
     if (widthStr !== this.lastProgressWidth) {
       this.lastProgressWidth = widthStr;
       this.progressFill.style.width = widthStr;
@@ -461,145 +614,127 @@ export class HudManager {
     this.setText(this.muteBtn, muted ? 'MUTED' : 'SOUND');
     this.muteBtn.classList.toggle('active', !muted);
 
-    this.titleZenBtn.classList.toggle('active', snap.zenMode);
-    this.setText(this.titleZenBtn, `ZEN SHIELD: ${snap.zenMode ? 'ON (3 HITS)' : 'OFF'}`);
-
-    this.advanced.update(snap);
-
-    // Status badges
-    const badges: string[] = [];
-    let echoLefts: string[] | null = null;
+    // Status badges: fixed slots built once, toggled with `hidden`; text and meters only written when they change.
+    const st = this.strip;
     const releaseSeal = snap.eraId === 7 ? SEALS[snap.releasedPages] : undefined;
     const letGo = releaseSeal !== undefined && snap.beat >= SEALS[0] - RELEASE_WINDOW - 1 && snap.beat <= SEALS[SEALS.length - 1];
     const canRelease = letGo && snap.beat >= releaseSeal - RELEASE_WINDOW && snap.beat <= releaseSeal;
-    if (snap.zenMode && shieldCharges > 0) {
-      badges.push(`<div class="status-badge" style="border-color:#44ff77">SHIELD ${'◆'.repeat(shieldCharges)}</div>`);
+
+    const shield = snap.zenMode && shieldCharges > 0;
+    this.show(st.shield, shield);
+    if (shield && shieldCharges !== this.lastShield) {
+      this.lastShield = shieldCharges;
+      st.shield.textContent = `SHIELD ${'◆'.repeat(shieldCharges)}`;
     }
-    if (snap.waveForm && snap.eraId !== 6) {
-      badges.push(`<div class="status-badge" style="border-color:#5ef2ff;color:#a8f8ff">WAVE FORM · HOLD SPACE / CLICK</div>`);
-    }
-    if (snap.gravityDir === -1 && !snap.quantumGravity) {
-      const gravityLabel = snap.eraId === 3 ? 'Y-AXIS INVERTED' : 'GRAVITY INVERTED';
-      badges.push(`<div class="status-badge" style="border-color:#33ddff;color:#78eeff">${gravityLabel}</div>`);
-    }
-    const ocCopy = OVERCLOCK_ANNOUNCE[snap.eraId];
-    const boosted = snap.clockBoost > 1.05;
-    const ocMult = `×${snap.clockBoost.toFixed(2)}`;
-    if (ocCopy) this.updateOverclockBanner(snap, boosted, ocMult, ocCopy);
-    if (boosted && ocCopy) {
-      // Held back while the banner is up, so the banner reads as collapsing into this badge.
-      if (this.ocState !== 'in') {
-        badges.push(`<div class="status-badge oc-badge" data-oc><span class="oc-chev" aria-hidden="true">»</span>${ocCopy.title ?? OVERCLOCK_TITLE} ${ocMult}</div>`);
-      }
-    } else if (boosted) {
-      badges.push(`<div class="status-badge" style="border-color:#ff9933;color:#ffcc88">OVERCLOCK</div>`);
-    }
-    if (snap.eraId === 2 && snap.busLayer === 'b') {
-      badges.push(`<div class="status-badge" style="border-color:#c078ff;color:#e0b8ff">PARALLEL TRACE B</div>`);
-    }
-    if (snap.inCorridor3D) {
-      badges.push(`<div class="status-badge" style="border-color:#00e5ff">3D CORRIDOR · SHIFT / RIGHT-CLICK</div>`);
-    }
-    if ((snap.eraId === 0 || snap.eraId === 4) && snap.mirrorActive) {
-      if (snap.twinDelayBeats > 0) {
-        echoLefts = [];
-        for (const time of snap.twinPendingJumps) {
-          const due = time * m.bpm / 60;
-          if (snap.eraId === 0 && due >= SYNC_BEAT) continue;
-          const left = (due - snap.beat) / snap.twinDelayBeats * 100;
-          echoLefts.push(`${left.toFixed(2)}%`);
-        }
-        badges.push(`<div class="echo-score">ECHO <span data-echo-notes></span> +${snap.twinDelayBeats} BEAT${snap.twinDelayBeats === 1 ? '' : 'S'}</div>`);
-      } else {
-        badges.push('<div class="echo-score">IN SYNC</div>');
-      }
-    } else if (snap.mirrorActive && snap.eraId !== 6) {
-      badges.push(`<div class="status-badge" style="border-color:#ffb84d;color:#ffe099">MIRROR RESONANCE</div>`);
-    }
-    if (snap.eraId === 5) {
-      const inf = snap.chronoInfinite;
-      const ePct = inf ? 100 : Math.round(snap.chronoEnergy * 100);
-      const badgeStyle = inf
-        ? 'white-space:nowrap;border-color:#ffe688;color:#fff4c2;box-shadow:0 0 12px rgba(255,230,136,0.45)'
-        : snap.chronoActive
-          ? 'white-space:nowrap;border-color:#7ef8ff;color:#b8ffff'
-          : 'white-space:nowrap';
-      const fillStyle = inf
-        ? 'width:100%;background:linear-gradient(90deg,#ffd24c,#fff5d6)'
-        : `width:${ePct}%`;
-      const label = inf ? 'PHOTON · ∞' : snap.chronoActive ? 'PHOTON · STILL' : 'PHOTON FRAME';
-      badges.push(`
-        <div class="status-badge" style="${badgeStyle}">
-          <span>${label}</span>
-          <div class="mini-meter"><div class="mini-meter-fill" style="${fillStyle}"></div></div>
-        </div>
-      `);
-      if (snap.progress > 0.04) {
-        const rings = '◎'.repeat(Math.max(0, snap.veilMembranesLeft)) || 'OPEN';
-        const veilStyle =
-          snap.veilMembranesLeft === 0
-            ? 'white-space:nowrap;border-color:#44ff77;color:#99ffbb'
-            : 'white-space:nowrap;border-color:#ff5ca8;color:#ffb8d8';
-        badges.push(`<div class="status-badge" style="${veilStyle}">VEIL · ${rings}</div>`);
+
+    this.show(st.wave, snap.waveForm && snap.eraId !== 6);
+
+    const inverted = snap.gravityDir === -1 && !snap.quantumGravity;
+    this.show(st.gravity, inverted);
+    if (inverted) {
+      const era3 = snap.eraId === 3 ? 1 : 0;
+      if (era3 !== this.lastGravityEra3) {
+        this.lastGravityEra3 = era3;
+        st.gravity.textContent = era3 ? 'Y-AXIS INVERTED' : 'GRAVITY INVERTED';
       }
     }
-    if (snap.eraId === 7) {
-      if (snap.scoreMiss) {
-        badges.push('<div class="status-badge palimpsest-miss">MISSED A NOTE</div>');
-      } else if (letGo) {
-        badges.push(`<div class="status-badge palimpsest-pages${canRelease ? ' ready' : ''}">PAGES LEFT · ${SEALS.length - snap.releasedPages}${canRelease ? ' · TAP SHIFT' : ''}</div>`);
+
+    // Held back while the banner is up, so the banner reads as collapsing into this badge.
+    const ocBadge = boosted && ocCopy !== undefined && this.ocState !== 'in';
+    this.show(st.oc, ocBadge);
+    this.show(st.ocPlain, boosted && !ocCopy);
+    if (ocBadge) {
+      const title = ocCopy.title ?? OVERCLOCK_TITLE;
+      if (title !== this.lastOcTitle || snap.clockBoost !== this.lastOcBadgeBoost) {
+        this.lastOcTitle = title;
+        this.lastOcBadgeBoost = snap.clockBoost;
+        this.setText(st.ocText, `${title} ${this.boostText(snap.clockBoost)}`);
       }
-    }
-    const turn = Math.min(4, Math.max(0, Math.round(snap.cameraRoll * 4 / Math.PI)));
-    const green = ['↓', '↙', '←', '↖', '↑'][turn];
-    const cyan = ['↑', '↗', '→', '↘', '↓'][turn];
-    const falling = snap.eraId === 6 && snap.quantumGravity && inFreefall(snap.beat);
-    if (snap.eraId === 6) {
-      const mode = falling ? 'FREEFALL' : snap.waveForm ? (snap.mirrorActive ? 'MIRRORED WAVE' : 'WAVE · HOLD TO RISE')
-        : snap.mirrorActive ? 'TWIN JUMP' : snap.quantumGravity ? 'GRAVITY' : '';
-      const retro = snap.quantumPhase === 'retro';
-      badges.push(`
-        <div class="phase-switch">
-          ${mode ? `<span>${mode}</span>` : ''}
-          <b class="retro" aria-current="${retro}">□ 1974${snap.quantumGravity ? ' ' + green : ''}</b>
-          <span>${falling ? 'TAP SHIFT' : '⇄ SHIFT'}</span>
-          <b class="cosmic" aria-current="${!retro}">○ COSMIC${snap.quantumGravity ? ' ' + cyan : ''}</b>
-        </div>
-      `);
-    }
-    const badgeKey = badges.join('');
-    if (badgeKey !== this.lastBadgeKey) {
-      this.lastBadgeKey = badgeKey;
-      this.statusStrip.innerHTML = badgeKey;
-      this.echoNotesEl = echoLefts ? this.statusStrip.querySelector<HTMLElement>('[data-echo-notes]') : null;
-      this.echoNotePool = [];
-      this.ocBadgeEl = this.statusStrip.querySelector<HTMLElement>('[data-oc]');
-      if (this.ocBadgeEl && this.ocKick) this.ocBadgeEl.classList.add('kick');
-    }
-    if (this.ocBadgeEl) {
       // Lit on the downbeat, then decays through a CSS transition: two class writes per beat, no per-frame styles.
       const kick = snap.beatPhase < OC_KICK_PHASE;
       if (kick !== this.ocKick) {
         this.ocKick = kick;
-        this.ocBadgeEl.classList.toggle('kick', kick);
+        st.oc.classList.toggle('kick', kick);
       }
     }
-    if (echoLefts && this.echoNotesEl) {
-      const pool = this.echoNotePool;
-      for (let i = 0; i < echoLefts.length; i++) {
-        let note = pool[i];
-        if (!note) {
-          note = document.createElement('i');
-          this.echoNotesEl.appendChild(note);
-          pool[i] = note;
-        } else if (note.hidden) {
-          note.hidden = false;
+
+    this.show(st.parallel, snap.eraId === 2 && snap.busLayer === 'b');
+    this.show(st.corridor, snap.inCorridor3D);
+
+    const twinEra = snap.eraId === 0 || snap.eraId === 4;
+    const echoOn = twinEra && snap.mirrorActive && snap.twinDelayBeats > 0;
+    this.show(st.echo, echoOn);
+    this.show(st.sync, twinEra && snap.mirrorActive && !echoOn);
+    this.show(st.mirror, !twinEra && snap.mirrorActive && snap.eraId !== 6);
+    if (echoOn) {
+      if (snap.twinDelayBeats !== this.lastEchoBeats) {
+        this.lastEchoBeats = snap.twinDelayBeats;
+        st.echoBeats.data = ` +${snap.twinDelayBeats} BEAT${snap.twinDelayBeats === 1 ? '' : 'S'}`;
+      }
+      this.updateEchoNotes(snap, m.bpm);
+    }
+
+    const photon = snap.eraId === 5;
+    this.show(st.photon, photon);
+    this.show(st.veil, photon && snap.progress > 0.04);
+    if (photon) {
+      const inf = snap.chronoInfinite;
+      const ePct = inf ? 100 : Math.round(snap.chronoEnergy * 100);
+      const mode = inf ? 2 : snap.chronoActive ? 1 : 0;
+      if (mode !== this.photonMode) {
+        this.photonMode = mode;
+        st.photon.classList.toggle('is-still', mode === 1);
+        st.photon.classList.toggle('is-inf', mode === 2);
+        this.setText(st.photonLabel, mode === 2 ? 'PHOTON · ∞' : mode === 1 ? 'PHOTON · STILL' : 'PHOTON FRAME');
+      }
+      const fill = pctStr(ePct);
+      if (fill !== this.lastPhotonFill) {
+        this.lastPhotonFill = fill;
+        st.photonFill.style.setProperty('--meter-fill', fill);
+      }
+      if (snap.progress > 0.04) {
+        const left = Math.max(0, snap.veilMembranesLeft);
+        const key = snap.veilMembranesLeft;
+        if (key !== this.lastVeil) {
+          this.lastVeil = key;
+          st.veil.classList.toggle('is-clear', snap.veilMembranesLeft === 0);
+          st.veil.textContent = `VEIL · ${'◎'.repeat(left) || 'OPEN'}`;
         }
-        if (note.style.left !== echoLefts[i]) note.style.left = echoLefts[i];
       }
-      for (let i = echoLefts.length; i < pool.length; i++) {
-        if (!pool[i].hidden) pool[i].hidden = true;
+    }
+
+    const palimpsest = snap.eraId === 7;
+    this.show(st.miss, palimpsest && snap.scoreMiss);
+    const pages = palimpsest && !snap.scoreMiss && letGo;
+    this.show(st.pages, pages);
+    if (pages) {
+      const key = (SEALS.length - snap.releasedPages) * 2 + (canRelease ? 1 : 0);
+      if (key !== this.lastPagesKey) {
+        this.lastPagesKey = key;
+        st.pages.classList.toggle('ready', canRelease);
+        st.pages.textContent = `PAGES LEFT · ${SEALS.length - snap.releasedPages}${canRelease ? ' · TAP SHIFT' : ''}`;
       }
+    }
+
+    const turn = Math.min(4, Math.max(0, Math.round(snap.cameraRoll * 4 / Math.PI)));
+    const arrow = snap.quantumGravity ? 1 + turn : 0;
+    const falling = snap.eraId === 6 && snap.quantumGravity && inFreefall(snap.beat);
+    const quantum = snap.eraId === 6;
+    this.show(st.phase, quantum);
+    if (quantum) {
+      const mode = falling ? 'FREEFALL' : snap.waveForm ? (snap.mirrorActive ? 'MIRRORED WAVE' : 'WAVE · HOLD TO RISE')
+        : snap.mirrorActive ? 'TWIN JUMP' : snap.quantumGravity ? 'GRAVITY' : '';
+      this.show(st.phaseMode, mode !== '');
+      if (mode) this.setText(st.phaseMode, mode);
+      const retro = snap.quantumPhase === 'retro';
+      if (retro !== this.lastPhaseRetro) {
+        this.lastPhaseRetro = retro;
+        st.phaseRetro.setAttribute('aria-current', retro ? 'true' : 'false');
+        st.phaseCosmic.setAttribute('aria-current', retro ? 'false' : 'true');
+      }
+      this.setText(st.phaseRetro, RETRO_TEXT[arrow]);
+      this.setText(st.phaseShift, falling ? 'TAP SHIFT' : '⇄ SHIFT');
+      this.setText(st.phaseCosmic, COSMIC_TEXT[arrow]);
     }
 
     if (snap.activeStory) {
@@ -630,7 +765,7 @@ export class HudManager {
       let shiftKey = 'SHIFT';
       let shiftLabel = 'PHASE';
       let shiftMode = 'phase-cosmic';
-      let shiftFill = '0%';
+      let shiftFill = PCT[0];
       let actionLabel = 'Switch phase';
 
       if (snap.eraId === 3) {
@@ -640,10 +775,10 @@ export class HudManager {
       } else if (snap.eraId === 5) {
         shiftLabel = snap.chronoInfinite ? 'STILL ∞' : snap.chronoActive ? 'STILL' : 'HOLD';
         shiftMode = snap.chronoInfinite ? 'veil-inf' : snap.chronoActive ? 'veil-on' : 'veil-ready';
-        shiftFill = `${snap.chronoInfinite ? 100 : Math.round(snap.chronoEnergy * 100)}%`;
+        shiftFill = pctStr(snap.chronoInfinite ? 100 : Math.round(snap.chronoEnergy * 100));
         actionLabel = 'Hold to freeze the Veil';
       } else if (snap.eraId === 6) {
-        shiftKey = snap.quantumGravity ? 'SHIFT ' + (snap.quantumPhase === 'retro' ? cyan : green) : 'SHIFT';
+        shiftKey = (snap.quantumPhase === 'retro' ? SHIFT_KEY_CYAN : SHIFT_KEY_GREEN)[arrow];
         shiftLabel = falling ? 'REVERSE' : 'PHASE';
         shiftMode = snap.quantumPhase === 'retro' ? 'phase-retro' : 'phase-cosmic';
         if (falling) actionLabel = 'Reverse your fall';

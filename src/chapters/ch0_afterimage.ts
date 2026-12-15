@@ -23,7 +23,9 @@ export const CH0_META: ChapterMeta = {
       keys: 'HOLD SPACE / CLICK', action: 'Rise', key: 'SPACE', mouse: 'left', mode: 'hold', anim: 'wave',
       legend: 'In *Wave Form*, hold to rise and release to fall.'
     }
-  ]
+  ],
+  secondaryAbility: 'none',
+  heroStyle: 'squash'
 };
 
 // Four bars at 120 BPM are exactly 960 physics ticks. The first two phrases stay on

@@ -56,10 +56,10 @@ vec3 renderMindSoft(vec2 uv) {
 export const MIND_SKY = /* glsl */ `
 float mindStars(vec2 p, float t, float scale) {
   vec2 id = floor(p*scale);
-  float h = hash(id);
+  float h = hash12(id);
   // Unlit cells (the smoothstep below is zero): skip the rest.
   if (h <= 0.55) return 0.0;
-  vec2 d = fract(p*scale)-0.15-0.7*vec2(hash(id+9.1),hash(id-1.6));
+  vec2 d = fract(p*scale)-0.15-0.7*vec2(hash12(id+9.1),hash12(id-1.6));
   float r = length(d);
   float light = 1.0-smoothstep(0.0,scale/uMind.y+0.026,r);
   if (h>0.97) {
@@ -126,7 +126,7 @@ vec3 renderMind() {
     float d = mix(r,square*1.07,0.72*uQuantumRetro*(1.0-glass))-radius;
     float angle = a+0.14*t;
     float spokes = pow(0.5+0.5*cos(64.0*angle),7.0);
-    float moss = noise(vec2(cos(a),sin(a))*32.0+vec2(r*6.0,t*0.2));
+    float moss = valueNoise(vec2(cos(a),sin(a))*32.0+vec2(r*6.0,t*0.2));
     float lens = 1.0-smoothstep(0.0,0.005,d);
     // Keep the first mid-air relay and the playable iris visually dominant.
     dial *= 1.0-0.65*smoothstep(14.2,15.8,b)*(1.0-smoothstep(18.0,19.5,b));
@@ -165,7 +165,7 @@ vec3 renderMind() {
     float rad = length(polar);
     float az = atan(polar.y,polar.x+0.0001);
     float curl = az+rad*1.9+t*0.15;
-    float dust = noise(vec2(110.0*curl,rad*8.0-2.0*t));
+    float dust = valueNoise(vec2(110.0*curl,rad*8.0-2.0*t));
     col = mix(col,col*vec3(0.72,0.58,0.94)+vec3(0.53,0.33,0.85)*pow(dust,6.0)*rad,voidK);
   }
   if (gravity>0.0) {
@@ -190,7 +190,7 @@ vec3 renderMind() {
   if (sprint > 0.0) {
     vec2 v = p-vec2(min(0.32*aspect,0.58),0.04);
     float radial = length(v);
-    float streak = noise(vec2(atan(v.y,v.x+0.0001)*160.0,radial*5.0-t*2.0));
+    float streak = valueNoise(vec2(atan(v.y,v.x+0.0001)*160.0,radial*5.0-t*2.0));
     col += mix(accent,gold,streak)*sprint*pow(streak,5.0)*0.47*exp(-radial*1.6);
     col += gold*exp(-radial*5.0)*sprint*0.31;
   }

@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { Photon, PHOTON_TINT } from './Photon';
+import { smooth01 } from './mathUtil';
+import { Photon } from './Photon';
+import { ERA_RENDER } from './eraRender';
 import { PhosphorAfterglow } from './PhosphorAfterglow';
 import type { ChapterFeatures } from '../core/types';
 import type { ParticleSystem } from './ParticleSystem';
 import { HERO_OVERLAY_LAYER } from './PostPipeline';
 import type { PulseFx } from './PulseFx';
-import type { WaveRibbon } from './WaveRibbon';
+import type { WaveRibbon, WaveRibbonFrame } from './WaveRibbon';
 import { CYAN, ERA_THEMES, GOLD, type EraTheme } from './theme';
 import type { CollapseWho, ExitPose, FrameContext, ScreenImpulses, SingularityHeroState } from './types';
 
@@ -53,11 +55,6 @@ void main() {
 
 const DOPPLER_COLORS = [0xc8fcff, 0x3ce8ff, 0x7b6bff, 0xff469a, 0xff343e] as const;
 const DOPPLER_OPACITIES = [0.64, 0.50, 0.36, 0.24, 0.15] as const;
-
-function smooth01(t: number): number {
-  const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
-  return c * c * (3 - 2 * c);
-}
 
 /**
  * The hero: light in particle form, the Ch II bus contact anchor under it,
@@ -114,6 +111,8 @@ export class HeroVisual {
   private readonly tmpColorB = new THREE.Color();
 
   private ribbon: WaveRibbon;
+  /** Per-frame ribbon input, filled in place. */
+  private readonly ribbonFrame: WaveRibbonFrame = { x: 0, y: 0, z: 0, vy: 0, time: 0, primary: 0, secondary: 0, pulse: 0 };
   private particles: ParticleSystem;
   private pulses: PulseFx;
   private screen: ScreenImpulses;
@@ -284,14 +283,14 @@ export class HeroVisual {
   }
 
   /** Epilogue: no hero. */
-  public hide(time: number): void {
+  public hide(): void {
     this.group.visible = false;
     this.afterglow.reset();
     this.railGlow.visible = false;
     this.chronoHaloGroup.visible = false;
     this.bowShock.visible = false;
     for (const g of this.dopplerGhosts) g.mesh.visible = false;
-    this.ribbon.update(false, 0, 0, 0, 0, time, CYAN, GOLD, 0);
+    this.ribbon.hide();
   }
 
   /** Localized photon or continuous wave. */
@@ -303,7 +302,7 @@ export class HeroVisual {
     singularity?: SingularityHeroState
   ): void {
     const { hero, time, dt, spectrum } = f;
-    this.setCrisp(f.visualEra === 2);
+    this.setCrisp(ERA_RENDER[f.visualEra].target === 'chip');
     const exitGone = exit.released;
     const hx = hero.x + 0.5;
     const hy = hero.y + 0.5;
@@ -318,7 +317,7 @@ export class HeroVisual {
       this.railGlow.visible = false;
       this.bowShock.visible = false;
       for (const g of this.dopplerGhosts) g.mesh.visible = false;
-      this.ribbon.update(false, hx, hy, hz, 0, time, CYAN, GOLD, 0);
+      this.ribbon.hide();
 
       if (!this.captureActive) {
         this.captureActive = true;
@@ -404,7 +403,7 @@ export class HeroVisual {
       this.chronoHaloGroup.visible = false;
       this.bowShock.visible = false;
       for (const g of this.dopplerGhosts) g.mesh.visible = false;
-      this.ribbon.update(false, hx, hy, hz, 0, time, CYAN, GOLD, 0);
+      this.ribbon.hide();
       return;
     }
 
@@ -477,7 +476,7 @@ export class HeroVisual {
 
     const tint = features.quantumPhase
       ? hero.quantumPhase === 'retro' ? 0x44ff77 : CYAN
-      : busB && hero.busLayer === 'b' ? 0xc07aff : PHOTON_TINT[f.visualEra];
+      : busB && hero.busLayer === 'b' ? 0xc07aff : ERA_RENDER[f.visualEra].photonTint;
     const color = this.tmpColorA.setHex(tint);
     if (pb > eb) color.lerp(this.tmpColorB.setHex(0xff943b), pb);
     else if (eb > 0) color.lerp(this.tmpColorB.setHex(0xeeffff), eb);
@@ -552,17 +551,20 @@ export class HeroVisual {
           ? wave.duetSecondary // rose belongs to the twin's ribbon while the duet is active
           : wave.secondary;
     const audioPulse = Math.min(1, spectrum.bass * 0.65 + spectrum.mid * 0.35);
-    this.ribbon.update(
-      hero.waveForm && !blinkHide && !exitGone,
-      hx,
-      hy,
-      hz,
-      hero.vy,
-      time,
-      wavePrimary,
-      waveSecondary,
-      audioPulse
-    );
+    if (hero.waveForm && !blinkHide && !exitGone) {
+      const rf = this.ribbonFrame;
+      rf.x = hx;
+      rf.y = hy;
+      rf.z = hz;
+      rf.vy = hero.vy;
+      rf.time = time;
+      rf.primary = wavePrimary;
+      rf.secondary = waveSecondary;
+      rf.pulse = audioPulse;
+      this.ribbon.update(rf);
+    } else {
+      this.ribbon.hide();
+    }
 
     this.trailTimer += dt;
     if (f.visualEra !== 1 && !hero.waveForm && !exitGone && this.trailTimer >= 0.028) {

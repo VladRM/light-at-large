@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { markShared } from '../dispose';
+import { HASH_GLSL } from '../shaders/noise.glsl';
 import { RETINA_GLSL } from '../shaders/retina.glsl';
 import type { ItemFrameContext } from './types';
 
@@ -68,7 +69,7 @@ const FRAG = /* glsl */ `
   varying vec3 vEdge;
   varying vec2 vWorld;
 
-  float slabHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  ${HASH_GLSL}
 
   // Anti-aliased thin line at distance d = 0 (half width w, world units).
   float hairline(float d, float w) {
@@ -97,7 +98,7 @@ const FRAG = /* glsl */ `
     float aa = max(fwidth(cellEdge), 1e-4);
     float etchLine = 1.0 - smoothstep(0.02, 0.02 + aa * 1.2, cellEdge);
     float mipFade = 1.0 - smoothstep(0.08, 0.22, aa);
-    float h = slabHash(hx.zw);
+    float h = hash12(hx.zw);
     float breathe = 0.55 + 0.45 * sin(uTime * 0.8 + h * 37.0);
     float glint = step(0.88, h) * exp(-dot(hx.xy, hx.xy) * 38.0) * breathe;
     float etchK = mix(0.012 + 0.05 * lift, 0.06, cap);
@@ -132,6 +133,14 @@ interface RetinaSlabShared {
 
 let shared: RetinaSlabShared | null = null;
 
+/** Per shared slab material: which side of the glass it lights, and the frame it was last updated in. */
+interface SlabState {
+  twin: boolean;
+  frameStamp: number;
+}
+
+const slabStates = new Map<THREE.Material, SlabState>();
+
 function slabMaterial(pal: SlabPalette, twin: boolean): THREE.ShaderMaterial {
   const mat = new THREE.ShaderMaterial({
     uniforms: {
@@ -147,9 +156,7 @@ function slabMaterial(pal: SlabPalette, twin: boolean): THREE.ShaderMaterial {
     vertexShader: VERT,
     fragmentShader: FRAG
   });
-  mat.userData.retinaSlab = true;
-  mat.userData.twin = twin;
-  mat.userData.frameStamp = -1;
+  slabStates.set(mat, { twin, frameStamp: -1 });
   return markShared(mat);
 }
 
@@ -194,9 +201,10 @@ export function addRetinaSlabEdges(geom: THREE.BufferGeometry, h: number, lipDow
 
 /** Once per frame (any slab may call it; repeats within a frame are skipped): time, beat and hero light. */
 export function updateRetinaSlab(mat: THREE.ShaderMaterial, f: ItemFrameContext): void {
-  if (mat.userData.frameStamp === f.time) return;
-  const twin = mat.userData.twin === true;
-  mat.userData.frameStamp = f.time;
+  const state = slabStates.get(mat);
+  if (!state || state.frameStamp === f.time) return;
+  const twin = state.twin;
+  state.frameStamp = f.time;
   const u = mat.uniforms;
   u.uTime.value = f.reducedMotion ? 0 : f.musicTime;
   u.uPulse.value = f.reducedMotion ? 0 : Math.exp(-5 * f.beatPhase);
@@ -205,5 +213,5 @@ export function updateRetinaSlab(mat: THREE.ShaderMaterial, f: ItemFrameContext)
 }
 
 export function isRetinaSlab(mat: THREE.Material | undefined): mat is THREE.ShaderMaterial {
-  return mat !== undefined && mat.userData.retinaSlab === true;
+  return mat !== undefined && slabStates.has(mat);
 }

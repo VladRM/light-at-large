@@ -53,22 +53,22 @@ Follow these; each names the code that shows how.
 
 **Animate on the GPU**
 - **A few uniforms per frame, not per-mesh JS updates.** `RetinaEnvironment.update` sets a handful of uniforms; placement, wrapping and animation of pipes and motes run in the vertex shader. Shared materials update once per frame (`updateRetinaSlab` stamps `frameStamp`).
-- **Reduced motion freezes time uniforms** rather than adding branches or alternate code paths: `updateRetinaSlab` (`uTime` / `uPulse` → 0), `RetinaEnvironment.update` (fixed still time/beat), the era-7 sky `uTime` in `SceneManager.render`.
+- **Reduced motion freezes time uniforms** rather than adding branches or alternate code paths: `updateRetinaSlab` (`uTime` / `uPulse` → 0), `RetinaEnvironment.update` (fixed still time/beat), the shared sky's `uTime` / `uBass` via the per-era `skyClock` in `ERA_RENDER` (`src/render/eraRender.ts`, applied in `SceneManager.updateSky`).
 
 **Shade fewer pixels**
-- **Coarse eras render at their grid size, not canvas size.** `PostPipeline.configureTargets`: era 1 renders the world at 2× `CRT_GRID`, era 2 at exactly `CHIP_GRID` (nearest filtering). Only the hero is drawn at canvas size over the chip raster (`HERO_OVERLAY_LAYER`, `renderHero`).
-- **Glow once per frame at reduced size.** `PostPipeline.glowRt` is half the canvas (the CRT grid in era 1), shaded once and read by the composite with one tap; the pass is skipped where the era has no glow (era 2).
-- **Soft sky layers at half resolution.** `SkySoftPass` (eras 5 and 6) and the Ch VII soft sky in `Afterimage.ts` (`AFTERIMAGE_SOFT_SCALE`) shade the smooth fbm layers at half size and keep only thin lines and stars at full size.
+- **Coarse eras render at their grid size, not canvas size.** `PostPipeline.configureTargets`, driven by `ERA_RENDER[era].target` (`src/render/eraRender.ts`): era 1 renders the world at 2× `CRT_GRID`, era 2 at exactly `CHIP_GRID` (nearest filtering). Only the hero is drawn at canvas size over the chip raster (`HERO_OVERLAY_LAYER`, `renderHero`).
+- **Glow once per frame at reduced size.** `PostPipeline.glowRt` is half the canvas (the CRT grid in era 1), shaded once and read by the composite with one tap; the pass is skipped where the era has no glow (era 2). Per-era radius / threshold / bass gain are `ERA_RENDER[era].glow` (`GlowParams`).
+- **Soft sky layers at half resolution.** `SkySoftPass` (eras 5 and 6) and the Ch VII soft sky in `Afterimage.ts` (`AFTERIMAGE_SOFT_SCALE`) both render through `ReducedRenderTarget` (`src/render/ReducedRenderTarget.ts`) and shade the smooth fbm layers at half size and keep only thin lines and stars at full size.
 - **Early-out in shaders where a block contributes nothing** (`mindStars` and the skipped instrument in `shaders/mind.glsl.ts`).
 - **No canvas MSAA** (`antialias: false` in `SceneManager`): the canvas only receives the full-screen composite. DPR is capped at 2.
 
 **Memory and hitches**
-- **Era-specific render targets are created lazily and freed on leaving the era.** `PostPipeline.heroRt` (era 2 only), `SkySoftPass.ensureTarget` / `dispose`, `Afterimage.dispose` (called from `SceneManager.buildChapter` for the eras that don't use them).
+- **Era-specific render targets are created lazily and freed on leaving the era.** `PostPipeline.heroRt` (era 2 only), `ReducedRenderTarget` (created on first `render`, freed by `dispose`; used by `SkySoftPass` and `Afterimage`), `Afterimage.dispose` (called from `SceneManager.buildChapter` for the eras that don't use them).
 - **Shared resources are flagged, chapter resources are freed.** `buildChapter` runs `disposeObject3D` on the previous chapter; caches that outlive a chapter are wrapped in `markShared` (`src/render/dispose.ts`) so they survive, e.g. the slab materials, the render-tear and fault geometries, `PulseFx` geometries, era textures.
 - **Precompile at chapter build.** `PostPipeline.precompile` compiles every material of the scene, hidden objects included, so nothing compiles mid-play. Caveat: three keys lit programs on the light count, so it compiles a second time without the lights that live in toggled groups (the hero's light), and puts every light on `HERO_OVERLAY_LAYER` so the era-2 hero pass reuses the same programs. A new pass with its own scene needs its own `precompile` call (as the Ch VII sky and `SkySoftPass` have).
 
 **No per-frame garbage**
-- Reuse objects: the HUD snapshot (`hudSnap` in `main.ts`), scratch vectors/colours at module level (`_obj`, `_col` in `mergeStatic.ts`), `ParticleSystem.dummy`.
+- Reuse objects: the HUD snapshot (`hudSnap` in `src/app/LightAtLargeApp.ts`, filled in place by `fillHudSnapshot` in `src/app/hudSnapshot.ts`), scratch vectors/colours at module level (`_obj`, `_col` in `mergeStatic.ts`), `ParticleSystem.dummy`.
 - Fixed-size typed arrays and ring buffers: `HeroRenderInterpolation` (`Float64Array` pose buffers), `PhosphorHistory` in `PhosphorAfterglow.ts` (no allocation after construction).
 - Don't rewrite unchanged DOM: `HudManager.setText` skips equal text; echo-strip notes are pooled.
 - In hot paths avoid `new`, array/object literals, closures, spread, `map`/`filter`, and template strings that run every frame.
@@ -97,4 +97,5 @@ Follow these; each names the code that shows how.
 - [ ] New render targets are allocated lazily, sized to what the era actually needs, and freed when the era is left.
 - [ ] New shared caches are `markShared`; everything else is freed by `disposeObject3D` on chapter change (counts stable across reloads).
 - [ ] New passes or scenes are precompiled at chapter build (`PostPipeline.precompile`); `programs` stays flat during play.
+- [ ] `npm run test:e2e` passes (headless smoke test of the production build: every era, the finale, the epilogue, the Studio and autoplay boot with a WebGL2 context and no `console.error` / `pageerror`, which is where three.js reports shader compile errors).
 - [ ] If numbers legitimately changed, the baseline table above is updated (date, commit, setup).

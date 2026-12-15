@@ -2,6 +2,24 @@ import * as THREE from 'three';
 import { glassPrism } from '../afterimageGlass';
 import { portalCurrent } from './afterimagePortal';
 import type { LevelItem } from '../../../core/types';
+import { MIRROR_EXIT_ROT_Y } from '../eraParams';
+import type { PedestalGlass } from '../types';
+import { DOORWAY_PORTAL_R, DOORWAY_SX } from './portal';
+import type { MirrorPortalParts } from './types';
+
+/** The hero's amber half and the twin's rose half: lens colour and ring colour. */
+const HERO_LENS = 0xffb84d;
+const HERO_RING = 0xffc84a;
+const TWIN_LENS = 0xff7eb6;
+const TWIN_RING = 0xff9cc8;
+
+export interface MirrorExitPortal {
+  doorways: THREE.Object3D[];
+  pedestalGlass: PedestalGlass[];
+  parts: MirrorPortalParts;
+  /** The upper (hero) aperture's frame in the gate's local space; `twinColor` = the rose half under the glass. */
+  ring: { r: number; rotY: number; sx: number; color: number; twinColor: number };
+}
 
 /**
  * Ch IV chapter exit (Retinal Horizon Aperture) as a MIRROR PORTAL: the same era-4 lens doorway as the
@@ -11,21 +29,29 @@ import type { LevelItem } from '../../../core/types';
  * Visual only: the exit hitbox is still the upper aperture (item.y .. item.y + item.h).
  * Local frame: origin = upper ring centre (world y = ringCenterY); the glass is at local y = -ringCenterY.
  */
-export function buildMirrorExitPortal(grp: THREE.Group, item: LevelItem, ringCenterY: number, ringTall: number, afterimage = false): void {
+export function buildMirrorExitPortal(
+  grp: THREE.Group,
+  item: LevelItem,
+  ringCenterY: number,
+  ringTall: number,
+  afterimage = false
+): MirrorExitPortal {
   const glassY = -ringCenterY;
   const fields: THREE.MeshBasicMaterial[] = [];
   const ripples: THREE.Mesh[] = [];
   const rippleMats: THREE.MeshBasicMaterial[] = [];
+  const doorways: THREE.Object3D[] = [];
+  const pedestalGlass: PedestalGlass[] = [];
 
   const makeHalf = (twin: boolean): void => {
-    const col = twin ? 0xff7eb6 : 0xffb84d;
-    const ringCol = twin ? 0xff9cc8 : 0xffc84a;
+    const col = twin ? TWIN_LENS : HERO_LENS;
+    const ringCol = twin ? TWIN_RING : HERO_RING;
     const half = new THREE.Group();
     const doorway = new THREE.Group();
     // A touch more open than the mirror_sync doorway (-0.42 PI) so both apertures still read as rings at the
     // crossing, where the camera (ahead of the hero) sees them nearly edge-on.
-    doorway.rotation.y = -Math.PI * 0.37;
-    doorway.userData.isDoorway = true;
+    doorway.rotation.y = MIRROR_EXIT_ROT_Y;
+    doorways.push(doorway);
     const bezel = new THREE.Mesh(
       new THREE.TorusGeometry(ringTall * 0.46, 0.15, 12, 40),
       new THREE.MeshStandardMaterial({
@@ -65,7 +91,7 @@ export function buildMirrorExitPortal(grp: THREE.Group, item: LevelItem, ringCen
     rippleMats.push(rippleMat);
     const ripple = new THREE.Mesh(new THREE.TorusGeometry(ringTall * 0.4, 0.035, 6, 40), rippleMat);
     ripples.push(ripple);
-    for (const o of [bezel, ring, hair, field, ripple]) o.scale.set(0.78, 1.0, 1.0);
+    for (const o of [bezel, ring, hair, field, ripple]) o.scale.set(DOORWAY_SX, 1.0, 1.0);
     doorway.add(bezel, hair, ring, field, ripple);
     if (afterimage) {
       const current = portalCurrent(ringTall * 0.4, ringCol);
@@ -79,7 +105,7 @@ export function buildMirrorExitPortal(grp: THREE.Group, item: LevelItem, ringCen
     if (afterimage && pedH > 0.1) {
       const pedestal = glassPrism(1.06, pedH, 0.72, twin);
       pedestal.position.y = glassY + pedH * 0.5;
-      pedestal.userData.pedestalGlass = { twin };
+      pedestalGlass.push({ mat: pedestal.material, twin });
       half.add(pedestal);
     } else if (pedH > 0.1) {
       const pedGeom = new THREE.BoxGeometry(1.06, pedH, 0.72);
@@ -126,7 +152,7 @@ export function buildMirrorExitPortal(grp: THREE.Group, item: LevelItem, ringCen
     for (const twin of [false, true]) {
       const thread = new THREE.Mesh(
         new THREE.PlaneGeometry(0.05, item.y - 0.12),
-        new THREE.MeshBasicMaterial({ color: twin ? 0xff7eb6 : 0xffb84d, transparent: true, opacity: 0.8, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: twin ? TWIN_LENS : HERO_LENS, transparent: true, opacity: 0.8, depthWrite: false })
       );
       thread.position.set(0, glassY + (twin ? -1 : 1) * (item.y - 0.12) * 0.5, 0.38);
       grp.add(thread);
@@ -138,11 +164,16 @@ export function buildMirrorExitPortal(grp: THREE.Group, item: LevelItem, ringCen
   const dotGeom = new THREE.CircleGeometry(0.15, 18);
   const youDot = new THREE.Mesh(dotGeom, new THREE.MeshBasicMaterial({ color: 0xffd27a }));
   youDot.position.y = 0.3;
-  const twinDot = new THREE.Mesh(dotGeom, new THREE.MeshBasicMaterial({ color: 0xff7eb6 }));
+  const twinDot = new THREE.Mesh(dotGeom, new THREE.MeshBasicMaterial({ color: TWIN_LENS }));
   twinDot.position.y = -0.3;
   glyph.add(youDot, twinDot);
   glyph.position.set(0, glassY, 0.44);
   grp.add(glyph);
 
-  grp.userData.mirrorPortal = { fields, ripples, rippleMats, seamMat };
+  return {
+    doorways,
+    pedestalGlass,
+    parts: { fields, ripples, rippleMats, seamMat },
+    ring: { r: ringTall * DOORWAY_PORTAL_R, rotY: MIRROR_EXIT_ROT_Y, sx: DOORWAY_SX, color: HERO_RING, twinColor: TWIN_RING }
+  };
 }

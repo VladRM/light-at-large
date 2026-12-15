@@ -94,6 +94,27 @@ function makeRail(ceiling: boolean) {
   return mesh;
 }
 
+/** Per-frame input of QuantumRails.update (one object filled in place by the caller, never retained). */
+export interface QuantumRailsFrame {
+  /** Hero position. */
+  x: number;
+  y: number;
+  /** Motion clock (0 under reduced motion). */
+  time: number;
+  /** Retro phase blend (0..1). */
+  retro: number;
+  /** Echo Twin framing blend (0..1). */
+  mirror: number;
+  /** Quantum gravity envelope (0..1). */
+  gravity: number;
+  /** Wave-form ceiling envelope (0..1). */
+  wave: number;
+  /** Overall fade (the finale fades the rails out). */
+  fade: number;
+  /** World units per beat (0 outside Ch VIII). */
+  beatWidth: number;
+}
+
 export class QuantumRails {
   readonly group = new THREE.Group();
   private floor = makeRail(false);
@@ -104,7 +125,8 @@ export class QuantumRails {
     this.group.visible = false;
   }
 
-  update(x: number, y: number, time: number, retro: number, mirror: number, gravity: number, wave: number, fade: number, beatWidth: number) {
+  update(r: Readonly<QuantumRailsFrame>) {
+    const { x, y, time, retro, mirror, gravity, wave, fade, beatWidth } = r;
     for (let k = 0; k < 2; k++) {
       const upper = k === 1;
       const mesh = upper ? this.ceiling : this.floor;

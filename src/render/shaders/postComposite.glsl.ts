@@ -1,3 +1,26 @@
+import type { EraId } from '../../core/types';
+import { assertEraChain, CHIP_GRID, CRT_GRID, ERA } from '../eraRender';
+import { HASH_GLSL } from './noise.glsl';
+
+/**
+ * The composite's main() picks the era look with an if/else chain on uEra, one era per step in id order, each step
+ * at a `uEra < N.5` threshold (Palimpsest, the last id, is tested first as `uEra > N - 0.5`). The thresholds below are
+ * generated from the ERA ids; adding an era without its own branch fails here at startup (and at compile time).
+ */
+assertEraChain(
+  [ERA.afterimage, ERA.crt, ERA.chip, ERA.voodoo, ERA.retina, ERA.cosmos, ERA.mind, ERA.palimpsest],
+  'postComposite'
+);
+
+/** GLSL float literal, e.g. 1 -> "1.0", 4.5 -> "4.5". */
+const glf = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : String(n));
+/** `uEra < id + 0.5`: this era or any lower id. */
+const below = (id: EraId): string => `uEra < ${glf(id + 0.5)}`;
+/** `uEra > id - 0.5`: this era or any higher id. */
+const above = (id: EraId): string => `uEra > ${glf(id - 0.5)}`;
+/** Exactly this era (both thresholds). */
+const only = (id: EraId): string => `${above(id)} && ${below(id)}`;
+
 export const POST_VERTEX = /* glsl */ `
 varying vec2 vUv;
 void main() {
@@ -84,14 +107,11 @@ uniform float uRiftSplitX;
 uniform vec4 uQuantumWave;
 uniform vec4 uQuantumMeta;
 uniform vec4 uFinaleFx;
-uniform float uViewportTilt;
 uniform float uLensFlare;
 uniform vec2 uLensFlarePos;
 uniform vec3 uLensFlareTint;
 
-float hash12(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+${HASH_GLSL.trim()}
 
 float bayer4x4(vec2 pos) {
   int x = int(mod(pos.x, 4.0));
@@ -134,7 +154,7 @@ vec3 shade1974CRT(vec2 uv, float bleed) {
   if (cuv.x < 0.0 || cuv.x > 1.0 || cuv.y < 0.0 || cuv.y > 1.0) {
     return vec3(0.008, 0.015, 0.01);
   }
-  vec2 pix = vec2(360.0, 202.0); // PostPipeline CRT_GRID: era 1 renders the world at 2x this, the glow at 1x
+  vec2 pix = vec2(${glf(CRT_GRID[0])}, ${glf(CRT_GRID[1])}); // CRT_GRID: era 1 renders the world at 2x this, the glow at 1x
   vec2 puv = (floor(cuv * pix) + 0.5) / pix;
   vec3 raw = texture2D(tScene, puv).rgb;
   float lum = dot(raw, vec3(0.299, 0.587, 0.114));
@@ -144,10 +164,10 @@ vec3 shade1974CRT(vec2 uv, float bleed) {
   col += vec3(0.68,0.24,0.49)*smoothstep(0.61,0.95,lum);
   // Era 1: the glow target is the 360x202 grid itself, so puv lands on a texel centre (exact). The Ch V rift crack
   // shows this shader inside era 5, whose glow target holds era 5's glow: it keeps the live taps there.
-  vec3 halo = uEra > 4.5 ? sampleGlow(puv, 3.0, 0.25) : glowTap(puv);
+  vec3 halo = ${above(ERA.cosmos)} ? sampleGlow(puv, 3.0, 0.25) : glowTap(puv);
   col += vec3(0.12, 0.65, 0.28) * dot(halo, vec3(0.33)) * 0.5;
 
-  if (uEra < 1.5 && uEra > 0.5) {
+  if (${below(ERA.crt)} && ${above(ERA.crt)}) {
     // Etched graticule and a dim secondary trace. The bright white beam
     // remains reserved for the playable surface and the live electron.
     vec2 grid=(cuv-0.5)*vec2(16.0,9.0);
@@ -187,7 +207,7 @@ vec3 shade1974CRT(vec2 uv, float bleed) {
 vec3 shade1987Chip(vec2 uv) {
   // Hint of 8/16-bit chip-era raster: fine pixel grid (~2px), soft 24-level posterize, faint scanlines.
   // PostPipeline CHIP_GRID: era 2 renders the world at exactly this size (NearestFilter), one texel per cell.
-  vec2 pix = vec2(640.0, 360.0);
+  vec2 pix = vec2(${glf(CHIP_GRID[0])}, ${glf(CHIP_GRID[1])});
   vec2 puv = (floor(uv * pix) + 0.5) / pix;
   vec3 col = texture2D(tScene, puv).rgb;
   col = floor(col * 24.0 + 0.5) / 24.0;
@@ -326,12 +346,12 @@ vec3 quantumRift(vec2 uv, float aspect) {
   float px = 1.0/uResolution.y;
   float light = max(max(raw.r,raw.g),raw.b);
   float ink = 1.0-smoothstep(0.12,0.61,light);
-  float crt = 1.0-smoothstep(1.0,2.0,uQuantumMeta.x);
+  float crt = 1.0-smoothstep(${glf(ERA.crt)},${glf(ERA.chip)},uQuantumMeta.x);
   float scan = 0.5+0.5*cos(gl_FragCoord.y*2.094);
   float phosphor = left*(0.46+0.54*crt);
-  float chip = 1.0-smoothstep(0.0,1.0,abs(uQuantumMeta.x-2.0));
-  float wire = 1.0-smoothstep(0.0,1.0,abs(uQuantumMeta.x-3.0));
-  float retina = smoothstep(3.0,4.0,uQuantumMeta.x);
+  float chip = 1.0-smoothstep(0.0,1.0,abs(uQuantumMeta.x-${glf(ERA.chip)}));
+  float wire = 1.0-smoothstep(0.0,1.0,abs(uQuantumMeta.x-${glf(ERA.voodoo)}));
+  float retina = smoothstep(${glf(ERA.voodoo)},${glf(ERA.retina)},uQuantumMeta.x);
   vec3 col = raw*(1.0-phosphor*scan*0.19);
   col = mix(col,vec3(0.23,1.0,0.61)*dot(raw,vec3(0.28,0.64,0.23))*1.36,phosphor*ink*0.48);
   vec3 raster = floor(col*28.0+0.5)/28.0;
@@ -378,46 +398,34 @@ void main() {
     }
   }
 
-  if (abs(uViewportTilt) > 0.0005) {
-    vec2 c = uv - 0.5;
-    float s = sin(uViewportTilt);
-    float co = cos(uViewportTilt);
-    c = mat2(co, -s, s, co) * c * 1.03;
-    uv = c + 0.5;
-    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-      gl_FragColor = vec4(0.02, 0.02, 0.03, 1.0);
-      return;
-    }
-  }
-
   if (uFlash > 0.02) {
     float band = floor(uv.y * 28.0);
     float n = hash12(vec2(band, floor(uTime * 30.0)));
     // Ch II: subtle row tear; Ch V & VI (cosmos / mind at large): zero glitch-tearing, pure luminous bloom flash!
-    float tearK = (uEra < 0.5 || uEra > 4.5) ? 0.0 : (uEra > 1.5 && uEra < 2.5) ? 0.2 : 1.0;
+    float tearK = (${below(ERA.afterimage)} || ${above(ERA.cosmos)}) ? 0.0 : (${only(ERA.chip)}) ? 0.2 : 1.0;
     if (n > 0.64) uv.x += (n - 0.8) * 0.12 * uFlash * tearK;
   }
 
   vec3 col = vec3(0.0);
-  if (uEra > 6.5) {
+  if (${above(ERA.palimpsest)}) {
     float fade = smoothstep(0.835, 0.918, uProgress);
     col = texture2D(tScene, uv).rgb + 0.63 * (1.0-fade) * glowTap(uv);
     col *= 1.0 - 0.6 * dot(uv - 0.5, uv - 0.5);
-  } else if (uEra < 0.5) {
+  } else if (${below(ERA.afterimage)}) {
     col = texture2D(tScene, uv).rgb + 0.85 * glowTap(uv);
     col *= 1.0 - 0.48 * dot(uv - 0.5, uv - 0.5);
-  } else if (uEra < 1.5) {
+  } else if (${below(ERA.crt)}) {
     col = shade1974CRT(uv, smoothstep(0.82, 0.99, uProgress));
     // Soften the green phosphor while preserving the white beam and dim grid.
     col *= 1.0 - 0.05 * smoothstep(0.15, 0.45, col.g - max(col.r, col.b));
-  } else if (uEra < 2.5) {
+  } else if (${below(ERA.chip)}) {
     col = shade1987Chip(uv);
-    // The hero stays crisp over the chip raster, at the same uv so tilt and row tear move it with the world.
+    // The hero stays crisp over the chip raster, at the same uv so the row tear moves it with the world.
     vec4 hero = texture2D(tHero, uv);
     col = col * (1.0 - hero.a) + hero.rgb;
-  } else if (uEra < 3.5) col = shade19983dfx(uv);
-  else if (uEra < 4.5) col = shade2024Retina(uv);
-  else if (uEra < 5.5) col = shade2038Cosmos(uv);
+  } else if (${below(ERA.voodoo)}) col = shade19983dfx(uv);
+  else if (${below(ERA.retina)}) col = shade2024Retina(uv);
+  else if (${below(ERA.cosmos)}) col = shade2038Cosmos(uv);
   else {
     // Chapter VIII (MIND AT LARGE): Living Quantum Rift + Expanding Circular Phase Wavefront!
     vec2 sampleUv = uv;
@@ -447,7 +455,7 @@ void main() {
   }
 
   if (uLensFlare > 0.002) col += apertureFlare(uv);
-  col += vec3(0.85, 0.95, 1.0) * uFlash * 0.42 * ((uEra > 1.5 && uEra < 2.5) ? 0.6 : 1.0);
+  col += vec3(0.85, 0.95, 1.0) * uFlash * 0.42 * ((${only(ERA.chip)}) ? 0.6 : 1.0);
   col *= implodeDim;
 
   // Ch VI Grand Finale Stage 1: Full-screen Prismatic Supernova Shockwave Ring!
@@ -500,7 +508,7 @@ void main() {
     col = mix(col, vec3(0.95, 1.0, 0.96), smoothstep(0.84, 1.0, fPinpoint) * 0.75);
   }
 
-  if (uEra < 0.5) {
+  if (${below(ERA.afterimage)}) {
     float returnStroke = smoothstep(0.88, 0.994, uProgress);
     vec2 glass = abs(uv - 0.5) * 2.0;
     float rim = max(glass.x + 0.115 * glass.y * glass.y, glass.y + 0.115 * glass.x * glass.x);

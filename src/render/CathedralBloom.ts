@@ -104,6 +104,9 @@ const dust = /* glsl */ `
   }
 `;
 
+/** Fallback for a missing observer trace (shared, so the rebuild allocates nothing). */
+const NO_HEIGHTS: readonly number[] = [];
+
 export class CathedralBloom {
   readonly group = new THREE.Group();
   private pixels = new Uint8Array(WIDTH * 4);
@@ -151,7 +154,7 @@ export class CathedralBloom {
   update(hero: Readonly<HeroState>, time: number, beat: number, finale: number, reduced: boolean, journey?: readonly number[]) {
     const run = hero.flightPath;
     if (run !== this.lastPath || run.length !== this.lastCount) {
-      const duet = hero.observerTrace?.heights ?? [];
+      const duet = hero.observerTrace?.heights ?? NO_HEIGHTS;
       for (let i = 0; i < WIDTH; i++) {
         const u = i / WIDTH;
         const y = run[Math.floor(u * run.length)] ?? 0;

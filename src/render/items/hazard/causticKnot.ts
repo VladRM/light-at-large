@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 import type { LevelItem } from '../../../core/types';
-import { mergeSplinterKnot } from './splinterMerge';
+import { mergeSplinterKnot, type ShardPivot, type SplinterUniforms } from './splinterMerge';
+
+/** A built caustic splinter's animated handles (updateHazard). */
+export interface CausticKnotParts {
+  /** On-beat jolt uniforms shared by every merged material of the knot. */
+  uniforms: SplinterUniforms;
+  /** The hot materials (fracture lines, rims, glows, hull) flashed on the beat, and their rest colours. */
+  hot: (THREE.MeshBasicMaterial | THREE.LineBasicMaterial)[];
+  hotBase: THREE.Color[];
+}
 
 export function causticKnotKey(item: LevelItem, x: number): string {
   return `${Math.round(x * 100)}|${item.y}|${item.mirror ?? 'top'}|${item.dir ?? 'up'}`;
@@ -17,14 +26,14 @@ export function causticKnotKey(item: LevelItem, x: number): string {
  * y in [-0.46, 0.22] (floating ones centre on y = -0.12).
  * The pieces are built as pivot Groups (one per shard) and then merged into one mesh per material
  * (splinterMerge.ts: ~6-7 draw calls per knot instead of 30-50); the per-shard on-beat jolt runs in the vertex
- * shader, driven by grp.userData.splinterUniforms (set in updateHazard).
+ * shader, driven by the returned parts' uniforms (set in updateHazard).
  */
 export function buildCausticKnot(
   grp: THREE.Group,
   item: LevelItem,
   twinSpace: boolean,
   causticKnotKeys: ReadonlySet<string>
-): void {
+): CausticKnotParts {
   let seedN = 0;
   const rnd = (): number => {
     const v = Math.sin(item.id * 12.9898 + ++seedN * 78.233) * 43758.5453;
@@ -62,8 +71,10 @@ export function buildCausticKnot(
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  grp.userData.splinterHot = [hotMat, edgeMat, rimMat, glowMat, crackGlowMat];
-  grp.userData.splinterHotBase = [crackCol.clone(), crackCol.clone(), hotCol.clone(), hotCol.clone(), crackCol.clone()];
+  const hot: CausticKnotParts['hot'] = [hotMat, edgeMat, rimMat, glowMat, crackGlowMat];
+  const hotBase = [crackCol.clone(), crackCol.clone(), hotCol.clone(), hotCol.clone(), crackCol.clone()];
+  /** Every shard's pivot group with its rest turn and jolt seed, for the merge. */
+  const shards = new Map<THREE.Object3D, ShardPivot>();
 
   /** Mitred outward offset of a CCW polygon (sharp tips are clamped so they stay sharp, not spiky). */
   const inflate = (pts: THREE.Vector2[], d: number): THREE.Vector2[] => {
@@ -131,9 +142,7 @@ export function buildCausticKnot(
     const y0 = rootY <= -0.5 ? -0.5 + 0.5 * w * Math.abs(Math.sin(angle)) : rootY;
     pivot.position.set(rootX, y0, 0);
     pivot.rotation.z = angle;
-    pivot.userData.splinterShard = true;
-    pivot.userData.baseRot = angle;
-    pivot.userData.seed = seedN * 7;
+    shards.set(pivot, { baseRot: angle, seed: seedN * 7 });
     grp.add(pivot);
   };
 
@@ -159,8 +168,8 @@ export function buildCausticKnot(
     chunkEdges.rotation.copy(chunk.rotation);
     // Hot rim around the chunk (inverted hull: back faces of a slightly larger copy)
     const hullMat = new THREE.MeshBasicMaterial({ color: hotCol.clone(), side: THREE.BackSide });
-    (grp.userData.splinterHot as THREE.MeshBasicMaterial[]).push(hullMat);
-    (grp.userData.splinterHotBase as THREE.Color[]).push(hotCol.clone());
+    hot.push(hullMat);
+    hotBase.push(hotCol.clone());
     const hull = new THREE.Mesh(chunkGeom, hullMat);
     hull.position.copy(chunk.position);
     hull.rotation.copy(chunk.rotation);
@@ -219,7 +228,7 @@ export function buildCausticKnot(
     shard(0.14, 0.09, m2.x, m2.y, Math.PI - 0.35 * dx);
   }
 
-  grp.userData.splinterUniforms = mergeSplinterKnot(grp);
+  return { uniforms: mergeSplinterKnot(grp, shards), hot, hotBase };
 }
 
 /** Keys of every caustic_knot hazard of a chapter (a splinter links to its +1 neighbour when one exists). */

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ReducedRenderTarget } from './ReducedRenderTarget';
 import { SKY_SOFT_FRAGMENT, SKY_VERTEX } from './shaders/skyBackdrop.glsl';
 
 /**
@@ -18,8 +19,19 @@ export class SkySoftPass {
   /** Holds only the soft plane; render it with the world camera (also for precompiling). */
   readonly scene = new THREE.Scene();
   private readonly mesh: THREE.Mesh;
-  private target: THREE.WebGLRenderTarget | null = null;
   private readonly softSize = new THREE.Vector2(1, 1);
+  private readonly target = new ReducedRenderTarget({
+    scale: SKY_SOFT_SCALE,
+    size: this.softSize,
+    // Half float keeps sums above 1 that the sky later darkens (the reflection, the wheel's lens, Origin's fade).
+    onCreate: target => {
+      this.sky.uniforms.tSkySoft.value = target.texture;
+    },
+    onDispose: () => {
+      this.sky.uniforms.tSkySoft.value = null;
+      this.sky.uniforms.uSkySoft.value = 0;
+    }
+  });
 
   constructor(private readonly sky: THREE.ShaderMaterial, private readonly plane: THREE.Mesh) {
     // Built before tSkySoft is added below, so the soft material never binds the texture it draws into.
@@ -37,41 +49,9 @@ export class SkySoftPass {
     this.scene.add(this.mesh);
   }
 
-  /** Sizes the target for a canvas of this pixel size. */
-  private sizeTarget(target: THREE.WebGLRenderTarget, width: number, height: number): void {
-    const w = Math.max(1, Math.round(width * SKY_SOFT_SCALE));
-    const h = Math.max(1, Math.round(height * SKY_SOFT_SCALE));
-    if (target.width !== w || target.height !== h) target.setSize(w, h);
-    this.softSize.set(w, h);
-  }
-
-  /** Creates the target on first use. */
-  private ensureTarget(renderer: THREE.WebGLRenderer, width: number, height: number): THREE.WebGLRenderTarget {
-    let target = this.target;
-    if (!target) {
-      // Half float keeps sums above 1 that the sky later darkens (the reflection, the wheel's lens, Origin's fade);
-      // an 8-bit texel would clamp them first. Where half float can't be rendered to, 8-bit: only those sums differ.
-      const ext = renderer.extensions;
-      const half = ext.has('EXT_color_buffer_half_float') || ext.has('EXT_color_buffer_float');
-      target = new THREE.WebGLRenderTarget(1, 1, {
-        minFilter: THREE.LinearFilter,
-        magFilter: THREE.LinearFilter,
-        format: THREE.RGBAFormat,
-        type: half ? THREE.HalfFloatType : THREE.UnsignedByteType,
-        depthBuffer: false,
-        stencilBuffer: false,
-        generateMipmaps: false
-      });
-      this.target = target;
-      this.sky.uniforms.tSkySoft.value = target.texture;
-    }
-    this.sizeTarget(target, width, height);
-    return target;
-  }
-
   /** Canvas resized (pixel size): follow it if the target exists. */
   resize(width: number, height: number): void {
-    if (this.target) this.sizeTarget(this.target, width, height);
+    this.target.resize(width, height);
   }
 
   /**
@@ -82,25 +62,16 @@ export class SkySoftPass {
   render(renderer: THREE.WebGLRenderer, camera: THREE.Camera, canvas: HTMLCanvasElement, active: boolean): void {
     this.sky.uniforms.uSkySoft.value = active ? 1 : 0;
     if (!active) return;
-    const target = this.ensureTarget(renderer, canvas.width, canvas.height);
     const { mesh, plane } = this;
     mesh.position.copy(plane.position);
     mesh.quaternion.copy(plane.quaternion);
     mesh.scale.copy(plane.scale);
-    const prev = renderer.getRenderTarget();
-    const face = renderer.getActiveCubeFace();
-    const mip = renderer.getActiveMipmapLevel();
-    renderer.setRenderTarget(target);
-    // The plane covers the view (as on screen), so no clear is needed (autoClear is off).
-    renderer.render(this.scene, camera);
-    renderer.setRenderTarget(prev, face, mip);
+    // The plane covers the view (as on screen), so no clear is needed.
+    this.target.render(renderer, canvas.width, canvas.height, this.scene, camera);
   }
 
   /** Frees the target (rebuilt on the next active `render`). */
   dispose(): void {
-    this.target?.dispose();
-    this.target = null;
-    this.sky.uniforms.tSkySoft.value = null;
-    this.sky.uniforms.uSkySoft.value = 0;
+    this.target.dispose();
   }
 }

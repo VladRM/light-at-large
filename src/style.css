@@ -240,6 +240,31 @@ body,
   gap: 8px;
 }
 
+/* Status-strip slots are built once and toggled with `hidden`; `display` on the badge classes would otherwise win over the UA rule. */
+#status-strip > [hidden] {
+  display: none !important;
+}
+
+/* Colours that used to be inline styles on the status badges (the id keeps them above any era rule, as inline did). */
+#status-strip .sb-shield { border-color: #44ff77; }
+#status-strip .sb-wave { border-color: #5ef2ff; color: #a8f8ff; }
+#status-strip .sb-gravity { border-color: #33ddff; color: #78eeff; }
+#status-strip .sb-overclock { border-color: #ff9933; color: #ffcc88; }
+#status-strip .sb-parallel { border-color: #c078ff; color: #e0b8ff; }
+#status-strip .sb-corridor { border-color: #00e5ff; }
+#status-strip .sb-mirror { border-color: #ffb84d; color: #ffe099; }
+#status-strip .sb-photon,
+#status-strip .sb-veil { white-space: nowrap; }
+#status-strip .sb-photon.is-still { border-color: #7ef8ff; color: #b8ffff; }
+#status-strip .sb-photon.is-inf {
+  border-color: #ffe688;
+  color: #fff4c2;
+  box-shadow: 0 0 12px rgba(255, 230, 136, 0.45);
+}
+#status-strip .sb-photon.is-inf .mini-meter-fill { background: linear-gradient(90deg, #ffd24c, #fff5d6); }
+#status-strip .sb-veil { border-color: #ff5ca8; color: #ffb8d8; }
+#status-strip .sb-veil.is-clear { border-color: #44ff77; color: #99ffbb; }
+
 .mini-meter {
   width: 88px;
   height: 6px;
@@ -250,6 +275,7 @@ body,
 
 .mini-meter-fill {
   height: 100%;
+  width: var(--meter-fill, 0%);
   background: #5ef2ff;
   transition: width 0.05s linear;
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { smooth01 } from './mathUtil';
 
 /**
  * Chapter I (visual era 1, the 1974 green CRT): phosphor persistence behind the hero.
@@ -254,7 +255,7 @@ export class PhosphorAfterglow {
         continue;
       }
       const dist = Math.hypot(pose[0] - pos.x, pose[1] - pos.y);
-      const fade = smooth((dist - ECHO_FADE_START) / (ECHO_FADE_END - ECHO_FADE_START));
+      const fade = smooth01((dist - ECHO_FADE_START) / (ECHO_FADE_END - ECHO_FADE_START));
       const strength = afterglowStrength(i) * gain * fade;
       e.mesh.visible = strength > 0.002;
       if (!e.mesh.visible) continue;
@@ -263,9 +264,4 @@ export class PhosphorAfterglow {
       e.uniforms.strength.value = strength;
     }
   }
-}
-
-function smooth(t: number): number {
-  const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
-  return c * c * (3 - 2 * c);
 }

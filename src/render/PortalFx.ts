@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { smooth01 } from './mathUtil';
 import type { EraId, HeroState } from '../core/types';
 import type { ItemVisual, PortalInfo } from './items/types';
 import type { ParticleSystem } from './ParticleSystem';
@@ -6,11 +7,6 @@ import type { PulseFx } from './PulseFx';
 import { ERA_THEMES, WHITE } from './theme';
 import type { ExitCameraView, ExitPose, ScreenImpulses } from './types';
 import type { WaveRibbon } from './WaveRibbon';
-
-function smooth01(t: number): number {
-  const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
-  return c * c * (3 - 2 * c);
-}
 
 /** Chapter-exit fly-in / release phases. */
 const EXIT_NONE = 0;

@@ -1,6 +1,7 @@
 import type { EraId, SimEvent } from '../core/types';
 import { assertNever } from '../core/util';
 import { releaseVoice } from './voice';
+import { SFX_VOICE, type SfxVoice } from './voiceProfile';
 
 export class SfxEngine {
   private ctx: AudioContext;
@@ -13,11 +14,15 @@ export class SfxEngine {
     this.noiseBuffer = noiseBuffer;
   }
 
-  public play(ev: SimEvent, era: EraId, quantumPhase: 'cosmic' | 'retro'): void {
-    const e: EraId = era === 6 && quantumPhase === 'retro' ? 1 : era;
+  /**
+   * CHAPTER (`chapterEra`): the Afterimage's pitched jumps (0), Ch VIII's skipped chapter_complete fanfare and its
+   * retro quantum phase playing the 1974 voice (6). SKIN (`voiceEra`): the voice (SFX_VOICE) everything else uses.
+   */
+  public play(ev: SimEvent, chapterEra: EraId, voiceEra: EraId, quantumPhase: 'cosmic' | 'retro'): void {
+    const v = SFX_VOICE[chapterEra === 6 && quantumPhase === 'retro' ? 1 : voiceEra];
     const now = this.ctx.currentTime;
 
-    if (era === 0 && (ev.type === 'jump' || ev.type === 'twin_jump')) {
+    if (chapterEra === 0 && (ev.type === 'jump' || ev.type === 'twin_jump')) {
       // Grounded jumps write pitched notes. Eight seconds later, the same event
       // sounds an octave higher from the other side of the glass.
       const f = ev.type === 'jump' ? 293.66 : 587.33;
@@ -27,11 +32,11 @@ export class SfxEngine {
     }
     switch (ev.type) {
       case 'jump':
-        this.tone(now, e <= 2 ? 'square' : 'sine', e === 1 ? 260 : 320, e === 1 ? 520 : 680, 0.09, 0.12);
+        this.tone(now, v.jump.wave, v.jump.f0, v.jump.f1, 0.09, 0.12);
         break;
       case 'trace_contact':
         // Answer the takeoff with a quieter descending fifth as its arc returns.
-        this.tone(now, e === 1 ? 'square' : 'sine', 880, 587.33, 0.13, 0.055);
+        this.tone(now, v.traceContactWave, 880, 587.33, 0.13, 0.055);
         this.tone(now + 0.07, 'sine', 587.33, 587.33, 0.27, 0.068);
         break;
       case 'twin_jump':
@@ -39,19 +44,19 @@ export class SfxEngine {
         this.tone(now, 'sine', 240, 510, 0.12, 0.055);
         break;
       case 'relay':
-        this.tone(now, e <= 2 ? 'square' : 'triangle', 587.33, 880, 0.12, 0.14);
+        this.tone(now, v.relayWave, 587.33, 880, 0.12, 0.14);
         this.tone(now + 0.03, 'triangle', 880, 1174.66, 0.13, 0.11);
         break;
       case 'capacitor':
-        this.tone(now, e <= 2 ? 'square' : 'sawtooth', 220, 880, 0.16, 0.14);
+        this.tone(now, v.capacitorWave, 220, 880, 0.16, 0.14);
         break;
       case 'qualia':
         [880, 1174.66, 1760].forEach((f, i) =>
-          this.tone(now + i * 0.045, e <= 2 ? 'square' : 'sine', f, f * 1.03, 0.17, 0.13)
+          this.tone(now + i * 0.045, v.qualiaWave, f, f * 1.03, 0.17, 0.13)
         );
         break;
       case 'gate':
-        this.sweepGate(now, e);
+        this.sweepGate(now, v);
         break;
       case 'iris_pass':
         this.irisPass(now);
@@ -99,10 +104,10 @@ export class SfxEngine {
         break;
       case 'collapse':
         if (ev.detail === 'singularity') this.singularityCapture(now);
-        else this.collapse(now, e);
+        else this.collapse(now, v);
         break;
       case 'chapter_complete':
-        if (era !== 6) {
+        if (chapterEra !== 6) {
           [293.66, 440, 587.33, 739.99, 880].forEach((f, i) =>
             this.tone(now + i * 0.05, 'triangle', f, f, 0.9, 0.11)
           );
@@ -142,6 +147,7 @@ export class SfxEngine {
       braamGain.gain.exponentialRampToValueAtTime(0.001, now + 2.25);
       braamFilter.connect(braamGain);
       braamGain.connect(this.out);
+      const braam: OscillatorNode[] = [];
       for (const [f, type, det] of [
         [36.71, 'sine', 0],
         [73.42, 'sawtooth', -8],
@@ -157,7 +163,9 @@ export class SfxEngine {
         o.connect(braamFilter);
         o.start(now);
         o.stop(now + 2.3);
+        braam.push(o);
       }
+      releaseVoice(braam, [braamFilter, braamGain]);
 
       // 2. Massive detuned 12-voice Super-Saw Cathedral Alignment Swell locking into harmonic unison
       const lp = ctx.createBiquadFilter();
@@ -171,6 +179,7 @@ export class SfxEngine {
       cg.gain.exponentialRampToValueAtTime(0.001, now + 2.3);
       lp.connect(cg);
       cg.connect(this.out);
+      const saws: OscillatorNode[] = [];
       for (const f of [146.83, 220.0, 293.66, 440.0, 587.33, 880.0]) {
         for (const det of [-11, 11]) {
           const o = ctx.createOscillator();
@@ -181,8 +190,10 @@ export class SfxEngine {
           o.connect(lp);
           o.start(now);
           o.stop(now + 2.35);
+          saws.push(o);
         }
       }
+      releaseVoice(saws, [lp, cg]);
 
       // 3. THE SUPERNOVA DETONATION (+1.50 s, right at ring alignment lock & chromatic shockwave!)
       const boomAt = now + 1.48;
@@ -199,6 +210,7 @@ export class SfxEngine {
       bg.connect(this.out);
       boom.start(boomAt);
       boom.stop(boomAt + 1.0);
+      releaseVoice(boom, [bg]);
 
       // Wide roaring supernova shockwave noise blast
       const noise = ctx.createBufferSource();
@@ -218,6 +230,7 @@ export class SfxEngine {
       ng.connect(this.out);
       noise.start(boomAt);
       noise.stop(boomAt + 1.3);
+      releaseVoice(noise, [bp, ng]);
 
       // Blazing high crystalline fifths ringing through the supernova blast
       this.tone(boomAt + 0.02, 'triangle', 587.33, 587.33, 0.9, 0.14);
@@ -248,6 +261,7 @@ export class SfxEngine {
       ngA.connect(this.out);
       noiseA.start(now);
       noiseA.stop(now + dur + 0.02);
+      releaseVoice(noiseA, [lpA, ngA]);
 
       // Resonant metallic vortex sweep
       const noiseB = ctx.createBufferSource();
@@ -267,6 +281,7 @@ export class SfxEngine {
       ngB.connect(this.out);
       noiseB.start(now);
       noiseB.stop(now + dur + 0.02);
+      releaseVoice(noiseB, [bpB, ngB]);
 
       // Opposite-direction deep sub-bass gravitational undertow (95 Hz -> 28 Hz)
       const sub = ctx.createOscillator();
@@ -281,6 +296,7 @@ export class SfxEngine {
       sg.connect(this.out);
       sub.start(now);
       sub.stop(now + dur + 0.02);
+      releaseVoice(sub, [sg]);
 
       // 8-voice detuned sawtooth/triangle vortex converging exponentially into blinding D5/D6 unison!
       const vLp = ctx.createBiquadFilter();
@@ -293,6 +309,7 @@ export class SfxEngine {
       vg.gain.linearRampToValueAtTime(0.0001, now + dur);
       vLp.connect(vg);
       vg.connect(this.out);
+      const vortex: OscillatorNode[] = [];
       for (const [f0, f1] of [
         [73.42, 293.66],
         [146.83, 587.33],
@@ -308,8 +325,10 @@ export class SfxEngine {
           o.connect(vLp);
           o.start(now);
           o.stop(now + dur + 0.02);
+          vortex.push(o);
         }
       }
+      releaseVoice(vortex, [vLp, vg]);
       return;
     }
 
@@ -335,6 +354,7 @@ export class SfxEngine {
     cg.connect(this.out);
 
     const chord = [73.42, 110.0, 146.83, 185.0, 220.0, 329.63, 369.99, 587.33, 880.0];
+    const choir: OscillatorNode[] = [];
     chord.forEach((freq, idx) => {
       for (const detune of [-7, 7]) {
         const o = ctx.createOscillator();
@@ -344,8 +364,10 @@ export class SfxEngine {
         o.connect(lp);
         o.start(now + idx * 0.045);
         o.stop(now + 6.85);
+        choir.push(o);
       }
     });
+    releaseVoice(choir, [lp, cg]);
     // Whisper-soft high D6 starlight shimmer
     this.tone(now + 0.55, 'sine', 1174.66, 1174.66, 4.4, 0.022);
   }
@@ -372,11 +394,11 @@ export class SfxEngine {
     releaseVoice(osc, [g]);
   }
 
-  private sweepGate(now: number, era: EraId): void {
+  private sweepGate(now: number, v: SfxVoice): void {
     const osc = this.ctx.createOscillator();
     const f = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
-    osc.type = era <= 2 ? 'square' : 'sawtooth';
+    osc.type = v.gateWave;
     osc.frequency.setValueAtTime(200, now);
     osc.frequency.exponentialRampToValueAtTime(940, now + 0.22);
     f.type = 'bandpass';
@@ -466,13 +488,13 @@ export class SfxEngine {
     this.tone(now + 0.12, 'sine', 1760, 1760, 1.0, 0.02);
   }
 
-  private collapse(now: number, era: EraId): void {
-    this.tone(now, era <= 2 ? 'square' : 'sawtooth', era === 1 ? 210 : 290, 40, 0.26, 0.24);
+  private collapse(now: number, v: SfxVoice): void {
+    this.tone(now, v.collapse.wave, v.collapse.f0, 40, 0.26, 0.24);
     const noise = this.ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(era === 1 ? 1400 : 3000, now);
+    lp.frequency.setValueAtTime(v.collapse.noiseCutoff, now);
     lp.frequency.exponentialRampToValueAtTime(220, now + 0.22);
     const ng = this.ctx.createGain();
     ng.gain.setValueAtTime(0.2, now);

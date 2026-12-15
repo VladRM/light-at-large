@@ -4,6 +4,7 @@ import { GRAVITY, JUMP_VY } from '../core/PhysicsEngine';
 import type { FrameContext } from './types';
 import { AFTERIMAGE_CRISP_FRAGMENT, AFTERIMAGE_SOFT_FRAGMENT, WATER_FRAGMENT, WATER_VERTEX } from './shaders/afterimage.glsl';
 import { SKY_VERTEX } from './shaders/skyBackdrop.glsl';
+import { ReducedRenderTarget } from './ReducedRenderTarget';
 
 /**
  * The sky's smooth half (mist, curtains, wide glows, the disc's shadow) is shaded at this fraction of the canvas width
@@ -60,7 +61,21 @@ export class Afterimage {
   readonly skyScene = new THREE.Scene();
   readonly skyCamera = new THREE.Camera();
   private skyQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.soft);
-  private softTarget: THREE.WebGLRenderTarget | null = null;
+  /** Two attachments: outside colour + g, inside colour + n. */
+  private readonly softTarget = new ReducedRenderTarget({
+    scale: AFTERIMAGE_SOFT_SCALE,
+    count: 2,
+    size: this.skyUniforms.uSoftSize.value,
+    // Half float keeps soft sums above 1 that the crisp pass later darkens over the water.
+    onCreate: target => {
+      this.backdrop.uniforms.tSoftOutside.value = target.textures[0];
+      this.backdrop.uniforms.tSoftInside.value = target.textures[1];
+    },
+    onDispose: () => {
+      this.backdrop.uniforms.tSoftOutside.value = null;
+      this.backdrop.uniforms.tSoftInside.value = null;
+    }
+  });
 
   readonly group = new THREE.Group();
   private water = new THREE.Mesh(new THREE.PlaneGeometry(144, 2.4), new THREE.ShaderMaterial({
@@ -94,66 +109,27 @@ export class Afterimage {
     this.skyScene.add(this.skyQuad);
   }
 
-  /** Sizes the soft target for a canvas of this pixel size. */
-  private sizeSoftTarget(target: THREE.WebGLRenderTarget, width: number, height: number): void {
-    const w = Math.max(1, Math.round(width * AFTERIMAGE_SOFT_SCALE));
-    const h = Math.max(1, Math.round(height * AFTERIMAGE_SOFT_SCALE));
-    if (target.width !== w || target.height !== h) target.setSize(w, h);
-    this.skyUniforms.uSoftSize.value.set(w, h);
-  }
-
-  /** Creates the soft target on first use (two attachments: outside colour + g, inside colour + n). */
-  private ensureSoftTarget(renderer: THREE.WebGLRenderer, width: number, height: number): THREE.WebGLRenderTarget {
-    let target = this.softTarget;
-    if (!target) {
-      // Half float keeps soft sums above 1 that the crisp pass later darkens over the water (an 8-bit texel would
-      // clamp them first). Where half float can't be rendered to, 8-bit: only those bright sums differ.
-      const ext = renderer.extensions;
-      const half = ext.has('EXT_color_buffer_half_float') || ext.has('EXT_color_buffer_float');
-      target = new THREE.WebGLRenderTarget(1, 1, {
-        count: 2,
-        minFilter: THREE.LinearFilter,
-        magFilter: THREE.LinearFilter,
-        format: THREE.RGBAFormat,
-        type: half ? THREE.HalfFloatType : THREE.UnsignedByteType,
-        depthBuffer: false,
-        stencilBuffer: false,
-        generateMipmaps: false
-      });
-      this.softTarget = target;
-      this.backdrop.uniforms.tSoftOutside.value = target.textures[0];
-      this.backdrop.uniforms.tSoftInside.value = target.textures[1];
-    }
-    this.sizeSoftTarget(target, width, height);
-    return target;
-  }
-
   /** Canvas resized (pixel size): follow it if the soft target exists. */
   resize(width: number, height: number): void {
-    if (this.softTarget) this.sizeSoftTarget(this.softTarget, width, height);
+    this.softTarget.resize(width, height);
   }
 
-  /** Shades the soft sky for this frame (call after `update`, before the world pass draws `backdrop`). */
+  /** Shades the soft sky for this frame (call after `updateSky`, before the world pass draws `backdrop`). */
   renderSky(renderer: THREE.WebGLRenderer, canvas: HTMLCanvasElement): void {
-    const target = this.ensureSoftTarget(renderer, canvas.width, canvas.height);
-    const prev = renderer.getRenderTarget();
-    const face = renderer.getActiveCubeFace();
-    const mip = renderer.getActiveMipmapLevel();
-    renderer.setRenderTarget(target);
-    // The opaque quad covers every texel, so no clear is needed (autoClear is off).
-    renderer.render(this.skyScene, this.skyCamera);
-    renderer.setRenderTarget(prev, face, mip);
+    // The opaque quad covers every texel, so no clear is needed.
+    this.softTarget.render(renderer, canvas.width, canvas.height, this.skyScene, this.skyCamera);
   }
 
   /** Frees the soft target (rebuilt on the next `renderSky`). */
   dispose(): void {
-    this.softTarget?.dispose();
-    this.softTarget = null;
-    this.backdrop.uniforms.tSoftOutside.value = null;
-    this.backdrop.uniforms.tSoftInside.value = null;
+    this.softTarget.dispose();
   }
 
-  update(f: FrameContext, camera: THREE.Camera, canvas: HTMLCanvasElement, reduced: boolean): void {
+  /**
+   * The sky uniforms (both passes): call every frame the backdrop is on the sky plane, whatever the chapter
+   * (the era-0 skin), before `renderSky`.
+   */
+  updateSky(f: FrameContext, camera: THREE.Camera, canvas: HTMLCanvasElement, reduced: boolean): void {
     const { chapter, hero, musicTime } = f;
     const u = this.skyUniforms;
     const beat = musicTime * chapter.meta.bpm / 60;
@@ -167,12 +143,18 @@ export class Afterimage {
     u.uBeat.value = beat;
     u.uMotion.value = reduced ? 0 : 1;
     u.uPulse.value = reduced ? 0 : Math.exp(-5 * (beat % 1));
+  }
 
+  /** Ch VII's own content (the water and the rose flight paths): call every frame of Chapter VII, in any skin. */
+  update(f: FrameContext, reduced: boolean): void {
+    const { chapter, hero, musicTime } = f;
+    const beat = musicTime * chapter.meta.bpm / 60;
     this.water.visible = f.visualEra === 0;
     this.water.position.set(hero.x, 0, -0.08);
     const water = this.water.material.uniforms;
     water.uTime.value = reduced ? 0 : musicTime;
-    water.uPulse.value = u.uPulse.value;
+    // The sky's beat pulse (as updateSky computes it).
+    water.uPulse.value = reduced ? 0 : Math.exp(-5 * (beat % 1));
     water.uLights.value.set(hero.x + 0.5, hero.y, hero.mirrorActive ? hero.twinY : hero.y);
     water.uBeatWidth.value = chapter.meta.baseSpeed * 60 / chapter.meta.bpm;
 

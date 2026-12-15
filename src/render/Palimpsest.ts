@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PHRASES, RELEASE_WINDOW, SEALS, SHUTTERS, struck, WHITE_PAGE } from '../core/palimpsest';
 import { traceHeight } from '../core/persistence';
+import { filament, shape } from './items/lightBridge';
 import type { FrameContext } from './types';
 import { Photon } from './Photon';
 
@@ -107,8 +108,45 @@ function draw(mesh: ReturnType<typeof strand>, path: readonly number[], from: nu
   pos.needsUpdate = true;
 }
 
+// Inputs of trailHeight, set before each shape() call so no closure is allocated per frame.
+let trailPath: readonly number[] = [];
+let trailBeat = 0;
+let trailDuration = 0;
+function trailHeight(u: number) {
+  return 0.5 + traceHeight(trailPath, trailBeat - trailDuration * (1 - u));
+}
+
+/**
+ * The recording line: the last (up to) 8 beats of the hero's light trace, drawn up to the live photon (it becomes
+ * the light bridges). Chapter I's hero trail is the phosphor afterglow drawn by HeroVisual (PhosphorAfterglow) instead.
+ */
+export class PhosphorTrail {
+  readonly mesh = filament();
+
+  constructor() {
+    this.mesh.visible = false;
+    this.mesh.material.uniforms.trail.value = true;
+    this.mesh.material.uniforms.tint.value.setHex(0xffcd6c);
+    this.mesh.position.z = -0.1;
+  }
+
+  update(f: Pick<FrameContext, 'hero' | 'chapter' | 'musicTime'>) {
+    const { hero, chapter } = f;
+    this.mesh.visible = hero.releasedPages < 3 && hero.alive && !hero.finished;
+    if (!this.mesh.visible) return;
+    const beat = f.musicTime * chapter.meta.bpm / 60;
+    const duration = Math.min(beat, 8);
+    const length = duration * chapter.meta.baseSpeed * 60 / chapter.meta.bpm * hero.speedMultiplier;
+    trailPath = hero.lightTrace;
+    trailBeat = beat;
+    trailDuration = duration;
+    shape(this.mesh, hero.x + 0.5 - length, length, trailHeight);
+  }
+}
+
 export class Palimpsest {
   readonly group = new THREE.Group();
+  private trail = new PhosphorTrail();
   private echo = new Photon();
   private line = strand(gold);
   private staff = panel(1, 3.95, `
@@ -131,7 +169,7 @@ export class Palimpsest {
   paper = 0;
 
   constructor(private stride: number) {
-    this.group.add(this.line, this.staff, this.echo);
+    this.group.add(this.trail.mesh, this.line, this.staff, this.echo);
     for (const { page } of this.pages) this.group.add(page);
     for (const n of this.notes) {
       this.group.add(n.mark, n.target, n.lock);
@@ -148,6 +186,7 @@ export class Palimpsest {
   }
 
   update(f: FrameContext, reduced: boolean) {
+    this.trail.update(f);
     const { hero } = f;
     const beat = f.musicTime * f.chapter.meta.bpm / 60;
     const t = reduced ? 0 : f.musicTime;
@@ -173,7 +212,14 @@ export class Palimpsest {
 
     // One score above the road. It fills from left to right, then scrolls
     // past the same targets with the recorded light playing the upper part.
-    const phrase = PHRASES.find(p => beat >= p.start - 2 && beat < p.replay + 8.5);
+    let phrase: (typeof PHRASES)[number] | undefined;
+    for (let i = 0; i < PHRASES.length; i++) {
+      const p = PHRASES[i];
+      if (beat >= p.start - 2 && beat < p.replay + 8.5) {
+        phrase = p;
+        break;
+      }
+    }
     this.staff.visible = this.line.visible = this.echo.visible = !!phrase;
     let origin = 0;
     if (phrase) {
@@ -208,13 +254,15 @@ export class Palimpsest {
       n.lock.material.uniforms.amount.value = 1 - open * 0.9;
       n.lock.material.uniforms.time.value = t;
     }
-    for (const [i, s] of this.seals.entries()) {
+    for (let i = 0; i < this.seals.length; i++) {
+      const s = this.seals[i];
       s.band.visible = s.lock.visible = i >= hero.releasedPages;
       s.lock.material.uniforms.time.value = t;
       s.band.material.uniforms.amount.value = beat < s.at - RELEASE_WINDOW ? 0.52 : 1;
     }
     // Three complete takes return together. Removing a page erases that voice on the stave.
-    for (const [i, v] of this.voices.entries()) {
+    for (let i = 0; i < this.voices.length; i++) {
+      const v = this.voices[i];
       v.track.visible = v.echo.visible = beat >= 95.75 && i >= hero.releasedPages;
       if (!v.track.visible) continue;
       const local = (beat - 95.75) % 8;

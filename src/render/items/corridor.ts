@@ -2,10 +2,27 @@ import * as THREE from 'three';
 import { CORRIDOR_LANE_WIDTH, corridorLaneZ } from '../../core/constants';
 import type { LevelItem } from '../../core/types';
 import { FLARE_EMISSIVE, FLARE_WIRE, lockInFlare, itemLayout } from './common';
+import { smooth01 } from '../mathUtil';
 import { bakeMerged, placed, type GeomPiece } from '../mergeStatic';
-import type { BuiltItem, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from './types';
+import type { BuiltItemWith, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from './types';
 
-function buildCorridor(item: LevelItem & { kind: 'corridor_obstacle' }, ctx: ItemBuildContext): BuiltItem {
+/** Ch III bulkhead observer render-in: its fadeable solids and outlines, and the lock-in light pop state. */
+interface BulkheadParts {
+  mats: THREE.Material[];
+  wires: THREE.LineBasicMaterial[];
+  /** The lit solids and their base emissive, so the flare settles back exactly. */
+  lit: THREE.MeshStandardMaterial[];
+  litBase: { hex: number; k: number }[];
+  /** `time` the hero locked the bulkhead in (undefined = not locked in). */
+  popStart: number | undefined;
+}
+
+/** Low laser tripwires have nothing to animate; bulkheads fade in as the hero approaches. */
+interface CorridorParts {
+  bulkhead?: BulkheadParts;
+}
+
+function buildCorridor(item: LevelItem & { kind: 'corridor_obstacle' }, ctx: ItemBuildContext): BuiltItemWith<CorridorParts> {
   const { cx } = itemLayout(item, ctx.era);
   const { tex } = ctx;
   const grp = new THREE.Group();
@@ -170,6 +187,7 @@ function buildCorridor(item: LevelItem & { kind: 'corridor_obstacle' }, ctx: Ite
       grp.add(header, headerTrim, kickplate);
     }
   }
+  let bulkhead: BulkheadParts | undefined;
   if (!isLow) {
     // Ch III observer render-in: collect per-item fadeable solids + outline materials once (no per-frame traversal).
     const bulkMats = new Set<THREE.Material>();
@@ -186,59 +204,54 @@ function buildCorridor(item: LevelItem & { kind: 'corridor_obstacle' }, ctx: Ite
         bulkMats.add(m);
       }
     });
-    grp.userData.bulkMats = [...bulkMats];
-    grp.userData.bulkWires = bulkWires;
     // Lock-in LIGHT pop: remember each lit solid's base emissive so the flare can settle back exactly.
     const bulkLit: THREE.MeshStandardMaterial[] = [];
     for (const m of bulkMats) {
       if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) bulkLit.push(m as THREE.MeshStandardMaterial);
     }
-    grp.userData.bulkLit = bulkLit;
-    grp.userData.bulkLitBase = bulkLit.map((m) => ({ hex: m.emissive.getHex(), k: m.emissiveIntensity }));
+    bulkhead = {
+      mats: [...bulkMats],
+      wires: bulkWires,
+      lit: bulkLit,
+      litBase: bulkLit.map((m) => ({ hex: m.emissive.getHex(), k: m.emissiveIntensity })),
+      popStart: undefined
+    };
   }
   grp.position.set(cx, 0, 0);
-  return { mesh: grp };
+  return { mesh: grp, parts: { bulkhead } };
 }
 
-function updateCorridor(v: ItemVisual, f: ItemFrameContext): void {
+function updateCorridor(v: ItemVisual<CorridorParts>, f: ItemFrameContext): void {
   const it = v.item;
   const { time, hero } = f;
   // Ch III BULKHEAD OBSERVER RENDER-IN: wire silhouette always visible; solids fade 0.1 @24u -> 1.0 @9u ahead.
-  const bud = v.mesh.userData as {
-    bulkMats?: THREE.Material[];
-    bulkWires?: THREE.LineBasicMaterial[];
-    bulkPopStart?: number;
-    bulkLit?: THREE.MeshStandardMaterial[];
-    bulkLitBase?: { hex: number; k: number }[];
-  };
-  if (bud.bulkMats && bud.bulkWires) {
-    const dAhead = it.x + it.w * 0.5 - hero.x;
-    const t = Math.max(0, Math.min(1, (24 - dAhead) / 15));
-    const op = 0.1 + 0.9 * t * t * (3 - 2 * t);
-    for (const m of bud.bulkMats) m.opacity = op;
-    const wc = t > 0.12 && t < 0.88 ? 0xa8fcff : t >= 0.88 ? 0x00e5ff : 0x3a78c0;
-    for (const lm of bud.bulkWires) {
-      lm.color.setHex(wc);
-      lm.opacity = t > 0.12 && t < 0.88 ? 1 : 0.9;
-    }
-    // Lock-in LIGHT pop (same language as observer platforms; scale never changes).
-    let flare = 0;
-    if (t >= 0.88) {
-      if (bud.bulkPopStart === undefined) bud.bulkPopStart = time;
-      flare = lockInFlare(time - bud.bulkPopStart);
-    } else if (bud.bulkPopStart !== undefined) {
-      bud.bulkPopStart = undefined;
-    }
-    if (bud.bulkLit && bud.bulkLitBase) {
-      for (let i = 0; i < bud.bulkLit.length; i++) {
-        const m = bud.bulkLit[i];
-        const b = bud.bulkLitBase[i];
-        m.emissive.setHex(b.hex).lerp(FLARE_EMISSIVE, flare * 0.5);
-        m.emissiveIntensity = b.k + 0.6 * flare;
-      }
-    }
-    if (flare > 0) for (const lm of bud.bulkWires) lm.color.lerp(FLARE_WIRE, flare);
+  const bulk = v.parts.bulkhead;
+  if (!bulk) return;
+  const dAhead = it.x + it.w * 0.5 - hero.x;
+  const t = Math.max(0, Math.min(1, (24 - dAhead) / 15));
+  const op = 0.1 + 0.9 * smooth01(t);
+  for (let i = 0; i < bulk.mats.length; i++) bulk.mats[i].opacity = op;
+  const wc = t > 0.12 && t < 0.88 ? 0xa8fcff : t >= 0.88 ? 0x00e5ff : 0x3a78c0;
+  for (let i = 0; i < bulk.wires.length; i++) {
+    const lm = bulk.wires[i];
+    lm.color.setHex(wc);
+    lm.opacity = t > 0.12 && t < 0.88 ? 1 : 0.9;
   }
+  // Lock-in LIGHT pop (same language as observer platforms; scale never changes).
+  let flare = 0;
+  if (t >= 0.88) {
+    if (bulk.popStart === undefined) bulk.popStart = time;
+    flare = lockInFlare(time - bulk.popStart);
+  } else if (bulk.popStart !== undefined) {
+    bulk.popStart = undefined;
+  }
+  for (let i = 0; i < bulk.lit.length; i++) {
+    const m = bulk.lit[i];
+    const b = bulk.litBase[i];
+    m.emissive.setHex(b.hex).lerp(FLARE_EMISSIVE, flare * 0.5);
+    m.emissiveIntensity = b.k + 0.6 * flare;
+  }
+  if (flare > 0) for (let i = 0; i < bulk.wires.length; i++) bulk.wires[i].color.lerp(FLARE_WIRE, flare);
 }
 
-export const corridor: ItemVisualModule<'corridor_obstacle'> = { build: buildCorridor, update: updateCorridor };
+export const corridor: ItemVisualModule<'corridor_obstacle', CorridorParts> = { build: buildCorridor, update: updateCorridor };

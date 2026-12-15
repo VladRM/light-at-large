@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { smoothstep } from './mathUtil';
 import type { LevelItem } from '../core/types';
 import { getItemY } from '../core/PhysicsEngine';
 import { getIrisOpening } from '../core/iris';
@@ -256,11 +257,6 @@ const LENS_FIELD_HALF = 10.5;
 const FLARE_LEN = 2.0;
 /** Seconds for the frozen-gold tint to fade fully in/out. */
 const GOLD_FADE = 0.2;
-
-function smoothstep(e0: number, e1: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
-  return t * t * (3 - 2 * t);
-}
 
 export class RetinaAperture {
   public readonly root = new THREE.Group();

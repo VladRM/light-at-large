@@ -38,7 +38,7 @@ const LIMIT: readonly number[] = [
   Infinity, Infinity,
   0.25
 ];
-/** Music seconds: one fixed step advances at most FIXED_DT × timeScale, so more than this is a seek / reset. */
+/** Music seconds: one fixed step advances at most FIXED_DT, so more than this is a seek / reset. */
 const MUSIC_JUMP = 0.25;
 
 export class HeroRenderInterpolation {

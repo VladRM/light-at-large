@@ -4,3 +4,6 @@ dist/
 *.log
 .playwright-mcp/
 .claude/worktrees/
+.claude/settings.local.json
+test-results/
+playwright-report/

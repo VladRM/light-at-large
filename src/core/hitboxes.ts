@@ -9,6 +9,7 @@
  * NOTE: offsets are stored as explicit literals (0.76, 0.82 …) rather than derived (1 - 0.24) so the
  * floating-point results stay bit-identical to the original inline physics code.
  */
+import { asOrbitalBridge } from './itemKinds';
 import type { HeroState, LevelItem } from './types';
 import { getIrisOpening, IRIS_FORGIVENESS } from './iris';
 import {
@@ -263,7 +264,7 @@ export const BROADPHASE_AHEAD = 3.4;
 
 /** True when the item is outside the collision window around the hero's x (skip it this step). */
 export function outsideBroadphase(item: LevelItem, heroX: number): boolean {
-  const pad = item.kind === 'clock_beam' ? clockHandLengths(item).minuteLen : item.kind === 'orbital_bridge' ? Math.abs(item.veilAmpX ?? 0) : 0;
+  const pad = item.kind === 'clock_beam' ? clockHandLengths(item).minuteLen : item.kind === 'orbital_bridge' ? Math.abs(asOrbitalBridge(item).veilAmpX) : 0;
   return item.x + item.w + pad < heroX - BROADPHASE_BEHIND || item.x - pad > heroX + BROADPHASE_AHEAD;
 }
 

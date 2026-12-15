@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { RouteFeeder } from '../scripts/route-feeder';
 import { route } from '../scripts/routes/afterimage';
-import { FIXED_DT, runSim } from '../scripts/sim-core';
-import { resetChapterRuntimeState } from '../src/chapters/ChapterBuilder';
+import { runSim, SimSession } from '../scripts/sim-core';
 import { buildChapter0, ECHO_BEATS } from '../src/chapters/ch0_afterimage';
-import { PhysicsEngine } from '../src/core/PhysicsEngine';
 
 const play = (steps: typeof route) => runSim(buildChapter0(), steps, { verbose: false, log: () => {} });
 
@@ -23,28 +20,14 @@ describe('the afterimage', () => {
   });
 
   it('preserves the airborne twin and its upcoming notes across repeated practice retries', () => {
-    const chapter = buildChapter0();
-    const engine = new PhysicsEngine();
-    const feeder = new RouteFeeder(route, chapter.meta.bpm);
-    const advance = (beat: number) => {
-      while (engine.musicTime * 2 < beat - 1e-8 && engine.hero.alive && !engine.hero.finished) {
-        const input = {
-          primaryHeld: false, primaryPressed: false, secondaryHeld: false, secondaryPressed: false,
-          menuPressed: false, togglePracticePressed: false, restartPressed: false,
-          dropCheckpointPressed: false, removeCheckpointPressed: false
-        };
-        feeder.apply(engine.musicTime + FIXED_DT, input);
-        engine.step(FIXED_DT, chapter, input, []);
-      }
-    };
-    advance(24.4);
-    const checkpoint = engine.captureCheckpoint();
+    const session = new SimSession(buildChapter0(), route);
+    const { chapter, engine } = session;
+    session.stepTo(24.4);
+    const checkpoint = session.checkpoint();
     expect(checkpoint.twinY).toBeGreaterThan(0);
     for (let retry = 0; retry < 2; retry++) {
-      resetChapterRuntimeState(chapter, checkpoint);
-      engine.reset(false, checkpoint);
-      feeder.seek(checkpoint.musicTime);
-      advance(chapter.totalBeats);
+      session.restore(checkpoint);
+      session.stepTo(chapter.totalBeats);
       expect(engine.hero.finished).toBe(true);
       expect(checkpoint.twinPendingJumps).toHaveLength(4);
     }

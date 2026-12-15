@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { smooth01 } from './mathUtil';
+import type { FrameContext } from './types';
 
 /**
  * THE VEIL (Huxley's Reducing Valve / Kastrup's Dissociative Boundary)
@@ -121,36 +123,36 @@ export class VeilIris {
     this.innerFade = membranesLeft >= 1 ? 1 : 0;
   }
 
-  public update(
-    dt: number,
-    time: number,
-    veilTime: number,
-    heroX: number,
-    bass: number,
-    progress: number,
-    membranesLeft: number,
-    chronoActive: boolean,
-    visible: boolean,
-    reveal = 1,
-    opacity = 1
-  ): void {
+  /** The epilogue: no astrolabe (fades are kept). */
+  public hide(): void {
+    this.group.visible = false;
+  }
+
+  /**
+   * @param visible the chapter shows the Veil astrolabe at all
+   * @param reveal staged entrance (0..1)
+   * @param opacity overall fade (the Gargantua items' astrolabe opacity)
+   */
+  public update(f: FrameContext, visible: boolean, reveal: number, opacity: number): void {
+    const { dt, time, hero, progress } = f;
+    const veilTime = hero.veilTime;
+    const heroX = hero.x;
+    const bass = f.spectrum.bass;
+    const membranesLeft = f.veilMembranesLeft;
+    const chronoActive = hero.chronoActive;
     const rev = Math.max(0, Math.min(1, reveal));
     this.group.visible = visible && rev > 0.005;
     if (!this.group.visible) return;
 
     // Staggered 3D gyroscopic entrance across beats ~8..17.5 (zero sudden pop-in!):
     //   1) Core ignites far in deep space -> 2) Inner Iris unfolds -> 3) Middle Octagon -> 4) Outer Clockwork Ring
-    const ease = (t: number): number => {
-      const c = Math.max(0, Math.min(1, t));
-      return c * c * (3 - 2 * c);
-    };
-    const coreRev = ease(rev / 0.28);
-    const innerRev = ease((rev - 0.18) / 0.34);
-    const midRev = ease((rev - 0.42) / 0.34);
-    const outerRev = ease((rev - 0.66) / 0.34);
+    const coreRev = smooth01(rev / 0.28);
+    const innerRev = smooth01((rev - 0.18) / 0.34);
+    const midRev = smooth01((rev - 0.42) / 0.34);
+    const outerRev = smooth01((rev - 0.66) / 0.34);
 
     // Monumental loom: glides forward smoothly out of deep distance as the Astrolabe assembles!
-    const approachEase = ease(rev);
+    const approachEase = smooth01(rev);
     const loomZ = -34.0 + approachEase * 19.5 + progress * 4.8;
     const loomX = heroX + 13.5 - progress * 2.2 + (1 - approachEase) * 4.5;
     this.group.position.set(loomX, 4.9 + (1 - approachEase) * 1.4 + Math.sin(veilTime * 0.9) * 0.38, loomZ);

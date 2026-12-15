@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { LevelItem } from '../../core/types';
 import { itemLayout } from './common';
+import { QUALIA_GOLD } from './eraParams';
 import type { BuiltItem, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from './types';
 
 function buildQualia(item: LevelItem & { kind: 'qualia' }, ctx: ItemBuildContext): BuiltItem {
@@ -8,10 +9,11 @@ function buildQualia(item: LevelItem & { kind: 'qualia' }, ctx: ItemBuildContext
   const { era } = ctx;
   // Visual Clarity Rule: Always SOLID SPINNING 3D GOLD / WHITE Gem/Medallion rotating on Y-axis!
   const grp = new THREE.Group();
+  const gold = QUALIA_GOLD[era];
   const goldMat = new THREE.MeshStandardMaterial({
-    color: era === 1 ? 0xffffff : 0xffd700,
-    emissive: era === 1 ? 0xffffff : 0xffaa00,
-    emissiveIntensity: era === 1 ? 1.0 : 0.8,
+    color: gold.color,
+    emissive: gold.emissive,
+    emissiveIntensity: gold.emissiveIntensity,
     metalness: 0.86,
     roughness: 0.18
   });

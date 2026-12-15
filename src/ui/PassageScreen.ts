@@ -50,9 +50,9 @@ const ERA_VOICE: Record<EraId, { tele: TeleVoice; charSec: number; head: HeadVoi
   7: { tele: 'stars', charSec: 0, head: 'fade', upperLog: false }
 };
 
-/** Seconds; they match the CSS animations / transitions in style.css (PASSAGE section). */
-const COLLAPSE_CRT = 0.8;
-const COLLAPSE_IRIS = 1.3;
+/** Seconds; they match the CSS animations / transitions in style.css (PASSAGE section; tests/passage-timings.test.ts). */
+export const COLLAPSE_CRT = 0.8;
+export const COLLAPSE_IRIS = 1.3;
 const COLLAPSE_REDUCED = 0.5;
 /** The point glides from where the hero vanished to the optical centre. */
 const GLIDE = 0.7;

@@ -134,5 +134,3 @@ export class Photon extends THREE.Group {
     this.prism.rotation.set(0.4 + time * 0.92, time * 1.7, 0.36);
   }
 }
-
-export const PHOTON_TINT = [0x57ffef, 0x55ff85, 0xffae24, 0x51caff, 0xffc15c, 0x72eaff, 0x58edff, 0xffd27a] as const;

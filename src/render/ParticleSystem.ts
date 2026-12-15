@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { EraId } from '../core/types';
+import { ERA_RENDER } from './eraRender';
 
 interface Particle {
   active: boolean;
@@ -209,17 +210,8 @@ export class ParticleSystem {
   }
 
   public trail(x: number, y: number, z: number, era: EraId): void {
-    if (era === 1) return; // Zero decorative particles in stark 1974 1-bit CRT!
-    const pal: Record<EraId, number> = {
-      0: 0x8fffea,
-      1: 0x44ff77,
-      2: 0xffd24c,
-      3: 0x00e5ff,
-      4: 0xffb84d,
-      5: 0x5ef2ff,
-      6: 0xffffff,
-      7: 0xffdb94
-    };
+    const color = ERA_RENDER[era].trailColor;
+    if (color === null) return; // Zero decorative particles in stark 1974 1-bit CRT!
     const p = this.pool[this.cursor];
     this.cursor = (this.cursor + 1) % MAX_PARTICLES;
     p.active = true;
@@ -233,7 +225,7 @@ export class ParticleSystem {
     p.maxLife = p.life;
     p.size = 0.14;
     p.grav = 1;
-    p.color.setHex(pal[era]);
+    p.color.setHex(color);
   }
 
   public update(dt: number): void {

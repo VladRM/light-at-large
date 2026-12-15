@@ -3,7 +3,8 @@ import { quantumPanel } from '../quantumPanel';
 import type { LevelItem } from '../../../core/types';
 import { ERA_THEMES } from '../../theme';
 import { itemLayout } from '../common';
-import type { BuiltItem, ItemBuildContext } from '../types';
+import type { ItemBuildContext } from '../types';
+import type { GateBuild } from './types';
 
 // A level dotted trail enters the opening and divides into two wave strands.
 // The plane only draws the filaments and their travelling highlights.
@@ -34,7 +35,7 @@ const flowFragment = /* glsl */ `
   }
 `;
 
-export function buildDoubleSlitGate(item: LevelItem, ctx: ItemBuildContext, col: number): BuiltItem {
+export function buildDoubleSlitGate(item: LevelItem, ctx: ItemBuildContext, col: number): GateBuild {
   const { cx, zPos } = itemLayout(item, ctx.era);
   const bottom = item.requireAperture ? item.y : 0;
   const radius = (item.requireAperture ? item.h : 6.2) / 2;
@@ -56,7 +57,6 @@ export function buildDoubleSlitGate(item: LevelItem, ctx: ItemBuildContext, col:
   const doorway = new THREE.Group();
   doorway.position.y = portal.y;
   doorway.rotation.y = portal.rotY;
-  doorway.userData.isDoorway = true;
   group.add(doorway);
 
   // Taper both ends of each rim to leave the approach and exit visibly open.
@@ -103,5 +103,5 @@ export function buildDoubleSlitGate(item: LevelItem, ctx: ItemBuildContext, col:
   const trail = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.7), flow);
   trail.position.set(0, portal.y, -0.25);
   group.add(trail);
-  return { mesh: group, portal, slitFlow: flow };
+  return { mesh: group, portal, doorways: [doorway], pedestalGlass: [], spins: [], slitFlow: flow };
 }

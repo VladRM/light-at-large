@@ -1,8 +1,10 @@
 import { CAMPAIGN } from '../chapters';
-import { Photon, PHOTON_TINT } from './Photon';
+import { Photon } from './Photon';
+import { ERA_RENDER } from './eraRender';
 import * as THREE from 'three';
+import { smooth01 } from './mathUtil';
 import { CathedralBloom } from './CathedralBloom';
-import type { HeroState } from '../core/types';
+import type { FrameContext } from './types';
 import { bakeMerged, placed, type GeomPiece } from './mergeStatic';
 
 const CORE_VERTEX = /* glsl */ `
@@ -22,10 +24,6 @@ uniform float uBass;
 uniform float uReveal;
 uniform float uAlign;
 uniform float uImplode;
-
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
 
 void main() {
   vec2 p = (vUv - 0.5) * 2.0;
@@ -119,11 +117,6 @@ const STREAK_BOUND_RADIUS = 60;
 
 const ERA_STREAK_COLORS = [0x44ff77, 0xffd24c, 0x38f2ff, 0xff6ea8, 0xc8a4ff];
 
-function smooth01(t: number): number {
-  const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
-  return c * c * (3 - 2 * c);
-}
-
 /**
  * Chapter VI Grand Finale Monument: a colossal 42-unit Nested-Era Cathedral looming at the Origin Aperture.
  * Five concentric 3D rings (1974 Phosphor Square, 1987 Gold PCB, 1998 Wireframe Octagon/Tesseract,
@@ -131,6 +124,24 @@ function smooth01(t: number): number {
  * surrounded by 96 era-colored light streaks. During the live 8.6s finale, the rings snap into flat harmonic
  * alignment, detonate outward, and then violently implode into a single blazing pinpoint!
  */
+/** Per-frame input of OriginCathedral.update beyond the FrameContext (one object filled in place, never retained). */
+export interface CathedralFrame {
+  /** Ch VIII's ending (beat 115 on) or the live finale. */
+  visible: boolean;
+  /** Motion clock (0 under reduced motion). */
+  time: number;
+  beat: number;
+  /** 0..1 harmonic alignment & shockwave boost (Stage 1). */
+  finaleAlign: number;
+  /** 0..1 violent Reverse Big Bang collapse into pinpoint (Stage 2). */
+  finaleImplode: number;
+  /** 0..1 momentary outward shockwave push right at alignment lock. */
+  finaleBlast: number;
+  /** Finale progress (0..1; 0 outside the finale). */
+  finale: number;
+  reduced: boolean;
+}
+
 export class OriginCathedral {
   public readonly group = new THREE.Group();
   private forms = CAMPAIGN.map(() => new Photon());
@@ -319,25 +330,16 @@ export class OriginCathedral {
     this.group.position.copy(this.basePos);
   }
 
-  /**
-   * Per-frame update during Ch VI approach (beat 115 onward) and the live Finale Sequence!
-   * @param finaleAlign 0..1 harmonic alignment & shockwave boost (Stage 1)
-   * @param finaleImplode 0..1 violent Reverse Big Bang collapse into pinpoint (Stage 2)
-   * @param finaleBlast 0..1 momentary outward shockwave push right at alignment lock
-   */
-  public update(
-    visible: boolean,
-    time: number,
-    beat: number,
-    bass: number,
-    finaleAlign = 0,
-    finaleImplode = 0,
-    finaleBlast = 0,
-    hero?: Readonly<HeroState>,
-    finale = 0,
-    reduced = false,
-    journey?: readonly number[]
-  ): void {
+  /** Out of Ch VIII's ending (and the epilogue): hidden. */
+  public hide(): void {
+    this.group.visible = false;
+  }
+
+  /** Per-frame update during Ch VI approach (beat 115 onward) and the live Finale Sequence! */
+  public update(f: FrameContext, c: Readonly<CathedralFrame>): void {
+    const { visible, time, beat, finaleAlign, finaleImplode, finaleBlast, finale, reduced } = c;
+    const { hero, journey } = f;
+    const bass = f.spectrum.bass;
     if (!visible) {
       this.group.visible = false;
       return;
@@ -351,13 +353,13 @@ export class OriginCathedral {
     }
     this.group.visible = true;
     // The distant window travels out of the sky into the physical exit plane.
-    const distance = Math.max(0, this.basePos.x - (hero?.x ?? this.basePos.x) - 6);
+    const distance = Math.max(0, this.basePos.x - hero.x - 6);
     this.group.position.set(
       this.basePos.x - 0.75 * distance,
       this.basePos.y + 0.095 * distance,
       this.basePos.z - 0.73 * distance
     );
-    if (hero) this.bloom.update(hero, time, beat, finale, reduced, journey);
+    this.bloom.update(hero, time, beat, finale, reduced, journey);
     // All eight incarnations retrace their orbits just before the glass bursts.
     const arrival = smooth01((beat - 130) / 4);
     const home = smooth01((finale - 0.065) / 0.109);
@@ -370,7 +372,7 @@ export class OriginCathedral {
       const radius = (reduced ? 5 : 8 - 3 * arrival) * (1 - home);
       form.position.set(radius * Math.cos(angle), radius * Math.sin(angle), 1.65);
       form.scale.setScalar(arrival * (1 - home) * 1.36);
-      form.update(era, reduced ? 0 : time, PHOTON_TINT[era], 0.55 + 0.45 * finaleAlign);
+      form.update(era, reduced ? 0 : time, ERA_RENDER[era].photonTint, 0.55 + 0.45 * finaleAlign);
     }
     const intact = 1 - smooth01((finale - 0.18) / 0.086);
 

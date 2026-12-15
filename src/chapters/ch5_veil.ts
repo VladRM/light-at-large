@@ -34,7 +34,9 @@ export const CH5_META: ChapterMeta = {
       isNew: true,
       legend: 'Hold the *Photon Frame* to freeze the Veil’s clock. Release to return to the beat.'
     }
-  ]
+  ],
+  secondaryAbility: 'chrono',
+  heroStyle: 'squash'
 };
 
 /**

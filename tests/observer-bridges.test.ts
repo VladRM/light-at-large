@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { compileChapter } from '../src/chapters';
-import { resetChapterRuntimeState } from '../src/chapters/ChapterBuilder';
-import { stepTo } from './sim-harness';
-import { PhysicsEngine, getItemY } from '../src/core/PhysicsEngine';
+import { getItemY } from '../src/core/PhysicsEngine';
 import { route } from '../scripts/routes/mind-at-large';
-import { RouteFeeder } from '../scripts/route-feeder';
-import { formatResult, runSim } from '../scripts/sim-core';
+import { formatResult, runSim, SimSession } from '../scripts/sim-core';
 
 const quiet = { verbose: false, log: () => {} };
 
@@ -42,30 +39,25 @@ describe('Chapter 6 Observer Bridges', () => {
   });
 
   it('restores a partial recording and preserves frozen bridge heights on a practice retry', () => {
-    const chapter = compileChapter(6);
-    const engine = new PhysicsEngine();
-    const feeder = new RouteFeeder(route, chapter.meta.bpm);
-    stepTo(45.5, chapter, engine, feeder);
-    const midFlight = engine.captureCheckpoint();
-    stepTo(55.8, chapter, engine, feeder);
-    const afterDetector = engine.captureCheckpoint();
+    const session = new SimSession(compileChapter(6), route);
+    const { chapter, engine } = session;
+    session.stepTo(45.5);
+    const midFlight = session.checkpoint();
+    session.stepTo(55.8);
+    const afterDetector = session.checkpoint();
     const bridges = chapter.items.filter((item) => item.observerBridge !== undefined);
     const topHeights = () => bridges.map((item) => getItemY(item, engine.musicTime, engine.hero.observerTrace) + item.h);
     const frozenHeights = topHeights();
     expect(afterDetector.observerTrace?.observedAt).toBeGreaterThan(0);
     expect(midFlight.observerTrace?.heights.length).toBeLessThan(afterDetector.observerTrace!.heights.length);
 
-    resetChapterRuntimeState(chapter, midFlight);
-    engine.reset(false, midFlight);
-    feeder.seek(engine.musicTime);
-    stepTo(55.8, chapter, engine, feeder);
+    session.restore(midFlight);
+    session.stepTo(55.8);
     expect(engine.hero.observerTrace).toEqual(afterDetector.observerTrace);
     expect(topHeights()).toEqual(frozenHeights);
 
-    resetChapterRuntimeState(chapter, afterDetector);
-    engine.reset(false, afterDetector);
-    feeder.seek(engine.musicTime);
-    stepTo(67, chapter, engine, feeder);
+    session.restore(afterDetector);
+    session.stepTo(67);
     expect(engine.hero.alive).toBe(true);
     expect(topHeights()).toEqual(frozenHeights);
 
@@ -97,23 +89,20 @@ describe('Chapter 6 phase flight and cathedral', () => {
   });
 
   it.each([104.2, 123.24])('replays the same cathedral after a midair checkpoint at %s', beat => {
-    const chapter = compileChapter(6);
-    const engine = new PhysicsEngine();
-    const feeder = new RouteFeeder(route, chapter.meta.bpm);
-    stepTo(beat, chapter, engine, feeder);
-    const checkpoint = engine.captureCheckpoint(chapter);
+    const session = new SimSession(compileChapter(6), route);
+    const { chapter, engine } = session;
+    session.stepTo(beat);
+    const checkpoint = session.checkpoint();
     expect(checkpoint.grounded).toBe(false);
-    stepTo(136, chapter, engine, feeder);
+    session.stepTo(136);
     const path = engine.hero.flightPath.slice();
     expect(engine.hero.finished).toBe(true);
     expect(path.length).toBeGreaterThan(530);
-    resetChapterRuntimeState(chapter, checkpoint);
-    engine.reset(false, checkpoint);
-    feeder.seek(engine.musicTime);
-    expect(chapter.items.filter(item => item.collected)).toHaveLength(checkpoint.qualiaCollected!);
+    session.restore(checkpoint);
+    expect(chapter.items.filter(item => item.collected)).toHaveLength(checkpoint.qualiaCollected);
     expect(chapter.items.filter(item => item.kind === 'relay' && item.triggered))
-      .toHaveLength(1 + checkpoint.chapterRelays!);
-    stepTo(136, chapter, engine, feeder);
+      .toHaveLength(1 + checkpoint.chapterRelays);
+    session.stepTo(136);
     expect(engine.hero.finished).toBe(true);
     expect(engine.hero.qualiaCollected).toBe(3);
     expect(engine.hero.chapterRelays).toBe(2);

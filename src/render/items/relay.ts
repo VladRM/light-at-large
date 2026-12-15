@@ -1,9 +1,18 @@
 import * as THREE from 'three';
 import type { LevelItem } from '../../core/types';
 import { itemLayout } from './common';
-import type { BuiltItem, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from './types';
+import type { BuiltItemWith, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from './types';
 
-function buildRelay(item: LevelItem & { kind: 'relay' }, ctx: ItemBuildContext): BuiltItem {
+interface RelayParts {
+  /** Ch VI reality-coded relays: the active target and its hollow dormant outline (shown while phased out). */
+  active?: THREE.Group;
+  dormant?: THREE.Group;
+  /** Tumbling inner gimbals and spinning, throbbing cores of the active target. */
+  gimbals: THREE.Object3D[];
+  cores: THREE.Object3D[];
+}
+
+function buildRelay(item: LevelItem & { kind: 'relay' }, ctx: ItemBuildContext): BuiltItemWith<RelayParts> {
   const { cx, cy, zPos } = itemLayout(item, ctx.era);
   const { era } = ctx;
   // Visual Clarity Rule: Always HOLLOW pulsing Electric-Cyan / Magenta / Emerald target — unmistakable from solid Gold Qualia!
@@ -24,6 +33,7 @@ function buildRelay(item: LevelItem & { kind: 'relay' }, ctx: ItemBuildContext):
               : 0x38f2ff;
   const ringMat = new THREE.MeshBasicMaterial({ color: col });
   const innerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 });
+  const parts: RelayParts = { gimbals: [], cores: [] };
 
   if (era === 1) {
     grp.add(
@@ -46,7 +56,7 @@ function buildRelay(item: LevelItem & { kind: 'relay' }, ctx: ItemBuildContext):
     // Ch III (1998 3D Engine): Dual Counter-Rotating 3D Axis Vector Gimbal
     const outer = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.065, 6, 8), ringMat);
     const gimbal = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.045, 6, 8), innerMat);
-    gimbal.userData.isGimbal = true;
+    parts.gimbals.push(gimbal);
     grp.add(outer, gimbal);
     for (let a = 0; a < 4; a++) {
       const ang = (a * Math.PI) / 2 + Math.PI / 4;
@@ -72,7 +82,7 @@ function buildRelay(item: LevelItem & { kind: 'relay' }, ctx: ItemBuildContext):
     const outer = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.055, 10, 28), ringMat);
     const orbit = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.038, 8, 24), innerMat);
     orbit.rotation.x = 0.85;
-    orbit.userData.isGimbal = true;
+    parts.gimbals.push(orbit);
     grp.add(outer, orbit);
   } else {
     // Ch VI (∞ Mind at Large): Reality-Coded Quantum Relays with unmistakable Active vs. Dormant Ghost states!
@@ -95,10 +105,10 @@ function buildRelay(item: LevelItem & { kind: 'relay' }, ctx: ItemBuildContext):
       const sqOuter = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.062, 6, 4), ringMat);
       sqOuter.rotation.z = Math.PI / 4;
       const sqGimbal = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.042, 6, 4), innerMat);
-      sqGimbal.userData.isGimbal = true;
+      parts.gimbals.push(sqGimbal);
       const core = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), coreMat);
       core.rotation.z = Math.PI / 4;
-      core.userData.isCore = true;
+      parts.cores.push(core);
       const aura = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.72, 4), auraMat);
       aura.rotation.z = Math.PI / 4;
       activeGrp.add(sqOuter, sqGimbal, core, aura);
@@ -138,9 +148,9 @@ function buildRelay(item: LevelItem & { kind: 'relay' }, ctx: ItemBuildContext):
       const circle = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 10, 32), ringMat);
       const orbit = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.04, 8, 24), innerMat);
       orbit.rotation.x = 0.85;
-      orbit.userData.isGimbal = true;
+      parts.gimbals.push(orbit);
       const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.19, 0), coreMat);
-      core.userData.isCore = true;
+      parts.cores.push(core);
       const aura = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.76, 28), auraMat);
       activeGrp.add(circle, orbit, core, aura);
       // 4 orbiting starlight diamond nodes
@@ -172,32 +182,32 @@ function buildRelay(item: LevelItem & { kind: 'relay' }, ctx: ItemBuildContext):
       const circle = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.055, 10, 28), ringMat);
       const sq = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.045, 6, 4), innerMat);
       sq.rotation.z = Math.PI / 4;
-      sq.userData.isGimbal = true;
+      parts.gimbals.push(sq);
       const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), coreMat);
-      core.userData.isCore = true;
+      parts.cores.push(core);
       activeGrp.add(circle, sq, core);
     }
 
     dormantGrp.visible = false;
     grp.add(activeGrp, dormantGrp);
-    grp.userData.activeGrp = activeGrp;
-    grp.userData.dormantGrp = dormantGrp;
+    parts.active = activeGrp;
+    parts.dormant = dormantGrp;
   }
 
   grp.position.set(cx, cy, zPos);
-  return { mesh: grp };
+  return { mesh: grp, parts };
 }
 
-function updateRelay(v: ItemVisual, f: ItemFrameContext): void {
+function updateRelay(v: ItemVisual<RelayParts>, f: ItemFrameContext): void {
   const it = v.item;
   const { time } = f;
-  const ud = v.mesh.userData as { activeGrp?: THREE.Group; dormantGrp?: THREE.Group };
+  const parts = v.parts;
   const hasMask = it.realityMask === 'retro' || it.realityMask === 'cosmic';
   const isSolid = !hasMask || it.realityMask === f.hero.quantumPhase;
 
-  if (ud.activeGrp && ud.dormantGrp) {
-    ud.activeGrp.visible = isSolid;
-    ud.dormantGrp.visible = !isSolid;
+  if (parts.active && parts.dormant) {
+    parts.active.visible = isSolid;
+    parts.dormant.visible = !isSolid;
   }
 
   if (it.triggered) {
@@ -208,15 +218,15 @@ function updateRelay(v: ItemVisual, f: ItemFrameContext): void {
   if (isSolid) {
     v.mesh.rotation.z = time * 2.6;
     v.mesh.scale.setScalar(1.0 + f.bass * 0.22);
-    const animRoot = ud.activeGrp ?? v.mesh;
-    for (const child of animRoot.children) {
-      if (child.userData.isGimbal) {
-        child.rotation.x = time * 3.4 + it.id;
-        child.rotation.y = time * 2.4;
-      } else if (child.userData.isCore) {
-        child.rotation.y = time * 4.2;
-        child.scale.setScalar(0.92 + Math.sin(time * 9.0 + it.id) * 0.16);
-      }
+    for (let i = 0; i < parts.gimbals.length; i++) {
+      const g = parts.gimbals[i];
+      g.rotation.x = time * 3.4 + it.id;
+      g.rotation.y = time * 2.4;
+    }
+    for (let i = 0; i < parts.cores.length; i++) {
+      const c = parts.cores[i];
+      c.rotation.y = time * 4.2;
+      c.scale.setScalar(0.92 + Math.sin(time * 9.0 + it.id) * 0.16);
     }
   } else {
     // Phased-out dormant relay: shrunk hollow dashed outline drifting slowly (zero bass pulse!)
@@ -225,4 +235,4 @@ function updateRelay(v: ItemVisual, f: ItemFrameContext): void {
   }
 }
 
-export const relay: ItemVisualModule<'relay'> = { build: buildRelay, update: updateRelay };
+export const relay: ItemVisualModule<'relay', RelayParts> = { build: buildRelay, update: updateRelay };

@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { lightIsSolid, lightSurface, traceHeight, TRACE_RATE } from '../../core/persistence';
 import type { LevelItem } from '../../core/types';
-import type { FrameContext } from '../types';
+import { smoothstep } from '../mathUtil';
+import { LIGHT_BRIDGE_TINT } from './eraParams';
 import type { ItemVisualModule } from './types';
 
 const segments = 144;
 
-function filament() {
+/** A light filament strip (also The Palimpsest's recording trail, `trail` = true). Geometry in world units. */
+export function filament() {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, segments, 1), new THREE.ShaderMaterial({
     uniforms: {
       tint: { value: new THREE.Color() }, t: { value: 0 }, lengthX: { value: 1 },
@@ -45,7 +47,8 @@ function filament() {
   return mesh;
 }
 
-function shape(mesh: ReturnType<typeof filament>, start: number, length: number, height: (u: number) => number) {
+/** Reshapes the strip over [start, start + length] along `height(u)`, u in 0..1 (no allocation). */
+export function shape(mesh: ReturnType<typeof filament>, start: number, length: number, height: (u: number) => number) {
   const pos = mesh.geometry.attributes.position;
   mesh.material.uniforms.lengthX.value = length;
   for (let i = 0; i <= segments; i++) {
@@ -58,8 +61,13 @@ function shape(mesh: ReturnType<typeof filament>, start: number, length: number,
   pos.needsUpdate = true;
 }
 
-interface ShapeKey { carry: number; path: readonly number[]; pathLength: number; x: number; w: number }
-const lastShape = new WeakMap<THREE.Object3D, ShapeKey>();
+/** The inputs the strip was last shaped with (`path` null = never shaped); updated in place, never reallocated. */
+interface ShapeKey { carry: number; path: readonly number[] | null; pathLength: number; x: number; w: number }
+
+interface LightBridgeParts {
+  filament: ReturnType<typeof filament>;
+  lastShape: ShapeKey;
+}
 
 // Inputs of bridgeHeight, set before each shape() call so no closure is allocated per frame.
 let heightItem: LevelItem;
@@ -71,12 +79,13 @@ function bridgeHeight(u: number) {
     lightSurface(heightItem, heightPath, u), heightCarry);
 }
 
-export const lightBridge: ItemVisualModule<'light_bridge'> = {
+export const lightBridge: ItemVisualModule<'light_bridge', LightBridgeParts> = {
   build(_item, ctx) {
     const mesh = filament();
-    mesh.material.uniforms.tint.value.setHex(ctx.era === 1 ? 0x7aff97 : ctx.era === 6 || ctx.era === 7 ? 0xffcf78 : 0x69fff2);
+    mesh.material.uniforms.tint.value.setHex(LIGHT_BRIDGE_TINT[ctx.era]);
     mesh.position.z = -0.02;
-    return { mesh, field: mesh.material };
+    const lastShape: ShapeKey = { carry: 0, path: null, pathLength: 0, x: 0, w: 0 };
+    return { mesh, field: mesh.material, parts: { filament: mesh, lastShape } };
   },
   update(v, f) {
     const { item, field, mesh } = v;
@@ -87,15 +96,19 @@ export const lightBridge: ItemVisualModule<'light_bridge'> = {
       item.x + item.w > f.hero.x - 30 && item.x < f.hero.x + 60;
     if (!mesh.visible) return;
     const u = field!.uniforms;
-    const carry = f.reducedMotion || span.end + 6 < item.x / (f.baseSpeed * f.secPerBeat) ? 1 : THREE.MathUtils.smoothstep(beat, span.end, span.end + (span.end - span.start >= 8 ? 1.65 : 0.47));
+    const carry = f.reducedMotion || span.end + 6 < item.x / (f.baseSpeed * f.secPerBeat) ? 1 : smoothstep(span.end, span.end + (span.end - span.start >= 8 ? 1.65 : 0.47), beat);
     u.t.value = f.reducedMotion ? 0 : f.musicTime;
     u.solid.value = lightIsSolid(item, f.hero) ? 1 : 0;
     u.ignite.value = f.reducedMotion ? 0 : Math.max(0, 1 - Math.abs(beat - span.end - (span.end - span.start >= 8 ? 1.65 : 0.47)) * 3);
     // The strip only changes while it is still flying in (carry < 1) or while the recorded path grows/changes.
-    const last = lastShape.get(mesh);
-    if (last && last.carry === carry && last.path === path && last.pathLength === path.length &&
+    const last = v.parts.lastShape;
+    if (last.path !== null && last.carry === carry && last.path === path && last.pathLength === path.length &&
       last.x === item.x && last.w === item.w) return;
-    lastShape.set(mesh, { carry, path, pathLength: path.length, x: item.x, w: item.w });
+    last.carry = carry;
+    last.path = path;
+    last.pathLength = path.length;
+    last.x = item.x;
+    last.w = item.w;
     const stride = f.baseSpeed * f.secPerBeat;
     const x0 = span.start * stride + 0.5;
     const length = (span.end - span.start) * stride;
@@ -103,31 +116,6 @@ export const lightBridge: ItemVisualModule<'light_bridge'> = {
     heightItem = item;
     heightPath = path;
     heightCarry = carry;
-    shape(mesh as ReturnType<typeof filament>, mix(x0, item.x, carry), mix(length, item.w, carry), bridgeHeight);
+    shape(v.parts.filament, mix(x0, item.x, carry), mix(length, item.w, carry), bridgeHeight);
   }
 };
-
-export class PhosphorTrail {
-  readonly mesh = filament();
-
-  constructor() {
-    this.mesh.visible = false;
-    this.mesh.material.uniforms.trail.value = true;
-    this.mesh.material.uniforms.tint.value.setHex(0x54f999);
-    this.mesh.position.z = -0.1;
-  }
-
-  update(f: Pick<FrameContext, 'hero' | 'chapter' | 'musicTime'>) {
-    const { hero, chapter } = f;
-    // The Palimpsest's recorded line (it becomes the light bridges). Chapter I's hero trail is the phosphor afterglow
-    // drawn by HeroVisual (PhosphorAfterglow) instead.
-    this.mesh.visible = chapter.meta.id === 7 && hero.releasedPages < 3 && hero.alive && !hero.finished;
-    if (!this.mesh.visible) return;
-    const beat = f.musicTime * chapter.meta.bpm / 60;
-    this.mesh.material.uniforms.tint.value.setHex(0xffcd6c);
-    const path = hero.lightTrace;
-    const duration = Math.min(beat, 8);
-    const length = duration * chapter.meta.baseSpeed * 60 / chapter.meta.bpm * hero.speedMultiplier;
-    shape(this.mesh, hero.x + 0.5 - length, length, u => 0.5 + traceHeight(path, beat - duration * (1 - u)));
-  }
-}

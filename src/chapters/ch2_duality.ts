@@ -34,7 +34,9 @@ export const CH2_META: ChapterMeta = {
       isNew: true,
       legend: 'As a *Wave*, hold to rise and release to fall.'
     }
-  ]
+  ],
+  secondaryAbility: 'none',
+  heroStyle: 'squash'
 };
 
 export function buildChapter2(): CompiledChapter {

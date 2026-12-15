@@ -1,40 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { compileChapter } from '../src/chapters';
-import { resetChapterRuntimeState } from '../src/chapters/ChapterBuilder';
-import { PhysicsEngine } from '../src/core/PhysicsEngine';
-import { PhosphorTrail } from '../src/render/items/lightBridge';
-import { RouteFeeder } from '../scripts/route-feeder';
+import { PhosphorTrail } from '../src/render/Palimpsest';
 import { runSim } from '../scripts/sim-core';
-import { ROUTES, EXPECTED_QUALIA, stepTo } from './sim-harness';
+import { ROUTES, EXPECTED_QUALIA, routeSession } from './sim-harness';
 
 const quiet = { verbose: false, log: () => {} };
 
 describe('Persistence of Light', () => {
   it('records the CRT jump in Chapter I without drawing the line trail (the hero leaves a phosphor afterglow)', () => {
-    const chapter = compileChapter(1);
-    const engine = new PhysicsEngine();
-    const feeder = new RouteFeeder(ROUTES[1], chapter.meta.bpm);
-    const trail = new PhosphorTrail();
+    const session = routeSession(1);
+    const { chapter, engine } = session;
+    // The line trail (PhosphorTrail) is part of The Palimpsest's visuals, built only for that chapter.
+    expect(chapter.meta.id).not.toBe(7);
     expect(chapter.features.persistence).toBe(false);
     for (const beat of [3.7, 4.3]) {
-      stepTo(beat, chapter, engine, feeder);
-      const { hero, musicTime } = engine;
-      trail.update({ hero, chapter, musicTime });
+      session.stepTo(beat);
+      const { hero } = engine;
       expect(hero.y).toBeGreaterThan(1);
       // Still recorded: the CRT scope trace (PostPipeline) draws it.
       expect(hero.lightTrace.some(height => height > 1)).toBe(true);
-      expect(trail.mesh.visible).toBe(false);
     }
   });
 
   it('draws the Palimpsest recording line up to the live photon', () => {
-    const chapter = compileChapter(7);
-    const engine = new PhysicsEngine();
-    const feeder = new RouteFeeder(ROUTES[7], chapter.meta.bpm);
+    const session = routeSession(7);
+    const { chapter, engine } = session;
     const trail = new PhosphorTrail();
     const positions = trail.mesh.geometry.attributes.position;
     const tip = positions.count / 2 - 1;
-    stepTo(10, chapter, engine, feeder);
+    session.stepTo(10);
     const { hero, musicTime } = engine;
     trail.update({ hero, chapter, musicTime });
     expect(trail.mesh.visible).toBe(true);
@@ -43,19 +37,16 @@ describe('Persistence of Light', () => {
 
   it.each([[1, 4], [1, 16.75], [1, 31.7], [5, 54.4], [6, 126.9], [0, 39.5], [7, 44], [7, 105.5], [7, 118]] as const)(
     'restores the recorded path and contacts in chapter %i at beat %s', (n, beat) => {
-      const chapter = compileChapter(n);
-      const engine = new PhysicsEngine();
-      const feeder = new RouteFeeder(ROUTES[n], chapter.meta.bpm);
-      stepTo(beat, chapter, engine, feeder);
-      const checkpoint = engine.captureCheckpoint(chapter);
+      const session = routeSession(n);
+      const { chapter, engine } = session;
+      session.stepTo(beat);
+      const checkpoint = session.checkpoint();
       if (n === 5) expect(checkpoint.chronoActive).toBe(true);
-      stepTo(chapter.totalBeats, chapter, engine, feeder);
+      session.stepTo(chapter.totalBeats);
       const first = engine.hero.lightTrace.slice();
-      expect(checkpoint.lightTrace!.length).toBeLessThan(first.length);
-      resetChapterRuntimeState(chapter, checkpoint);
-      engine.reset(false, checkpoint);
-      feeder.seek(engine.musicTime);
-      stepTo(chapter.totalBeats, chapter, engine, feeder);
+      expect(checkpoint.lightTrace.length).toBeLessThan(first.length);
+      session.restore(checkpoint);
+      session.stepTo(chapter.totalBeats);
       expect(engine.hero.finished).toBe(true);
       expect(engine.hero.qualiaCollected).toBe(EXPECTED_QUALIA[n]);
       expect(engine.hero.lightTrace).toEqual(first);

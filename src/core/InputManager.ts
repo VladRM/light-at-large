@@ -10,19 +10,30 @@ export interface FrameInput {
   menuPressed: boolean;
 }
 
+/** A FrameInput with every flag false (fresh object each call). */
+export function emptyFrameInput(): FrameInput {
+  return {
+    primaryHeld: false,
+    primaryPressed: false,
+    secondaryHeld: false,
+    secondaryPressed: false,
+    dropCheckpointPressed: false,
+    removeCheckpointPressed: false,
+    togglePracticePressed: false,
+    restartPressed: false,
+    menuPressed: false
+  };
+}
+
 /** Keys whose default action (page scroll) the game suppresses. */
 const SCROLL_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown']);
 
-const GAME_KEYS = new Set([
-  'Space',
-  'Enter',
-  'ArrowUp',
-  'ArrowDown',
-  'KeyW',
-  'KeyS',
-  'KeyE',
-  'ShiftLeft',
-  'ShiftRight',
+const PRIMARY_KEYS: ReadonlySet<string> = new Set(['Space', 'ArrowUp', 'KeyW', 'Enter']);
+const SECONDARY_KEYS: ReadonlySet<string> = new Set(['ShiftLeft', 'ShiftRight', 'KeyE', 'KeyS', 'ArrowDown']);
+
+const GAME_KEYS: ReadonlySet<string> = new Set([
+  ...PRIMARY_KEYS,
+  ...SECONDARY_KEYS,
   'KeyC',
   'KeyX',
   'KeyP',
@@ -74,22 +85,13 @@ export class InputManager {
   }
 
   private hasPrimaryKey(): boolean {
-    return (
-      this.keys.has('Space') ||
-      this.keys.has('ArrowUp') ||
-      this.keys.has('KeyW') ||
-      this.keys.has('Enter')
-    );
+    for (const k of PRIMARY_KEYS) if (this.keys.has(k)) return true;
+    return false;
   }
 
   private hasSecondaryKey(): boolean {
-    return (
-      this.keys.has('ShiftLeft') ||
-      this.keys.has('ShiftRight') ||
-      this.keys.has('KeyE') ||
-      this.keys.has('KeyS') ||
-      this.keys.has('ArrowDown')
-    );
+    for (const k of SECONDARY_KEYS) if (this.keys.has(k)) return true;
+    return false;
   }
 
   private syncHeld(): void {
@@ -119,16 +121,10 @@ export class InputManager {
     const repeat = this.keys.has(code);
     this.keys.add(code);
 
-    if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW' || code === 'Enter') {
+    if (PRIMARY_KEYS.has(code)) {
       this.syncHeld();
       if (!repeat) this.primaryPressed = true;
-    } else if (
-      code === 'ShiftLeft' ||
-      code === 'ShiftRight' ||
-      code === 'KeyE' ||
-      code === 'KeyS' ||
-      code === 'ArrowDown'
-    ) {
+    } else if (SECONDARY_KEYS.has(code)) {
       this.syncHeld();
       if (!repeat) this.secondaryPressed = true;
     } else if (code === 'KeyC') {

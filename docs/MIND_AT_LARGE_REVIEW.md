@@ -20,4 +20,4 @@ Times below are music beats from the reference run at 144 BPM. One beat lasts ab
 
 ## Verification
 
-Run `npm run sim -- 6` for the reference route with all three Qualia. The Chapter VI tests cover alternate bridge heights, all eight extreme layouts, early or late shifts at the blades, tunnel and core, and practice retries during recording, freefall and the relay chain.
+Run `npm run sim -- 6` for the reference route with all three Qualia. The Chapter VIII tests cover alternate bridge heights, all eight extreme layouts, early or late shifts at the blades, tunnel and core, and practice retries during recording, freefall and the relay chain.

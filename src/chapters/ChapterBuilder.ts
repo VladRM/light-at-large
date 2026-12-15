@@ -1,17 +1,19 @@
 import { BeatClock } from '../core/BeatClock';
 import { CEILING_Y, WORLD_TOP_Y } from '../core/constants';
-import { assertNever } from '../core/util';
 import type {
   BusLayer,
   ChapterFeatures,
   ChapterMeta,
+  ChapterSimHooks,
   CheckpointState,
   CompiledChapter,
   CorridorLane,
   GateKind,
   ItemKind,
   LevelItem,
+  LightBridgeItem,
   MirrorSide,
+  OrbitalBridgeItem,
   PhaseSummary,
   RealityPhase,
   StoryTransmission,
@@ -100,11 +102,12 @@ export class ChapterBuilder {
     { gain = 1, lift = 0, base = 0, freeze = false, reverse = false, blendFrom }: {
       gain?: number; lift?: number; base?: number; freeze?: boolean; reverse?: boolean; blendFrom?: number;
     } = {}): void {
-    this.items.push({
+    const item: LightBridgeItem = {
       id: this.nextId++, phaseId: this.currentPhaseId, kind: 'light_bridge',
       x: this.bx(start), w: this.bx(end - start), y: base, h: 0.1,
       recording: { start: from, end: to, gain, lift, freeze, reverse, blendFrom }
-    });
+    };
+    this.items.push(item);
   }
 
   public phaseBlade(beat: number, phase: 'retro' | 'cosmic', dir: 'up' | 'down', reach = 6.8): void {
@@ -584,7 +587,7 @@ export class ChapterBuilder {
     w = 3.8,
     opts: { ampY?: number; ampX?: number; periodBeats?: number; phaseBeats?: number; h?: number } = {}
   ): this {
-    this.items.push({
+    const item: OrbitalBridgeItem = {
       id: this.nextId++,
       phaseId: this.currentPhaseId,
       kind: 'orbital_bridge',
@@ -598,7 +601,8 @@ export class ChapterBuilder {
       veilPhaseBeats: opts.phaseBeats ?? 0,
       busLayer: 'both',
       realityMask: 'any'
-    });
+    };
+    this.items.push(item);
     return this;
   }
 
@@ -623,10 +627,15 @@ export class ChapterBuilder {
     return this;
   }
 
+  /**
+   * Places the exit aperture and freezes the chapter. `hasVeil` turns on the dissolving Veil membranes
+   * (`features.veil`); `hooks` attaches chapter-specific simulation rules (score, overclock relay count).
+   */
   public compile(
     totalBeats: number,
     hasVeil = false,
-    apertureOpts?: { y?: number; h?: number; requireAperture?: boolean }
+    apertureOpts?: { y?: number; h?: number; requireAperture?: boolean },
+    hooks: ChapterSimHooks = {}
   ): CompiledChapter {
     this.gate(
       totalBeats,
@@ -640,8 +649,9 @@ export class ChapterBuilder {
       lengthX: this.bx(totalBeats),
       totalBeats,
       totalQualia: this.totalQualia,
-      hasVeil,
       features: deriveChapterFeatures(this.meta, this.items, hasVeil),
+      ...hooks,
+      observerTrace: this.items.some((i) => i.observerBridge !== undefined),
       phases: this.phases,
       transmissions: this.transmissions,
       hints: this.hints,
@@ -705,68 +715,27 @@ export function deriveChapterFeatures(
       hasKind('orbital_bridge') ||
       hasKind('surrender_wall') ||
       hasKind('event_horizon'),
-    chrono: meta.id === 5,
+    chrono: meta.secondaryAbility === 'chrono',
     quantumPhase:
-      meta.id === 6 ||
+      meta.secondaryAbility === 'phaseShift' ||
       hasGate('rift_auto') ||
       items.some((i) => i.realityMask === 'retro' || i.realityMask === 'cosmic')
   };
 }
 
 /**
- * One-shot items: consumed (`triggered`) the first time the hero passes or uses them. When resuming
- * from a checkpoint, the ones behind it are marked consumed so they cannot fire again.
- */
-export function isOneShotItemKind(kind: ItemKind): boolean {
-  switch (kind) {
-    case 'gate':
-    case 'relay':
-    case 'capacitor':
-    case 'twin_cue':
-    case 'light_bridge': // only the contact chime is consumed
-    case 'surrender_wall':
-    case 'event_horizon':
-      return true;
-    case 'phase_blade':
-    case 'phase_tunnel':
-    case 'gravity_eye':
-    case 'gravity_well':
-    case 'substrate':
-    case 'hazard':
-    case 'qualia':
-    case 'corridor_obstacle':
-    case 'iris_gate':
-    case 'veil_beam':
-    case 'veil_pillar':
-    case 'veil_shutter':
-    case 'clock_beam':
-    case 'orbital_bridge':
-      return false;
-    default:
-      return assertNever(kind, 'isOneShotItemKind');
-  }
-}
-
-/** Per-item one-shot test: one-shot kinds, plus iris gates that carry a pass gate (`gateKind`). */
-export function isOneShotItem(item: Pick<LevelItem, 'kind' | 'gateKind'>): boolean {
-  return isOneShotItemKind(item.kind) || (item.kind === 'iris_gate' && item.gateKind !== undefined);
-}
-
-/** How far behind a checkpoint's x a one-shot item must lie to count as already consumed. */
-export const CHECKPOINT_CONSUMED_MARGIN = 0.5;
-
-/**
  * Single source of truth for per-attempt item runtime state (`triggered`, `collected`).
- * New runs clear all flags. Practice restores exact item state, including relays
- * activated just ahead of the hero. Older checkpoints only have a position.
+ * New runs clear all flags; a checkpoint restores the exact item state it captured (including relays
+ * activated just ahead of the hero).
  */
 export function resetChapterRuntimeState(
   chapter: CompiledChapter,
-  checkpoint?: Pick<CheckpointState, 'x' | 'collectedIds' | 'triggeredIds'>
+  checkpoint?: Pick<CheckpointState, 'collectedIds' | 'triggeredIds'>
 ): void {
+  const collected = new Set(checkpoint?.collectedIds);
+  const triggered = new Set(checkpoint?.triggeredIds);
   for (const item of chapter.items) {
-    item.collected = checkpoint?.collectedIds?.includes(item.id) ?? false;
-    item.triggered = checkpoint?.triggeredIds?.includes(item.id) ??
-      (!!checkpoint && item.x < checkpoint.x - CHECKPOINT_CONSUMED_MARGIN && isOneShotItem(item));
+    item.collected = collected.has(item.id);
+    item.triggered = triggered.has(item.id);
   }
 }

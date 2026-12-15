@@ -41,13 +41,18 @@ function disposeMaterial(mat: THREE.Material, keep: ReadonlySet<object> | undefi
 }
 
 /**
- * Frees the GPU resources (geometries, every material of array materials, and their textures) of `root` and its
- * descendants. Resources flagged with `markShared` or listed in `keep` are left alone. The objects themselves
- * are not detached from their parent.
+ * Frees the GPU resources (geometries, every material of array materials, and their textures, plus the
+ * instance-matrix / instance-colour buffers of instanced meshes) of `root` and its descendants. Resources flagged
+ * with `markShared` or listed in `keep` (an instanced mesh itself may be listed too) are left alone. The objects
+ * themselves are not detached from their parent.
  */
 export function disposeObject3D(root: THREE.Object3D, keep?: ReadonlySet<object>): void {
   const seen = new Set<object>();
   root.traverse((o) => {
+    // InstancedMesh.dispose() makes the renderer drop its instance attribute buffers (not freed with the geometry).
+    if ((o as THREE.InstancedMesh).isInstancedMesh && !(keep !== undefined && keep.has(o))) {
+      (o as THREE.InstancedMesh).dispose();
+    }
     const mesh = o as THREE.Mesh;
     const geom = mesh.geometry as THREE.BufferGeometry | undefined;
     if (geom && geom.isBufferGeometry && !seen.has(geom)) {

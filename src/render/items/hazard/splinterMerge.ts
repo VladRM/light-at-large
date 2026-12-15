@@ -48,9 +48,13 @@ if (splinterOn > 0.5 && uSplinterCrackle > 0.0) {
 }
 `;
 
+/** A shard's pivot group: its rest turn about Z and its jolt seed. */
+export interface ShardPivot {
+  baseRot: number;
+  seed: number;
+}
+
 function patchMaterial(mat: THREE.Material, u: SplinterUniforms): void {
-  if (mat.userData.splinterPatched) return;
-  mat.userData.splinterPatched = true;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uSplinterCrackle = u.uSplinterCrackle;
     shader.uniforms.uSplinterPhase = u.uSplinterPhase;
@@ -108,11 +112,11 @@ function bakePiece(p: Piece, lines: boolean): THREE.BufferGeometry {
 /**
  * Collapses a built caustic knot (pivot Groups of glow / rim / body / edges / crackGlow / crackMesh per shard,
  * plus chunk / hull / link pieces) into one Mesh / LineSegments per material, baked at the rest pose (so it is
- * pixel-identical at rest and frustum culling sees the real shape). Shard pivots (userData.splinterShard with
- * baseRot / seed) become per-vertex attributes and the materials get the vertex jolt above. Returns the
- * uniforms driving the jolt. The per-piece geometries are disposed.
+ * pixel-identical at rest and frustum culling sees the real shape). Shard pivots (the children listed in
+ * `shards`, with their baseRot / seed) become per-vertex attributes and the materials get the vertex jolt above.
+ * Returns the uniforms driving the jolt. The per-piece geometries are disposed.
  */
-export function mergeSplinterKnot(grp: THREE.Group): SplinterUniforms {
+export function mergeSplinterKnot(grp: THREE.Group, shards: ReadonlyMap<THREE.Object3D, ShardPivot>): SplinterUniforms {
   const uniforms: SplinterUniforms = { uSplinterCrackle: { value: 0 }, uSplinterPhase: { value: 0 } };
   const batches: Batch[] = [];
   const sources = new Set<THREE.BufferGeometry>();
@@ -133,13 +137,13 @@ export function mergeSplinterKnot(grp: THREE.Group): SplinterUniforms {
 
   for (const child of grp.children) {
     child.updateMatrix();
-    const sd = child.userData as { splinterShard?: boolean; baseRot?: number; seed?: number };
-    if (sd.splinterShard) {
+    const sd = shards.get(child);
+    if (sd) {
       const shard = {
         px: child.position.x,
         py: child.position.y,
-        baseRot: sd.baseRot ?? 0,
-        seedPhase: wrapAngle((sd.seed ?? 0) * 91.7)
+        baseRot: sd.baseRot,
+        seedPhase: wrapAngle(sd.seed * 91.7)
       };
       for (const part of child.children) {
         part.updateMatrix();
@@ -151,6 +155,8 @@ export function mergeSplinterKnot(grp: THREE.Group): SplinterUniforms {
   }
 
   const merged: THREE.Object3D[] = [];
+  // A material is patched once even if it ended up in two batches (mesh and line pieces).
+  const patched = new Set<THREE.Material>();
   for (const b of batches) {
     const parts = b.pieces.map((p) => bakePiece(p, b.lines));
     const geom = mergeGeometries(parts, false);
@@ -160,7 +166,10 @@ export function mergeSplinterKnot(grp: THREE.Group): SplinterUniforms {
     geom.computeBoundingSphere();
     // Head-room for the on-beat jolt (<= ~0.1 rad about each pivot, <= 12% stretch) so culling never clips it.
     if (geom.boundingSphere) geom.boundingSphere.radius += 0.15;
-    patchMaterial(b.material, uniforms);
+    if (!patched.has(b.material)) {
+      patched.add(b.material);
+      patchMaterial(b.material, uniforms);
+    }
     merged.push(b.lines ? new THREE.LineSegments(geom, b.material) : new THREE.Mesh(geom, b.material));
   }
 

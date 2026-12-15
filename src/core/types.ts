@@ -29,6 +29,20 @@ export interface StoryTransmission {
   text: string;
 }
 
+/**
+ * What the secondary input (SHIFT / right-click) does in a chapter. Physics enables the matching ability from
+ * this, never from the chapter id: 'chrono' = hold to freeze the Veil clock (Photon Frame), 'phaseShift' = tap to
+ * flip the quantum phase, 'laneSwitch' = tap to change lane inside a Z-fold corridor, 'releasePage' = tap inside a
+ * gold band to release a page of the score (see CompiledChapter.score), 'none' = unused.
+ */
+export type SecondaryAbility = 'none' | 'chrono' | 'phaseShift' | 'laneSwitch' | 'releasePage';
+
+/**
+ * How the hero's particle body moves: 'crt' = the 1974 1-bit square (no rotation, no squash-and-stretch, and the
+ * CRT scope keeps a light trace of its flight); 'squash' = every later era (spins in the air, squashes on jump / land).
+ */
+export type HeroStyle = 'crt' | 'squash';
+
 export interface ChapterMeta {
   id: EraId;
   chapterNum: string;
@@ -42,6 +56,8 @@ export interface ChapterMeta {
   accentHex: string;
   interludeProse: string;
   controls: ControlSpec[];
+  secondaryAbility: SecondaryAbility;
+  heroStyle: HeroStyle;
 }
 
 export type ItemKind =
@@ -120,7 +136,7 @@ export interface LevelItem {
   corridorLane?: CorridorLane;
   corridorKind?: 'wall' | 'low_bar';
   observerMaterialize?: boolean;
-  recording?: { start: number; end: number; gain: number; lift: number; freeze: boolean; reverse?: boolean; blendFrom?: number };
+  recording?: LightRecording;
   observerBridge?: 0 | 1 | 2;
   visualStyle?: SubstrateVisualStyle;
   openingHeight?: number;
@@ -161,6 +177,29 @@ export interface LevelItem {
   triggered?: boolean;
   collected?: boolean;
 }
+
+/** light_bridge: the recorded interval of the hero's light trace projected onto the bridge. */
+export interface LightRecording {
+  start: number;
+  end: number;
+  gain: number;
+  lift: number;
+  freeze: boolean;
+  reverse?: boolean;
+  blendFrom?: number;
+}
+
+/** A `light_bridge` item: always carries its recording (ChapterBuilder.lightBridge). Narrow with asLightBridge. */
+export type LightBridgeItem = LevelItem & { kind: 'light_bridge'; recording: LightRecording };
+
+/** An `orbital_bridge` item: its orbit is always fully specified (ChapterBuilder.orbitalBridge). Narrow with asOrbitalBridge. */
+export type OrbitalBridgeItem = LevelItem & {
+  kind: 'orbital_bridge';
+  veilAmpY: number;
+  veilAmpX: number;
+  veilPeriodBeats: number;
+  veilPhaseBeats: number;
+};
 
 export interface WorldHint {
   x: number;
@@ -204,26 +243,51 @@ export interface ChapterFeatures {
   gravityFlip: boolean;
   /** Breathing iris (pupil) gates exist (Ch IV). */
   irisGates: boolean;
-  /** Dissolving Veil membranes (= `hasVeil`, Ch V) — PhysicsEngine counts veilMembranesLeft only then. */
+  /** Dissolving Veil membranes (the chapter compiles with `hasVeil`, Ch V); `veil_membrane` gates count them down. */
   veil: boolean;
   /** Veil beams / pillars exist (Ch V obstacles). */
   veilObstacles: boolean;
-  /** Chrono-Dilate is available. Physics enables it by chapter id (PhysicsEngine.updateEraAbilities: era 5),
-   *  so this is the one flag necessarily derived from `meta.id`. */
+  /** Chrono-Dilate (Photon Frame) is available: `meta.secondaryAbility === 'chrono'`. Physics reads this flag. */
   chrono: boolean;
-  /** Quantum phase can change: era-6 manual phase shift (PhysicsEngine.updateEraAbilities), a `rift_auto` gate,
+  /** Quantum phase can change: a manual phase shift (`meta.secondaryAbility === 'phaseShift'`), a `rift_auto` gate,
    *  or items masked to one reality ('retro' / 'cosmic'). */
   quantumPhase: boolean;
 }
 
-export interface CompiledChapter {
+/** One note of a score: struck when the light trace at `at` is high (or stays low), replayed at `replayAt`. */
+export interface ScoreNote {
+  at: number;
+  high: boolean;
+  replayAt: number;
+  /** Beat of the shutter wall that kills the hero if the replayed note was not struck. */
+  wall: number;
+}
+
+/** A score graded against the hero's light trace (Ch V The Palimpsest; core/palimpsest.ts). */
+export interface ChapterScore {
+  readonly shutters: readonly ScoreNote[];
+  /** Beats of the sealed pages; each must be released (secondary press) inside `releaseWindow` before it. */
+  readonly seals: readonly number[];
+  readonly releaseWindow: number;
+}
+
+/** Optional per-chapter simulation hooks, passed to ChapterBuilder.compile (absent = off). */
+export interface ChapterSimHooks {
+  /** The hero must play this score (PhysicsEngine.playScore). */
+  score?: ChapterScore;
+  /** Relays tapped while overclocked are counted in `hero.chapterRelays` (Ch VIII cathedral). */
+  countOverclockRelays?: boolean;
+}
+
+export interface CompiledChapter extends ChapterSimHooks {
   meta: ChapterMeta;
   lengthX: number;
   totalBeats: number;
   totalQualia: number;
-  hasVeil: boolean;
   /** Derived gameplay structures (see ChapterFeatures). */
   features: ChapterFeatures;
+  /** Record the mirrored wave as the observer trace while the twin surfs (set when `observerBridge` items exist). */
+  observerTrace?: boolean;
   phases: PhaseSummary[];
   transmissions: StoryTransmission[];
   hints: WorldHint[];
@@ -236,44 +300,59 @@ export interface ObserverTrace {
   observedAt: number | null;
 }
 
-export interface CheckpointState {
-  releasedPages?: number;
-  lightTrace?: number[];
-  flightPath?: number[];
-  chapterRelays?: number;
-  grounded?: boolean;
-  coyoteTimer?: number;
-  phaseCooldown?: number;
-  qualiaCollected?: number;
-  speedMultiplier?: number;
-  collectedIds?: number[];
-  triggeredIds?: number[];
-  observerTrace?: ObserverTrace | null;
-  x: number;
-  y: number;
-  vy: number;
-  gravityDir: 1 | -1;
-  waveForm: boolean;
-  clockBoost: number;
-  busLayer: 'a' | 'b';
-  inCorridor3D: boolean;
-  corridorLane: CorridorLane;
-  mirrorActive: boolean;
-  twinDelayBeats: number;
-  twinY: number;
-  twinVy: number;
-  twinGrounded: boolean;
-  twinRotation: number;
-  twinPendingJumps: number[];
-  quantumPhase: 'cosmic' | 'retro';
-  quantumGravity: boolean;
+/**
+ * Everything needed to resume a run exactly (practice checkpoints, Palimpsest phrase starts, sim tools): the hero
+ * fields that influence later steps or the rendered pose, plus engine and item state. Checkpoints only live in
+ * memory, so every field is required.
+ */
+export interface CheckpointState
+  extends Pick<
+    HeroState,
+    | 'releasedPages'
+    | 'lightTrace'
+    | 'flightPath'
+    | 'chapterRelays'
+    | 'observerTrace'
+    | 'x'
+    | 'y'
+    | 'vy'
+    | 'z'
+    | 'rotation'
+    | 'scaleX'
+    | 'scaleY'
+    | 'grounded'
+    | 'gravityDir'
+    | 'waveForm'
+    | 'clockBoost'
+    | 'qualiaCollected'
+    | 'coyoteTimer'
+    | 'jumpBufferTimer'
+    | 'busLayer'
+    | 'inCorridor3D'
+    | 'corridorLane'
+    | 'corridorZOffset'
+    | 'mirrorActive'
+    | 'twinY'
+    | 'twinVy'
+    | 'twinGrounded'
+    | 'twinRotation'
+    | 'twinDelayBeats'
+    | 'twinPendingJumps'
+    | 'chronoActive'
+    | 'chronoEnergy'
+    | 'chronoInfinite'
+    | 'veilTime'
+    | 'surrenderPassed'
+    | 'quantumPhase'
+    | 'quantumGravity'
+    | 'phaseCooldown'
+    | 'speedMultiplier'
+  > {
   musicTime: number;
-  veilTime: number;
   veilMembranesLeft: number;
-  surrenderPassed: boolean;
-  chronoActive?: boolean;
-  chronoInfinite?: boolean;
-  chronoEnergy: number;
+  /** Ids of the items whose `collected` / `triggered` flag was set (resetChapterRuntimeState restores them). */
+  collectedIds: number[];
+  triggeredIds: number[];
 }
 
 export interface HeroState {
@@ -332,7 +411,6 @@ export interface HeroState {
   finished: boolean;
   deathTimer: number;
   speedMultiplier: number;
-  timeScale: number;
 }
 
 export interface SimEvent {
@@ -383,7 +461,6 @@ export interface RuntimeSnapshot {
   beat: number;
   beatPhase: number;
   cameraRoll: number;
-  timeScale: number;
   chronoEnergy: number;
   chronoActive: boolean;
   chronoInfinite: boolean;

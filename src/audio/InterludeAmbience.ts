@@ -21,19 +21,25 @@ const TICK_MS = 200;
 const OUTPUT_LEVEL = 0.35;
 
 interface EraTint {
-  bellWave: OscillatorType;
-  bellCutoff: number;
-  padCutoff: number;
-  level?: number;
+  readonly bellWave: OscillatorType;
+  readonly bellCutoff: number;
+  readonly padCutoff: number;
+  readonly level?: number;
 }
 
-function tintFor(era: EraId): EraTint {
-  if (era === 0) return { bellWave: 'sine', bellCutoff: 2300, padCutoff: 700, level: 0.19 };
-  if (era === 1) return { bellWave: 'triangle', bellCutoff: 1800, padCutoff: 900 };
-  if (era === 2) return { bellWave: 'triangle', bellCutoff: 3200, padCutoff: 1000 };
-  if (era === 7) return { bellWave: 'triangle', bellCutoff: 2000, padCutoff: 880, level: 0.26 };
-  return { bellWave: 'sine', bellCutoff: 6000, padCutoff: 1250 };
-}
+const BRIGHT: EraTint = { bellWave: 'sine', bellCutoff: 6000, padCutoff: 1250 };
+
+/** Each era's colour of the ambience, keyed by era id (a missing era is a compile error). */
+const AMBIENCE_TINT: Record<EraId, EraTint> = {
+  0: { bellWave: 'sine', bellCutoff: 2300, padCutoff: 700, level: 0.19 },
+  1: { bellWave: 'triangle', bellCutoff: 1800, padCutoff: 900 },
+  2: { bellWave: 'triangle', bellCutoff: 3200, padCutoff: 1000 },
+  3: BRIGHT,
+  4: BRIGHT,
+  5: BRIGHT,
+  6: BRIGHT,
+  7: { bellWave: 'triangle', bellCutoff: 2000, padCutoff: 880, level: 0.26 }
+};
 
 type State = 'idle' | 'playing' | 'stopping';
 
@@ -56,7 +62,7 @@ interface Graph {
 export class InterludeAmbience {
   private state: State = 'idle';
   private g: Graph | null = null;
-  private tint: EraTint = tintFor(3);
+  private tint: EraTint = AMBIENCE_TINT[3];
   private timer: number | null = null;
   private stopTimer: number | null = null;
   private nextChord = 0;
@@ -71,7 +77,7 @@ export class InterludeAmbience {
     try {
       const ctx = this.ctx;
       const now = ctx.currentTime;
-      this.tint = tintFor(era);
+      this.tint = AMBIENCE_TINT[era];
       if (this.stopTimer !== null) {
         window.clearTimeout(this.stopTimer);
         this.stopTimer = null;

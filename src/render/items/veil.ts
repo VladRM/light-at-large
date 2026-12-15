@@ -6,13 +6,22 @@ import {
   getClockBeamSegment,
   getHorizonRollAngle,
   getOrbitalPos,
-  getShutterState
+  getShutterState,
+  type ClockBeamSegment,
+  type OrbitalPos,
+  type ShutterState
 } from '../../core/veil';
 import { markShared } from '../dispose';
+import { smooth01 } from '../mathUtil';
 import { bakeMerged, placed } from '../mergeStatic';
 import { VeilSingularity } from '../VeilSingularity';
 import { itemLayout } from './common';
-import type { BuiltItem, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from './types';
+import type { BuiltItem, BuiltItemWith, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from './types';
+
+// Scratch results of the core veil helpers for the per-frame updates below (read at once, never kept across calls).
+const shutterNow: ShutterState = { centerY: 0, opening: 0, gapBottom: 0, gapTop: 0 };
+const clockNow: ClockBeamSegment = { cx: 0, cy: 0, angle: 0, minuteLen: 0, hourLen: 0, x0: 0, y0: 0, x1: 0, y1: 0 };
+const orbitNow: OrbitalPos = { x: 0, y: 0, angle: 0 };
 
 function buildVeil(item: LevelItem & { kind: 'veil_beam' | 'veil_pillar' }, ctx: ItemBuildContext): BuiltItem {
   const { cx, cy, zPos } = itemLayout(item, ctx.era);
@@ -69,7 +78,7 @@ interface ShutterParts {
   stargateMat?: THREE.MeshBasicMaterial;
 }
 
-function buildVeilShutter(item: LevelItem & { kind: 'veil_shutter' }, ctx: ItemBuildContext): BuiltItem {
+function buildVeilShutter(item: LevelItem & { kind: 'veil_shutter' }, ctx: ItemBuildContext): BuiltItemWith<ShutterParts> {
   const { cx, zPos } = itemLayout(item, ctx.era);
   const grp = new THREE.Group();
   grp.position.set(cx, 0, zPos);
@@ -117,14 +126,12 @@ function buildVeilShutter(item: LevelItem & { kind: 'veil_shutter' }, ctx: ItemB
   }
 
   const parts: ShutterParts = { botBlade, topBlade, botLip, topLip, lipMat, bladeMat, stargateRing, stargateMat };
-  grp.userData.shutter = parts;
-  return { mesh: grp };
+  return { mesh: grp, parts };
 }
 
-function updateVeilShutter(v: ItemVisual, f: ItemFrameContext): void {
-  const parts = v.mesh.userData.shutter as ShutterParts | undefined;
-  if (!parts) return;
-  const s = getShutterState(v.item, f.hero.veilTime, f.bpm);
+function updateVeilShutter(v: ItemVisual<ShutterParts>, f: ItemFrameContext): void {
+  const parts = v.parts;
+  const s = getShutterState(v.item, f.hero.veilTime, f.bpm, shutterNow);
   const botH = Math.max(0.02, Math.min(WORLD_TOP_Y, s.gapBottom - FLOOR_Y));
   const topH = Math.max(0.02, Math.min(WORLD_TOP_Y, WORLD_TOP_Y - s.gapTop));
 
@@ -154,7 +161,7 @@ function updateVeilShutter(v: ItemVisual, f: ItemFrameContext): void {
   }
 }
 
-export const veilShutterVisual: ItemVisualModule<'veil_shutter'> = {
+export const veilShutterVisual: ItemVisualModule<'veil_shutter', ShutterParts> = {
   build: buildVeilShutter,
   update: updateVeilShutter
 };
@@ -260,7 +267,7 @@ function clockTicksGeometry(ticks: readonly (readonly [number, number, number, n
   return g;
 }
 
-function buildClockBeam(item: LevelItem & { kind: 'clock_beam' }, ctx: ItemBuildContext): BuiltItem {
+function buildClockBeam(item: LevelItem & { kind: 'clock_beam' }, ctx: ItemBuildContext): BuiltItemWith<ClockBeamParts> {
   const { cx, zPos } = itemLayout(item, ctx.era);
   const grp = new THREE.Group();
   grp.position.set(cx, item.y, zPos);
@@ -336,14 +343,12 @@ function buildClockBeam(item: LevelItem & { kind: 'clock_beam' }, ctx: ItemBuild
   grp.add(hubCap, pin);
 
   const parts: ClockBeamParts = { hands, dial, goldMat, minuteMat, auraMat, ringMat, tickMat, faceMat };
-  grp.userData.clockBeam = parts;
-  return { mesh: grp };
+  return { mesh: grp, parts };
 }
 
-function updateClockBeam(v: ItemVisual, f: ItemFrameContext): void {
-  const parts = v.mesh.userData.clockBeam as ClockBeamParts | undefined;
-  if (!parts) return;
-  const seg = getClockBeamSegment(v.item, f.hero.veilTime, f.bpm);
+function updateClockBeam(v: ItemVisual<ClockBeamParts>, f: ItemFrameContext): void {
+  const parts = v.parts;
+  const seg = getClockBeamSegment(v.item, f.hero.veilTime, f.bpm, clockNow);
   parts.hands.rotation.z = seg.angle;
   // The camera's up vector rolls by the Horizon Roll angle (CameraRig): roll the dial with it so 12 o'clock and the
   // crown stay at the top of the screen in the inverted frame too. The hands stay in world space (they are physics).
@@ -379,7 +384,7 @@ function updateClockBeam(v: ItemVisual, f: ItemFrameContext): void {
   parts.faceMat.color.setHex(frozen ? 0x0b3346 : 0x2a1240);
 }
 
-export const clockBeamVisual: ItemVisualModule<'clock_beam'> = {
+export const clockBeamVisual: ItemVisualModule<'clock_beam', ClockBeamParts> = {
   build: buildClockBeam,
   update: updateClockBeam
 };
@@ -448,7 +453,7 @@ const ORB_WIRE_LIVE = new THREE.Color(0xb8f8ff);
 const ORB_WIRE_FROZEN = new THREE.Color(0xc4e0ff);
 const ORB_FREEZE_FADE_SEC = 0.15;
 
-function buildOrbitalBridge(item: LevelItem & { kind: 'orbital_bridge' }, ctx: ItemBuildContext): BuiltItem {
+function buildOrbitalBridge(item: LevelItem & { kind: 'orbital_bridge' }, ctx: ItemBuildContext): BuiltItemWith<OrbitalParts> {
   const { zPos } = itemLayout(item, ctx.era);
   const grp = new THREE.Group();
   grp.position.set(item.x, item.y, zPos);
@@ -551,21 +556,19 @@ function buildOrbitalBridge(item: LevelItem & { kind: 'orbital_bridge' }, ctx: I
     glintMat,
     freeze: 0
   };
-  grp.userData.orbital = parts;
-  return { mesh: grp };
+  return { mesh: grp, parts };
 }
 
-function updateOrbitalBridge(v: ItemVisual, f: ItemFrameContext): void {
-  const parts = v.mesh.userData.orbital as OrbitalParts | undefined;
-  if (!parts) return;
-  const p = getOrbitalPos(v.item, f.hero.veilTime, f.bpm);
+function updateOrbitalBridge(v: ItemVisual<OrbitalParts>, f: ItemFrameContext): void {
+  const parts = v.parts;
+  const p = getOrbitalPos(v.item, f.hero.veilTime, f.bpm, orbitNow);
   parts.platform.position.set(p.x - v.item.x + v.item.w * 0.5, p.y - v.item.y + v.item.h * 0.5, 0);
 
   // Frozen orbiting stars crystallise into glowing sapphire: ice-white standing edge, deep blue core with a slow
   // shimmer, additive halo and a glint sliding along the top — reads "solid, safe to stand on" at a glance.
   const step = f.dt / ORB_FREEZE_FADE_SEC;
   parts.freeze = f.hero.chronoActive ? Math.min(1, parts.freeze + step) : Math.max(0, parts.freeze - step);
-  const k = parts.freeze * parts.freeze * (3 - 2 * parts.freeze);
+  const k = smooth01(parts.freeze);
   const shimmer = 0.5 + 0.5 * Math.sin(f.time * 5.2 + v.item.x * 0.7);
 
   parts.topMat.color.lerpColors(ORB_TOP_LIVE, ORB_TOP_FROZEN, k);
@@ -584,7 +587,7 @@ function updateOrbitalBridge(v: ItemVisual, f: ItemFrameContext): void {
   parts.glintMat.opacity = k * 0.85 * Math.sin(Math.PI * sweep);
 }
 
-export const orbitalBridgeVisual: ItemVisualModule<'orbital_bridge'> = {
+export const orbitalBridgeVisual: ItemVisualModule<'orbital_bridge', OrbitalParts> = {
   build: buildOrbitalBridge,
   update: updateOrbitalBridge
 };
@@ -599,7 +602,7 @@ interface SurrenderParts {
   melt: number;
 }
 
-function buildSurrenderWall(item: LevelItem & { kind: 'surrender_wall' }, ctx: ItemBuildContext): BuiltItem {
+function buildSurrenderWall(item: LevelItem & { kind: 'surrender_wall' }, ctx: ItemBuildContext): BuiltItemWith<SurrenderParts> {
   const { cx, cy, zPos } = itemLayout(item, ctx.era);
   const grp = new THREE.Group();
   grp.position.set(cx, cy, zPos);
@@ -631,13 +634,11 @@ function buildSurrenderWall(item: LevelItem & { kind: 'surrender_wall' }, ctx: I
 
   grp.add(curtain, core, seamMesh);
   const parts: SurrenderParts = { curtainMat, coreMat, seamMat, seamMesh, melt: 0 };
-  grp.userData.surrender = parts;
-  return { mesh: grp };
+  return { mesh: grp, parts };
 }
 
-function updateSurrenderWall(v: ItemVisual, f: ItemFrameContext): void {
-  const parts = v.mesh.userData.surrender as SurrenderParts | undefined;
-  if (!parts) return;
+function updateSurrenderWall(v: ItemVisual<SurrenderParts>, f: ItemFrameContext): void {
+  const parts = v.parts;
   const target = f.hero.chronoActive || f.hero.surrenderPassed ? 1 : 0;
   parts.melt += (target - parts.melt) * Math.min(1, f.dt * 9.0);
   const m = parts.melt;
@@ -650,7 +651,7 @@ function updateSurrenderWall(v: ItemVisual, f: ItemFrameContext): void {
   parts.seamMesh.scale.x = 1.0 + m * (f.hero.surrenderPassed ? 2.4 : 0.6);
 }
 
-export const surrenderWallVisual: ItemVisualModule<'surrender_wall'> = {
+export const surrenderWallVisual: ItemVisualModule<'surrender_wall', SurrenderParts> = {
   build: buildSurrenderWall,
   update: updateSurrenderWall
 };

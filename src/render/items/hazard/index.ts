@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { GOLD, TRACE_B_VIOLET } from '../../theme';
 import type { LevelItem } from '../../../core/types';
 import { itemLayout } from '../common';
-import type { BuiltItem, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from '../types';
-import { buildCausticKnot } from './causticKnot';
-import { wrapAngle, type SplinterUniforms } from './splinterMerge';
+import type { BuiltItemWith, ItemBuildContext, ItemFrameContext, ItemVisual, ItemVisualModule } from '../types';
+import { buildCausticKnot, type CausticKnotParts } from './causticKnot';
+import { wrapAngle } from './splinterMerge';
 import { makeFault } from './fault';
 import { hazardReach } from '../../../core/hitboxes';
 import { getCh3TrapAssets } from './renderTear';
@@ -177,7 +177,14 @@ function getCh3TearMerged(): Ch3TearMerged {
   return ch3Tear;
 }
 
-function buildHazard(item: LevelItem & { kind: 'hazard' }, ctx: ItemBuildContext): BuiltItem {
+interface HazardParts {
+  /** Ch IV caustic splinter: its on-beat jolt uniforms and hot materials. */
+  knot?: CausticKnotParts;
+  /** Ch II spark gap: the plasma-bolt groups flipped / squashed on the chip clock. */
+  arcs: THREE.Object3D[];
+}
+
+function buildHazard(item: LevelItem & { kind: 'hazard' }, ctx: ItemBuildContext): BuiltItemWith<HazardParts> {
   const { cx, cy, zPos } = itemLayout(item, ctx.era);
   const { era } = ctx;
   const isRetro = item.realityMask === 'retro';
@@ -199,18 +206,19 @@ function buildHazard(item: LevelItem & { kind: 'hazard' }, ctx: ItemBuildContext
   // (updateHazard animates it by visualStyle too).
   if (item.visualStyle === 'caustic_knot' && !isRetro && !isCosmic) {
     const knot = new THREE.Group();
-    buildCausticKnot(knot, item, twinSpace, ctx.causticKnotKeys);
+    const parts = buildCausticKnot(knot, item, twinSpace, ctx.causticKnotKeys);
     place(knot);
-    return { mesh: knot };
+    return { mesh: knot, parts: { knot: parts, arcs: [] } };
   }
 
   if ((era !== 2 && era !== 3) || isRetro || isCosmic) {
     const fault = makeFault(item, era);
     place(fault.mesh);
-    return fault;
+    return { ...fault, parts: { arcs: [] } };
   }
 
   const grp = new THREE.Group();
+  const arcs: THREE.Object3D[] = [];
   if (era === 2) {
     // Ch II (1987 Microchip Die): Twin-Prong IC Short-Circuit Spark Gap (|⚡| silhouette, zero triangle cone!)
     // Static parts are baked per material (session-cached geometry, see getCh2Spark): ceramic socket, electrode
@@ -225,7 +233,7 @@ function buildHazard(item: LevelItem & { kind: 'hazard' }, ctx: ItemBuildContext
     // Twin horizontal crackling short-circuit plasma bolts arcing across the electrode gap (bolts + hot cores in
     // one mesh; updateHazard flips / squashes this group on the chip clock).
     const arcGrp = new THREE.Group();
-    arcGrp.userData.isArc = true;
+    arcs.push(arcGrp);
     arcGrp.add(new THREE.Mesh(spark.arc, mats.lit));
     grp.add(arcGrp);
   } else {
@@ -265,10 +273,10 @@ function buildHazard(item: LevelItem & { kind: 'hazard' }, ctx: ItemBuildContext
   }
 
   place(grp);
-  return { mesh: grp };
+  return { mesh: grp, parts: { arcs } };
 }
 
-function updateHazard(v: ItemVisual, f: ItemFrameContext): void {
+function updateHazard(v: ItemVisual<HazardParts>, f: ItemFrameContext): void {
   const it = v.item;
   const { visualEra } = f;
   const time = f.reducedMotion ? 0 : f.musicTime;
@@ -282,10 +290,10 @@ function updateHazard(v: ItemVisual, f: ItemFrameContext): void {
   const k = hazardReach(it, f.hero.x, f.musicTime);
   v.mesh.scale.y = k;
   v.mesh.position.y = v.baseY + v.ySign * (f.bobDy + (it.dir === 'down' ? -1 : 1) * (k - 1) / 2);
-  const splinterU = v.mesh.userData.splinterUniforms as SplinterUniforms | undefined;
+  const knot = v.parts.knot;
   if (f.reducedMotion) {
     // Reduced motion: caustic splinters stay dead still.
-    if (splinterU) splinterU.uSplinterCrackle.value = 0;
+    if (knot) knot.uniforms.uSplinterCrackle.value = 0;
     return;
   }
   if (it.visualStyle === 'caustic_knot') {
@@ -298,27 +306,23 @@ function updateHazard(v: ItemVisual, f: ItemFrameContext): void {
     // Each shard turns about its own pivot by crackle * j * 0.09 and stretches along its length by
     // crackle * (0.07 + 0.05|j|), j = sin((tick + seed) * 91.7 + id * 13.1): done per vertex on the GPU
     // (hazard/splinterMerge.ts), so only the two uniforms change here.
-    const ud = v.mesh.userData as { splinterHot?: THREE.MeshBasicMaterial[]; splinterHotBase?: THREE.Color[] };
-    if (splinterU) {
-      splinterU.uSplinterCrackle.value = splinterCrackle;
-      splinterU.uSplinterPhase.value = wrapAngle(splinterTick * 91.7 + it.id * 13.1);
-    }
-    if (ud.splinterHot && ud.splinterHotBase) {
+    if (knot) {
+      knot.uniforms.uSplinterCrackle.value = splinterCrackle;
+      knot.uniforms.uSplinterPhase.value = wrapAngle(splinterTick * 91.7 + it.id * 13.1);
       const flick = splinterCrackle > 0 ? 1 + splinterCrackle * (splinterTick % 2 === 0 ? 0.6 : 0.25) : 1;
-      for (let i = 0; i < ud.splinterHot.length; i++) {
-        ud.splinterHot[i].color.copy(ud.splinterHotBase[i]).multiplyScalar(flick);
+      for (let i = 0; i < knot.hot.length; i++) {
+        knot.hot[i].color.copy(knot.hotBase[i]).multiplyScalar(flick);
       }
     }
   } else if (visualEra === 2) {
     // Subtle 1987 chip-clock electrical crackle on Short-Circuit Arcs
-    for (const child of v.mesh.children) {
-      if (child.userData.isArc) {
-        const tick = Math.floor(time * 6 + it.id * 3);
-        child.scale.x = tick % 2 === 0 ? 1 : -1;
-        child.scale.y = 0.94 + (tick % 3) * 0.04;
-      }
+    const arcs = v.parts.arcs;
+    for (let i = 0; i < arcs.length; i++) {
+      const tick = Math.floor(time * 6 + it.id * 3);
+      arcs[i].scale.x = tick % 2 === 0 ? 1 : -1;
+      arcs[i].scale.y = 0.94 + (tick % 3) * 0.04;
     }
   }
 }
 
-export const hazard: ItemVisualModule<'hazard'> = { build: buildHazard, update: updateHazard };
+export const hazard: ItemVisualModule<'hazard', HazardParts> = { build: buildHazard, update: updateHazard };

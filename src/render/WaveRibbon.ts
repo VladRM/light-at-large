@@ -17,6 +17,19 @@ interface WaveSample {
   amp: number;
 }
 
+/** Per-frame input of `WaveRibbon.update`: callers fill one object in place each frame (never retained). */
+export interface WaveRibbonFrame {
+  x: number;
+  y: number;
+  z: number;
+  vy: number;
+  time: number;
+  primary: number;
+  secondary: number;
+  /** Audio pulse (0..1) swelling the amplitude. */
+  pulse: number;
+}
+
 function createRibbonMesh(color: number, opacity: number): {
   mesh: THREE.Mesh;
   positions: Float32Array;
@@ -71,7 +84,9 @@ export class WaveRibbon {
   private focalHalo: THREE.Mesh;
   private arcs: THREE.Mesh[] = [];
 
-  private history: WaveSample[] = [];
+  /** Trailing samples, newest first: a fixed pool of MAX_POINTS objects, the first `historyLen` in use. */
+  private readonly history: WaveSample[] = Array.from({ length: MAX_POINTS }, () => ({ x: 0, y: 0, z: 0, phase: 0, amp: 0 }));
+  private historyLen = 0;
   private smoothedAngle = 0;
 
   /** Chapter-exit fly-in: overall size of the wave (1 = normal, 0 = collapsed to a point). */
@@ -144,7 +159,7 @@ export class WaveRibbon {
   }
 
   public reset(): void {
-    this.history = [];
+    this.historyLen = 0;
     this.smoothedAngle = 0;
     this.absorbScale = 1;
     this.absorbPull = 0;
@@ -152,22 +167,15 @@ export class WaveRibbon {
     this.group.visible = false;
   }
 
-  public update(
-    visible: boolean,
-    x: number,
-    y: number,
-    z: number,
-    vy: number,
-    time: number,
-    primaryHex: number,
-    secondaryHex: number,
-    audioPulse = 0
-  ): void {
-    this.group.visible = visible;
-    if (!visible) {
-      this.history = [];
-      return;
-    }
+  /** Hidden: the trail is dropped and re-seeded on the next visible frame. */
+  public hide(): void {
+    this.group.visible = false;
+    this.historyLen = 0;
+  }
+
+  public update(frame: Readonly<WaveRibbonFrame>): void {
+    const { x, y, z, vy, time, primary: primaryHex, secondary: secondaryHex, pulse: audioPulse } = frame;
+    this.group.visible = true;
 
     (this.primaryMesh.material as THREE.MeshBasicMaterial).color.setHex(primaryHex);
     (this.harmonicMesh.material as THREE.MeshBasicMaterial).color.setHex(secondaryHex);
@@ -180,42 +188,54 @@ export class WaveRibbon {
     const currentAmp = (0.68 + Math.abs(climbNorm) * 0.08) * (1.0 + audioPulse * 0.2);
 
     // Seed a smooth trailing wave on first visible frame
-    if (this.history.length === 0) {
+    const history = this.history;
+    if (this.historyLen === 0) {
       const spacing = 0.16;
       for (let i = 0; i < MAX_POINTS; i++) {
-        this.history.push({
-          x: x - i * spacing,
-          y,
-          z,
-          phase: -i * spacing * currentFreq,
-          amp: currentAmp
-        });
+        const s = history[i];
+        s.x = x - i * spacing;
+        s.y = y;
+        s.z = z;
+        s.phase = -i * spacing * currentFreq;
+        s.amp = currentAmp;
       }
+      this.historyLen = MAX_POINTS;
     } else {
       // Measure from history[1] (the last committed anchor), NEVER history[0],
       // so 120Hz/144Hz ProMotion displays commit wave samples smoothly!
-      const anchor = this.history[1] ?? this.history[0];
+      const anchor = this.historyLen > 1 ? history[1] : history[0];
       const distFromAnchor = Math.hypot(x - anchor.x, y - anchor.y);
       const livePhase = anchor.phase + distFromAnchor * currentFreq;
 
       // Always keep history[0] locked to live hero wavefront
-      this.history[0].x = x;
-      this.history[0].y = y;
-      this.history[0].z = z;
-      this.history[0].phase = livePhase;
-      this.history[0].amp = currentAmp;
+      const head = history[0];
+      head.x = x;
+      head.y = y;
+      head.z = z;
+      head.phase = livePhase;
+      head.amp = currentAmp;
 
       if (distFromAnchor >= 0.15) {
-        this.history.splice(1, 0, { x, y, z, phase: livePhase, amp: currentAmp });
-        if (this.history.length > MAX_POINTS) this.history.pop();
+        // Insert a sample at index 1, dropping the oldest once full: the dropped (or a spare) pool object is reused.
+        const n = this.historyLen;
+        const last = n < MAX_POINTS ? n : MAX_POINTS - 1;
+        const s = history[last];
+        for (let i = last; i > 1; i--) history[i] = history[i - 1];
+        history[1] = s;
+        s.x = x;
+        s.y = y;
+        s.z = z;
+        s.phase = livePhase;
+        s.amp = currentAmp;
+        if (n < MAX_POINTS) this.historyLen = n + 1;
       }
     }
 
     // Chapter exit: the whole wave is drawn into its own head (the portal) and shrinks to a point.
     if (this.absorbPull > 0) {
       const k = Math.min(1, this.absorbPull);
-      for (let i = 1; i < this.history.length; i++) {
-        const s = this.history[i];
+      for (let i = 1; i < this.historyLen; i++) {
+        const s = history[i];
         s.x += (x - s.x) * k;
         s.y += (y - s.y) * k;
         s.z += (z - s.z) * k;
@@ -244,10 +264,10 @@ export class WaveRibbon {
 
     // Build unbroken, prominent dual-strand sine ribbons + subtle probability envelope
     for (let i = 0; i < MAX_POINTS; i++) {
-      const sample = this.history[Math.min(i, this.history.length - 1)];
+      const sample = history[Math.min(i, this.historyLen - 1)];
       // Smooth tangent over a ±3 sample window so sharp crest/trough turns NEVER kink the sine ribbon!
-      const prev = this.history[Math.max(0, i - 3)];
-      const next = this.history[Math.min(i + 3, this.history.length - 1)];
+      const prev = history[Math.max(0, i - 3)];
+      const next = history[Math.min(i + 3, this.historyLen - 1)];
 
       let tx = Math.max(0.25, prev.x - next.x);
       let ty = (prev.y - next.y) * 0.72;

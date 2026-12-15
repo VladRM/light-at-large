@@ -391,7 +391,7 @@ At 144 BPM the base speed of 13.4 units per second gives 5.5833 units per beat. 
 - **Story beat**: the `[MIND AT LARGE]` voice speaks from both sides of the glass (*I know this glass.* … *When the road fell away, the sky held me.* … *You were the light looking through it.*). There is no closure card: the finale leads into the epilogue (`EPILOGUE_LINES`, *The pinhole was always open.*).
 - **Jump** (Space or click) clears spikes, links a relay or raises the wave while held.
 - **Shift** (or right-click) switches between cyan Cosmic and green 1974. Objects in the selected phase are solid. Red hazards affect both phases. Each switch sends a wavefront out from the hero.
-- The outer ring of the cathedral follows the heights played in the preceding chapters of this walk. The sky recalls the earlier eras through circuits, reflected irises and wireframe geometry. Starting at beat 68, the six musical voices play together. The [transition review](CHAPTER_6_REVIEW.md) lists the handoffs in music time.
+- The outer ring of the cathedral follows the heights played in the preceding chapters of this walk. The sky recalls the earlier eras through circuits, reflected irises and wireframe geometry. Starting at beat 68, the six musical voices play together. The [transition review](MIND_AT_LARGE_REVIEW.md) lists the handoffs in music time.
 
 ### Phase 6.1 — `TWO SIDES OF ONE LIGHT` · Beats 0–28
 

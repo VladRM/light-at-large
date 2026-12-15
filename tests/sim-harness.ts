@@ -4,10 +4,7 @@
  */
 import { CAMPAIGN, compileChapter } from '../src/chapters';
 import type { EraId } from '../src/core/types';
-import type { FrameInput } from '../src/core/InputManager';
-import type { PhysicsEngine } from '../src/core/PhysicsEngine';
-import type { RouteFeeder } from '../scripts/route-feeder';
-import { FIXED_DT, runSim, type SimResult } from '../scripts/sim-core';
+import { runSim, SimSession, type SimResult } from '../scripts/sim-core';
 import { ROUTES } from '../scripts/routes/all';
 
 export const CHAPTERS = CAMPAIGN;
@@ -49,26 +46,7 @@ export function serialiseRun(res: SimResult): string {
   return lines.join('\n') + '\n';
 }
 
-export function stepTo(
-  beat: number,
-  chapter: ReturnType<typeof compileChapter>,
-  engine: PhysicsEngine,
-  feeder: RouteFeeder
-): void {
-  const endTime = beat * (60 / chapter.meta.bpm);
-  while (engine.musicTime < endTime - 1e-8 && engine.hero.alive && !engine.hero.finished) {
-    const input: FrameInput = {
-      primaryHeld: false,
-      primaryPressed: false,
-      secondaryHeld: false,
-      secondaryPressed: false,
-      dropCheckpointPressed: false,
-      removeCheckpointPressed: false,
-      togglePracticePressed: false,
-      restartPressed: false,
-      menuPressed: false
-    };
-    feeder.apply(engine.musicTime + FIXED_DT, input);
-    engine.step(FIXED_DT, chapter, input, []);
-  }
+/** A fresh session of chapter `n` (newly compiled) fed by its reference route. */
+export function routeSession(n: EraId): SimSession {
+  return new SimSession(compileChapter(n), ROUTES[n]);
 }

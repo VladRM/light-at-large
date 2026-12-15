@@ -1,5 +1,6 @@
 import { MIND_SKY, MIND_SKY_COMMON } from './mind.glsl';
 import { RETINA_GLSL } from './retina.glsl';
+import { HASH_GLSL, VALUE_NOISE_GLSL } from './noise.glsl';
 
 // vSkyDir (camera -> sky point, world space) gives the Ch IV sky a true horizon and azimuth whatever the framing;
 // fragment shaders that don't declare it simply ignore it.
@@ -35,27 +36,15 @@ uniform float uEpilogueOpening;
 uniform vec2 uEpilogueFocus;
 uniform vec2 uEpilogueResolution;
 
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-}
-
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-    u.y
-  );
-}
+${HASH_GLSL}
+${VALUE_NOISE_GLSL}
 
 float fbm(vec2 p) {
   float v = 0.0;
   float a = 0.5;
   mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
   for (int i = 0; i < 4; i++) {
-    v += a * noise(p);
+    v += a * valueNoise(p);
     p = rot * p * 2.04;
     a *= 0.5;
   }
@@ -136,9 +125,9 @@ vec3 renderEra2PCB(vec2 uv) {
   vec2 cell = floor(gridUv);
   vec2 f = fract(gridUv);
 
-  float hTrace = smoothstep(0.06, 0.0, abs(f.y - 0.5)) * step(0.55, hash(cell));
-  float vTrace = smoothstep(0.06, 0.0, abs(f.x - 0.5)) * step(0.72, hash(cell + 17.3));
-  float padNode = smoothstep(0.16, 0.1, length(f - 0.5)) * step(0.86, hash(cell + 9.1));
+  float hTrace = smoothstep(0.06, 0.0, abs(f.y - 0.5)) * step(0.55, hash12(cell));
+  float vTrace = smoothstep(0.06, 0.0, abs(f.x - 0.5)) * step(0.72, hash12(cell + 17.3));
+  float padNode = smoothstep(0.16, 0.1, length(f - 0.5)) * step(0.86, hash12(cell + 9.1));
 
   // Subtle gold clock pulse traveling along background traces
   float pulse = 0.5 + 0.5 * sin(gridUv.x * 0.35 - uTime * 3.5);
@@ -189,7 +178,7 @@ vec3 renderEra4Retina() {
   col += vec3(0.17, 0.07, 0.06) * exp(-e * 40.0);
 
   // Vitreous haze: slow rose-violet veils drifting across the vault (depth between the stars of the mosaic)
-  float haze = noise(vec2(az * 2.6 - t * 0.012, e * 6.0 + 1.3)) * noise(vec2(az * 5.3 + t * 0.008, e * 11.0 - 4.0));
+  float haze = valueNoise(vec2(az * 2.6 - t * 0.012, e * 6.0 + 1.3)) * valueNoise(vec2(az * 5.3 + t * 0.008, e * 11.0 - 4.0));
   col += mix(vec3(0.07, 0.025, 0.11), vec3(0.11, 0.035, 0.06), smoothstep(0.25, 0.0, e)) * haze * smoothstep(0.0, 0.08, e);
 
   // 2. Fovea: warm-white core, champagne halo, rose bloom and a horizontal anamorphic streak
@@ -203,12 +192,12 @@ vec3 renderEra4Retina() {
 
   // 3. Light shafts fanning slowly out of the fovea
   float ang = atan(fq.y, fq.x);
-  float rays = noise(vec2(ang * 6.0, t * 0.11)) * noise(vec2(ang * 15.0 + 3.7, 4.0 - t * 0.07));
+  float rays = valueNoise(vec2(ang * 6.0, t * 0.11)) * valueNoise(vec2(ang * 15.0 + 3.7, 4.0 - t * 0.07));
   col += vec3(0.90, 0.46, 0.28) * rays * rays * exp(-fr * 3.0) * smoothstep(0.02, 0.09, fr) * 0.55;
 
   // 4. Nerve-fibre filaments: curving, branching strands from the fovea with light pulsing outward along them
   vec2 wp = vec2(fr * 2.6 - t * 0.04, ang * 1.3 + 7.0);
-  float warp = noise(wp) * 0.7 + noise(wp * 2.3 + 5.1) * 0.3;
+  float warp = valueNoise(wp) * 0.7 + valueNoise(wp * 2.3 + 5.1) * 0.3;
   float a1 = ang * 1.909 + warp * 1.9;            // ~12 trunks around the fovea
   float a2 = ang * 4.456 + warp * 3.3 + 0.37;    // ~28 branches, further out
   float d1 = abs(fract(a1) - 0.5) * 0.524 * fr;
@@ -220,7 +209,7 @@ vec3 renderEra4Retina() {
 
   // 5. Photoreceptor mosaic: cones crowd the fovea and shimmer (bass lifts them)
   vec4 hx = retinaHex(vec2(az, e) * 78.0);
-  float seed = hash(hx.zw);
+  float seed = hash12(hx.zw);
   float cone = smoothstep(0.3, 0.1, retinaHexDist(hx.xy));
   vec3 coneCol = seed < 0.4 ? RET_ROSE : seed < 0.8 ? RET_CHAMPAGNE : RET_VIOLET;
   float tw = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(t * (0.5 + seed * 1.6) + seed * 41.0), 4.0);
@@ -242,7 +231,7 @@ vec3 renderEra5Cosmos(vec2 uv) {
 
   // Crisp pinprick cosmic starfield (brighter & starker in cold Deep Space; twinkle freezes in Photon Frame!)
   vec2 sg = floor(uv * vec2(560.0, 315.0));
-  float st = hash(sg);
+  float st = hash12(sg);
   if (st > 0.9962) {
     float tw = 0.55 + 0.45 * sin(vt * 3.0 + st * 90.0);
     col += vec3(0.88, 0.94, 1.0) * tw * mix(0.95, 0.72, rev);
@@ -298,7 +287,7 @@ vec3 renderEpilogueField() {
   float falloff = exp(-abs(d.x) * mix(0.92, 0.32, open));
   float currents = epilogueFringes(vec2(p.x, band), t);
   float undertow = epilogueFringes(vec2(p.x + 0.7, p.y * 0.72 + 0.21), -t * 0.55);
-  float grain = noise(p * vec2(2.4, 6.0) + vec2(t * 0.11, 0.0));
+  float grain = valueNoise(p * vec2(2.4, 6.0) + vec2(t * 0.11, 0.0));
   vec3 teal = vec3(0.16, 0.50, 0.46);
   vec3 blue = vec3(0.24, 0.36, 0.62);
   vec3 tint = mix(blue, teal, smoothstep(0.23, 0.77, grain));
@@ -311,8 +300,8 @@ vec3 renderEpilogueField() {
 
   vec2 stars = uv * vec2(aspect, 1.0) * 78.0;
   vec2 cell = floor(stars);
-  float seed = hash(cell);
-  vec2 offset = vec2(hash(cell + 17.0), hash(cell - 8.0)) * 0.66 + 0.17;
+  float seed = hash12(cell);
+  vec2 offset = vec2(hash12(cell + 17.0), hash12(cell - 8.0)) * 0.66 + 0.17;
   float star = 1.0 - smoothstep(0.03, 0.115, length(fract(stars) - offset));
   col += vec3(0.60, 0.82, 0.90) * star * smoothstep(0.92, 1.0, seed) * (0.16 + 0.19 * mist);
 
@@ -342,7 +331,7 @@ void main() {
     float r = length(q);
     float a = atan(q.y,q.x+0.00001);
     vec3 pearl = vec3(0.73,0.77,1.0), gold = vec3(1.0,0.68,0.31);
-    float silk = noise(p * vec2(5.0,2.0) + vec2(t,0.0));
+    float silk = valueNoise(p * vec2(5.0,2.0) + vec2(t,0.0));
     col = mix(vec3(0.017,0.019,0.087),vec3(0.15,0.128,0.36),silk*silk);
     col += vec3(0.2,0.155,0.33) * exp(-3.9*r);
     // Silver leaf discs, concentric engraved rulings and a moving occultation.
@@ -359,7 +348,7 @@ void main() {
       col+=mix(vec3(0.17,0.20,0.45),gold,0.12*k)*(0.35*exp(-ridge*290.0)+0.095*exp(-ridge*18.0));
     }
     vec2 cells = p*vec2(37.0,26.0)+vec2(t,0.1*t);
-    float seed=hash(floor(cells));
+    float seed=hash12(floor(cells));
     vec2 star=fract(cells)-vec2(0.18+0.64*seed,0.2+0.58*fract(seed*29.0));
     col+=mix(gold,pearl,seed)*step(0.75,seed)*exp(-length(star)*24.0)*(0.65+0.3*sin(24.0*t+seed*88.0));
     vec3 ivory=mix(vec3(0.8,0.81,0.98),vec3(1.0,0.935,0.8),silk);

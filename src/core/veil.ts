@@ -1,3 +1,5 @@
+import { smooth01 } from './math';
+import { asOrbitalBridge } from './itemKinds';
 import type { LevelItem } from './types';
 
 /** Collision forgiveness on each side of a `veil_shutter` aperture (world units). */
@@ -25,11 +27,6 @@ export const CH5_ROLL_IN_END = 59.9;
 export const CH5_ROLL_OUT_START = 68.7;
 export const CH5_ROLL_OUT_END = 70.0;
 
-function smooth01(t: number): number {
-  const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
-  return c * c * (3 - 2 * c);
-}
-
 export interface ShutterState {
   centerY: number;
   opening: number;
@@ -45,9 +42,10 @@ export interface ShutterState {
  * - `'gliding'`: fixed opening `item.h`, centre glides smoothly between `item.y` (at `veilBeat ≡ phase`)
  *   and `veilMaxY` (half a period later).
  *
- * Physics, renderer, and HitboxOverlay must all call this single source of truth.
+ * Physics, renderer, and HitboxOverlay must all call this single source of truth. Writes into `out` when given
+ * (per-frame callers reuse one object) and returns it; otherwise returns a fresh object.
  */
-export function getShutterState(item: LevelItem, veilTime: number, bpm: number): ShutterState {
+export function getShutterState(item: LevelItem, veilTime: number, bpm: number, out?: ShutterState): ShutterState {
   const period = item.veilPeriodBeats && item.veilPeriodBeats > 0 ? item.veilPeriodBeats : 2;
   const phase = item.veilPhaseBeats ?? 0;
   const beat = veilTime / (60 / bpm);
@@ -58,27 +56,22 @@ export function getShutterState(item: LevelItem, veilTime: number, bpm: number):
     const lo = item.y;
     const hi = item.veilMaxY ?? item.y + 3.2;
     const k = 0.5 * (1 - Math.cos(2 * Math.PI * u));
-    const centerY = lo + (hi - lo) * k;
-    const opening = item.h;
-    return {
-      centerY,
-      opening,
-      gapBottom: centerY - opening * 0.5,
-      gapTop: centerY + opening * 0.5
-    };
+    return writeShutter(out, lo + (hi - lo) * k, item.h);
   }
 
   const maxOpen = item.h;
   const minOpen = Math.min(maxOpen, item.veilMin ?? 0.35);
   const k = 0.5 * (1 + Math.cos(2 * Math.PI * u));
-  const opening = minOpen + (maxOpen - minOpen) * k * k;
-  const centerY = item.y;
-  return {
-    centerY,
-    opening,
-    gapBottom: centerY - opening * 0.5,
-    gapTop: centerY + opening * 0.5
-  };
+  return writeShutter(out, item.y, minOpen + (maxOpen - minOpen) * k * k);
+}
+
+function writeShutter(out: ShutterState | undefined, centerY: number, opening: number): ShutterState {
+  const s = out ?? { centerY: 0, opening: 0, gapBottom: 0, gapTop: 0 };
+  s.centerY = centerY;
+  s.opening = opening;
+  s.gapBottom = centerY - opening * 0.5;
+  s.gapTop = centerY + opening * 0.5;
+  return s;
 }
 
 /**
@@ -121,9 +114,15 @@ export interface ClockBeamSegment {
  * on −x). Half a period after `phase` the hands stand vertical: minute hand UP for `spinDir = +1`, DOWN for `-1`
  * (and the other way round one period later). A full visual cycle is therefore `2 · period` beats.
  *
- * Physics, renderer, and HitboxOverlay must all call this single source of truth.
+ * Physics, renderer, and HitboxOverlay must all call this single source of truth. Writes into `out` when given
+ * (per-frame callers reuse one object) and returns it; otherwise returns a fresh object.
  */
-export function getClockBeamSegment(item: LevelItem, veilTime: number, bpm: number): ClockBeamSegment {
+export function getClockBeamSegment(
+  item: LevelItem,
+  veilTime: number,
+  bpm: number,
+  out?: ClockBeamSegment
+): ClockBeamSegment {
   const period = item.veilPeriodBeats && item.veilPeriodBeats > 0 ? item.veilPeriodBeats : 2;
   const phase = item.veilPhaseBeats ?? 0;
   const spinDir = item.veilSpinDir ?? 1;
@@ -131,20 +130,22 @@ export function getClockBeamSegment(item: LevelItem, veilTime: number, bpm: numb
   const angle = ((beat - phase) / period) * Math.PI * spinDir;
   const cx = item.x + item.w * 0.5;
   const cy = item.y;
-  const { minuteLen, hourLen } = clockHandLengths(item);
+  // clockHandLengths, inlined (no allocation).
+  const minuteLen = item.h * 0.5;
+  const hourLen = minuteLen * CLOCK_HOUR_HAND_RATIO;
   const ux = Math.cos(angle);
   const uy = Math.sin(angle);
-  return {
-    cx,
-    cy,
-    angle,
-    minuteLen,
-    hourLen,
-    x0: cx - ux * hourLen,
-    y0: cy - uy * hourLen,
-    x1: cx + ux * minuteLen,
-    y1: cy + uy * minuteLen
-  };
+  const seg = out ?? { cx: 0, cy: 0, angle: 0, minuteLen: 0, hourLen: 0, x0: 0, y0: 0, x1: 0, y1: 0 };
+  seg.cx = cx;
+  seg.cy = cy;
+  seg.angle = angle;
+  seg.minuteLen = minuteLen;
+  seg.hourLen = hourLen;
+  seg.x0 = cx - ux * hourLen;
+  seg.y0 = cy - uy * hourLen;
+  seg.x1 = cx + ux * minuteLen;
+  seg.y1 = cy + uy * minuteLen;
+  return seg;
 }
 
 export interface OrbitalPos {
@@ -160,20 +161,22 @@ export interface OrbitalPos {
  * Current world position of an `orbital_bridge` driven by `veilTime`.
  *
  * At `veilBeat ≡ phase (mod period)`, `angle = 0` so `y = item.y + ampY` (peak height) and `x = item.x`.
- * Half a period later, `y = item.y - ampY` (trough).
+ * Half a period later, `y = item.y - ampY` (trough). Writes into `out` when given (per-frame callers reuse one
+ * object) and returns it; otherwise returns a fresh object.
  */
-export function getOrbitalPos(item: LevelItem, veilTime: number, bpm: number): OrbitalPos {
-  const period = item.veilPeriodBeats && item.veilPeriodBeats > 0 ? item.veilPeriodBeats : 3;
-  const phase = item.veilPhaseBeats ?? 0;
+export function getOrbitalPos(item: LevelItem, veilTime: number, bpm: number, out?: OrbitalPos): OrbitalPos {
+  const orbit = asOrbitalBridge(item);
+  const period = orbit.veilPeriodBeats > 0 ? orbit.veilPeriodBeats : 3;
+  const phase = orbit.veilPhaseBeats;
   const beat = veilTime / (60 / bpm);
   const angle = ((beat - phase) / period) * Math.PI * 2;
-  const ampY = item.veilAmpY ?? 1.8;
-  const ampX = item.veilAmpX ?? 0;
-  return {
-    x: item.x + Math.sin(angle) * ampX,
-    y: item.y + Math.cos(angle) * ampY,
-    angle
-  };
+  const ampY = orbit.veilAmpY;
+  const ampX = orbit.veilAmpX;
+  const p = out ?? { x: 0, y: 0, angle: 0 };
+  p.x = item.x + Math.sin(angle) * ampX;
+  p.y = item.y + Math.cos(angle) * ampY;
+  p.angle = angle;
+  return p;
 }
 
 /**

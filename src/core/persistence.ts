@@ -1,3 +1,4 @@
+import { asLightBridge } from './itemKinds';
 import type { HeroState, LevelItem } from './types';
 
 // Sample on the musical clock. Linear interpolation keeps the strip continuous
@@ -18,7 +19,7 @@ export function traceHeight(samples: readonly number[], beat: number) {
 }
 
 export function lightSurface(item: LevelItem, samples: readonly number[], u: number) {
-  const span = item.recording!;
+  const span = asLightBridge(item).recording;
   const offset = (span.end - span.start) * (span.reverse ? 1 - u : u);
   let y = traceHeight(samples, span.start + offset);
   if (span.blendFrom !== undefined) y = (y + traceHeight(samples, span.blendFrom + offset)) * 0.5;
@@ -28,6 +29,6 @@ export function lightSurface(item: LevelItem, samples: readonly number[], u: num
 }
 
 export function lightIsSolid(item: LevelItem, hero: Readonly<HeroState>) {
-  return (!item.recording!.freeze || hero.chronoActive) &&
-    hero.lightTrace.length > item.recording!.end * TRACE_RATE - 1e-6;
+  const span = asLightBridge(item).recording;
+  return (!span.freeze || hero.chronoActive) && hero.lightTrace.length > span.end * TRACE_RATE - 1e-6;
 }

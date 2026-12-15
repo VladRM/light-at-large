@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { EraId, LevelItem } from '../../../core/types';
 import { markShared } from '../../dispose';
+import { FAULT_TINT } from '../eraParams';
 
 /** Unit quad shared by every fault (all chapters): flagged shared so chapter disposal keeps it. */
 let faultQuad: THREE.PlaneGeometry | null = null;
@@ -8,8 +9,7 @@ let faultQuad: THREE.PlaneGeometry | null = null;
 // Build the fault from its floor outwards. A single rotation mirrors the
 // artwork for all ceiling and twin placements without changing the hazard.
 export function makeFault(item: LevelItem, era: EraId) {
-  const color = item.realityMask === 'retro' ? 0x55ff85 : item.realityMask === 'cosmic' ? 0x4feaff
-    : era === 1 ? 0x99ffce : era === 4 ? 0xff3262 : 0xff2354;
+  const color = item.realityMask === 'retro' ? 0x55ff85 : item.realityMask === 'cosmic' ? 0x4feaff : FAULT_TINT[era];
   const field = new THREE.ShaderMaterial({
     uniforms: {
       era: { value: era }, t: { value: 0 }, seed: { value: item.x },

@@ -38,6 +38,12 @@ export interface PortalInfo {
   twinColor?: number;
 }
 
+/** A gate's emitter-pedestal glass material, lit by the hero (or, `twin`, by the twin under the glass). */
+export interface PedestalGlass {
+  mat: THREE.ShaderMaterial;
+  twin: boolean;
+}
+
 /** What a kind's `build` hands back: the scene object plus the handles its per-frame update needs. */
 export interface BuiltItem {
   mesh: THREE.Object3D;
@@ -55,11 +61,16 @@ export interface BuiltItem {
   /** Gates: the ring/doorway sub-groups (origin = ring centre) that flare, pop and collapse on a pass. */
   doorways?: THREE.Object3D[];
   /** Gates: emitter-pedestal glass materials (collected at build time) lit by the hero each frame; `twin` = lives under the glass. */
-  pedestalGlass?: { mat: THREE.ShaderMaterial; twin: boolean }[];
+  pedestalGlass?: PedestalGlass[];
 }
 
 /** A built item as the renderer tracks it (BuiltItem + the kind-independent bookkeeping of SceneManager). */
-export interface ItemVisual extends BuiltItem {
+export interface ItemVisual<P = unknown> extends BuiltItem {
+  /**
+   * The kind's own typed handles into `mesh` (collected by `build`, read back by its `update`; see
+   * `ItemVisualModule`). They belong to `mesh` only: the Ch IV reflection clone is never animated and has none.
+   */
+  parts: P;
   item: LevelItem;
   mirrorMesh?: THREE.Object3D;
   /** Single shared material of the under-glass reflection (Ch IV), faded while the Echo Twin is active. */
@@ -83,9 +94,11 @@ export interface ItemVisual extends BuiltItem {
 
 /** Everything a kind's `build` may read, fixed for the whole chapter build. */
 export interface ItemBuildContext {
-  /** The visual skin (may differ from the chapter's own era). */
   readonly beatWidth: number;
+  /** The visual skin (may differ from the chapter's own era under a Reality Override). */
   readonly era: EraId;
+  /** The chapter's own era id (`chapter.meta.id`), for choices that follow the chapter rather than the skin. */
+  readonly chapterId: EraId;
   readonly palette: EraPalette;
   readonly tex: EraTextureSet;
   /** Gameplay structures of the chapter (they win over the skin). */
@@ -150,9 +163,19 @@ export interface ItemFrameContext {
   readonly out: ItemFrameOutputs;
 }
 
-export interface ItemVisualModule<K extends ItemKind = ItemKind> {
+/** `parts` is required when the kind declares a parts type, optional (and absent) when it has none. */
+export type WithParts<P> = undefined extends P ? { parts?: P } : { parts: P };
+
+/** A `build` result carrying the kind's typed parts (`BuiltItem` itself for kinds without parts). */
+export type BuiltItemWith<P> = BuiltItem & WithParts<P>;
+
+/**
+ * One item kind's visuals. `P` is the type of the handles `build` collects (`parts`) and `update` reads back,
+ * so updates never scan `children` or cast `userData`.
+ */
+export interface ItemVisualModule<K extends ItemKind = ItemKind, P = undefined> {
   /** Build the item's scene object (positioned in world space). */
-  build(item: LevelItem & { kind: K }, ctx: ItemBuildContext): BuiltItem;
+  build(item: LevelItem & { kind: K }, ctx: ItemBuildContext): BuiltItemWith<P>;
   /** Kind-specific per-frame animation (after the shared fade / bob / reflection handling). */
-  update?(v: ItemVisual, ctx: ItemFrameContext): void;
+  update?(v: ItemVisual<P>, ctx: ItemFrameContext): void;
 }

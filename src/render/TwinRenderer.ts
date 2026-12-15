@@ -3,7 +3,7 @@ import { Photon } from './Photon';
 import { twinMirrorY } from '../core/constants';
 import { twinModeColor } from './items/gate/portal';
 import { TETHER_FRAGMENT, TETHER_VERTEX } from './shaders/tether.glsl';
-import { WaveRibbon } from './WaveRibbon';
+import { WaveRibbon, type WaveRibbonFrame } from './WaveRibbon';
 import type { CollapseWho, ExitPose, FrameContext } from './types';
 
 const TETHER_SEGS = 32;
@@ -16,6 +16,8 @@ const TETHER_SEGS = 32;
 export class TwinRenderer {
   /** The twin's Wave Form ribbon (the chapter exit draws it in alongside the hero's). */
   public readonly ribbon: WaveRibbon;
+  /** Per-frame ribbon input, filled in place. */
+  private readonly ribbonFrame: WaveRibbonFrame = { x: 0, y: 0, z: 0, vy: 0, time: 0, primary: 0, secondary: 0, pulse: 0 };
   private readonly photon = new Photon();
   public reducedMotion = false;
   private group: THREE.Group;
@@ -104,10 +106,10 @@ export class TwinRenderer {
   }
 
   /** Epilogue: no twin. */
-  public hide(time: number): void {
+  public hide(): void {
     this.group.visible = false;
     this.tether.visible = false;
-    this.ribbon.update(false, 0, 0, 0, 0, time, 0xff8fb8, 0xffd27a, 0);
+    this.ribbon.hide();
   }
 
   /** The twin lives under the glass at the hero's x. World box = [mirrorY, mirrorY + 1]. */
@@ -179,17 +181,20 @@ export class TwinRenderer {
 
     // Wave-form twin: mirrored rose-gold ribbon under the glass (or opposite quantum hue in Ch VI)
     const audioPulse = Math.min(1, spectrum.bass * 0.65 + spectrum.mid * 0.35);
-    this.ribbon.update(
-      active && hero.waveForm && hero.alive && !exitGone,
-      hx,
-      ty,
-      hz,
-      -hero.twinVy,
-      time,
-      qTwinRetro ? 0x44ff77 : qTwinCosmic ? 0x5ef2ff : 0xff8fb8,
-      qTwinRetro ? 0xd8ffe4 : qTwinCosmic ? 0xffffff : 0xffd27a,
-      audioPulse
-    );
+    if (active && hero.waveForm && hero.alive && !exitGone) {
+      const rf = this.ribbonFrame;
+      rf.x = hx;
+      rf.y = ty;
+      rf.z = hz;
+      rf.vy = -hero.twinVy;
+      rf.time = time;
+      rf.primary = qTwinRetro ? 0x44ff77 : qTwinCosmic ? 0x5ef2ff : 0xff8fb8;
+      rf.secondary = qTwinRetro ? 0xd8ffe4 : qTwinCosmic ? 0xffffff : 0xffd27a;
+      rf.pulse = audioPulse;
+      this.ribbon.update(rf);
+    } else {
+      this.ribbon.hide();
+    }
 
     // Resonance tether
     const showTether = active && hero.alive && !exitGone;

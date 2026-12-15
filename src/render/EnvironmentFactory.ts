@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import type { ChapterFeatures, EraId } from '../core/types';
 import { BUS_B_Z, CORRIDOR_LANE_WIDTH, corridorLaneZ } from '../core/constants';
 import { WHITE_PAGE } from '../core/palimpsest';
-import { getCh6Choreography } from '../core/quantum';
-import type { SpectrumData } from '../audio/SynthEngine';
+import type { Ch6Choreography } from '../core/quantum';
 import { getEraTextures } from './EraTextures';
+import { smooth01 } from './mathUtil';
 import { RetinaEnvironment } from './RetinaEnvironment';
 import { RETINA_FOVEA_EL } from './shaders/retina.glsl';
 import { ERA_THEMES, MIRROR_GLASS_OPACITY } from './theme';
+import type { FrameContext } from './types';
 
 /** Lens ring opacities (inner -> outer): the 2024 skin, and their echo in Ch VI (scaled by its weight there). */
 const RETINA_RING_OPACITY = [0.3, 0.22, 0.16];
@@ -15,6 +16,27 @@ const CH6_RING_OPACITY = [0.22, 0.17, 0.14];
 
 /** The chapter features the environment needs (gameplay structures it must show in any skin). */
 export type EnvFeatures = Pick<ChapterFeatures, 'busB' | 'corridor3D' | 'mirror' | 'quantumPhase'>;
+
+/**
+ * What EnvironmentFactory.update needs beyond the FrameContext, derived by SceneManager each frame (one object filled
+ * in place, never retained).
+ */
+export interface EnvFrame {
+  features: EnvFeatures;
+  /** Animation clock (the Veil's own clock in Veil chapters). */
+  time: number;
+  /** The Z-fold corridor framing is on (or still blending out). */
+  inCorridor3D: boolean;
+  showCeiling: boolean;
+  /** Echo Twin framing blend (0 outside mirror chapters). */
+  mirrorBlend: number;
+  /** Ch VI astrolabe / cosmos reveal (0..1). */
+  veilReveal: number;
+  /** Music beat. */
+  beat: number;
+  /** Ch VIII choreography at `beat` when the skin is era 6, else null. */
+  ch6: Readonly<Ch6Choreography> | null;
+}
 
 /**
  * Era-authentic, calm figure-ground-disciplined environments:
@@ -344,26 +366,21 @@ export class EnvironmentFactory {
     return tex;
   }
 
-  public update(
-    era: EraId,
-    features: EnvFeatures,
-    heroX: number,
-    time: number,
-    spectrum: SpectrumData,
-    inCorridor3D: boolean,
-    showCeiling: boolean,
-    epilogueMode: boolean,
-    busLayer: 'a' | 'b' = 'a',
-    corridorZ = 0,
-    mirrorBlend = 0,
-    veilReveal = 1,
-    beat = 0,
-    quantumGravity = false
-  ): void {
-    this.group.visible = !epilogueMode;
-    if (epilogueMode) return;
+  /** The epilogue: no environment. */
+  public hide(): void {
+    this.group.visible = false;
+  }
+
+  public update(f: FrameContext, env: Readonly<EnvFrame>): void {
+    const { features, time, inCorridor3D, showCeiling, mirrorBlend, veilReveal, beat, ch6 } = env;
+    const { hero, spectrum } = f;
+    const era: EraId = f.visualEra;
+    const heroX = hero.x;
+    const busLayer = hero.busLayer;
+    const corridorZ = hero.corridorZOffset;
+    const quantumGravity = hero.quantumGravity;
+    this.group.visible = true;
     const theme = ERA_THEMES[era];
-    const ch6 = era === 6 ? getCh6Choreography(beat) : null;
 
     this.floorMesh.position.x = heroX + 20;
     this.floorEdge.position.x = heroX + 20;
@@ -514,8 +531,7 @@ export class EnvironmentFactory {
         const f = this.filaments[i];
         // Stagger each crystal obelisk's emergence gently across beats ~8..17.5 (zero sudden pop-in!)
         const delay = ((i * 5) % 14) / 22; // 0.00 .. 0.59
-        const t = Math.max(0, Math.min(1, (rev - delay) / 0.38));
-        const e = t * t * (3 - 2 * t);
+        const e = smooth01((rev - delay) / 0.38);
         f.root.visible = e > 0.01;
         if (!f.root.visible) continue;
         const offset = ((i * 9 - heroX * 0.32) % 126 + 126) % 126 - 20;

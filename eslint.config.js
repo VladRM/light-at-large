@@ -31,6 +31,8 @@ export default tseslint.config(
       ],
       'no-fallthrough': 'error',
       '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/await-thenable': 'error',
       eqeqeq: ['error', 'always', { null: 'ignore' }]
     }
   }

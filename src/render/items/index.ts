@@ -46,9 +46,13 @@ export const ITEM_VISUALS = {
   orbital_bridge: orbitalBridgeVisual,
   surrender_wall: surrenderWallVisual,
   event_horizon: eventHorizonVisual
-} satisfies { [K in ItemKind]: ItemVisualModule<K> };
+  // `any` parts: each module's parts type is private to it (only its own update reads them back).
+} satisfies { [K in ItemKind]: ItemVisualModule<K, any> };
 
-/** The module of a kind, widened for dispatch on a runtime `item.kind`. */
-export function itemVisualModule(kind: ItemKind): ItemVisualModule {
-  return ITEM_VISUALS[kind];
+/**
+ * The module of a kind, widened for dispatch on a runtime `item.kind` (its `update` only ever receives visuals its
+ * own `build` made, so their `parts` are the module's type).
+ */
+export function itemVisualModule(kind: ItemKind): ItemVisualModule<ItemKind, unknown> {
+  return ITEM_VISUALS[kind] as ItemVisualModule<ItemKind, unknown>;
 }

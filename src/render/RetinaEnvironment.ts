@@ -3,6 +3,7 @@ import type { SpectrumData } from '../audio/SynthEngine';
 import { disposeObject3D } from './dispose';
 import { bakeMerged, placed } from './mergeStatic';
 import { RETINA_GLSL } from './shaders/retina.glsl';
+import { HASH_GLSL } from './shaders/noise.glsl';
 
 /**
  * Ch IV "The Retina" (2024 skin) world layers, drawn over the obsidian glass slab of EnvironmentFactory:
@@ -23,10 +24,7 @@ const MOTE_SPAN = 72;
 
 const COMMON = /* glsl */ `
 ${RETINA_GLSL}
-float retHash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-}
-`;
+${HASH_GLSL}`;
 
 const GLASS_VERTEX = /* glsl */ `
 varying vec3 vWorld;
@@ -59,7 +57,7 @@ void main() {
     float edge = 1.0 - smoothstep(0.0, fw * 1.4 + 0.015, 0.5 - hd);
     // Where cells shrink to a few pixels (grazing angles), the etching dissolves instead of aliasing.
     float detail = 1.0 - smoothstep(0.08, 0.3, fw);
-    float seed = retHash(hx.zw);
+    float seed = hash12(hx.zw);
     float r = length(vec2(p.x - uHeroX, p.y));
     float ph = fract(uBeat);
     float ripple = exp(-abs(r - ph * 10.0) * 1.6) * (1.0 - ph) * (1.0 - ph);

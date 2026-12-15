@@ -1,5 +1,5 @@
 import type { ChapterMeta } from '../core/types';
-import { PALIMPSEST_BPM } from '../core/palimpsest';
+import { PALIMPSEST_BPM, PALIMPSEST_SCORE } from '../core/palimpsest';
 import { ChapterBuilder } from './ChapterBuilder';
 
 export const PALIMPSEST_META: ChapterMeta = {
@@ -13,7 +13,9 @@ export const PALIMPSEST_META: ChapterMeta = {
       legend: 'Jump at *gold arrows*. Stay low at a flat mark. Watch your line play back.' },
     { keys: 'TAP SHIFT / RIGHT-CLICK', action: 'Release a page', key: 'SHIFT', mouse: 'right', mode: 'tap', anim: 'phase',
       legend: 'Tap once in each *gold band* to let a memory go.', isNew: true }
-  ]
+  ],
+  secondaryAbility: 'releasePage',
+  heroStyle: 'squash'
 };
 
 export function buildPalimpsest() {
@@ -131,5 +133,5 @@ export function buildPalimpsest() {
     b.transmit(120.5, 127.5, 'LIGHT', 'Yet here I am.');
     b.hint(129, 'JUMP INTO THE WHITE');
   });
-  return b.compile(132.27, false, { y: 1.15, h: 4.65, requireAperture: true });
+  return b.compile(132.27, false, { y: 1.15, h: 4.65, requireAperture: true }, { score: PALIMPSEST_SCORE });
 }

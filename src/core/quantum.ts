@@ -1,4 +1,5 @@
 import type { EraId } from './types';
+import { smooth01 } from './math';
 
 export interface Ch6Choreography {
   /** Which Echo Era sky blends into the ∞ Cosmos backdrop (1..5). */
@@ -17,16 +18,12 @@ export interface Ch6Choreography {
   retinaRingsWeight: number;
 }
 
-function smooth01(t: number): number {
-  const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
-  return c * c * (3 - 2 * c);
-}
-
 /**
  * Stateless, seek-safe visual & audio choreography for Chapter VIII (MIND AT LARGE, 143.1 beats of road).
  * Derived purely from the current musical beat so seeking, checkpoints, and normal play match exactly.
+ * Writes into `out` when given (per-frame callers reuse one object) and returns it; otherwise returns a fresh object.
  */
-export function getCh6Choreography(beat: number): Ch6Choreography {
+export function getCh6Choreography(beat: number, out?: Ch6Choreography): Ch6Choreography {
   // Phase 6.1 (0..28): Two Sides of One Light (1974 CRT <-> ∞ Cosmos parkour + mid-air relay + clock-hand)
   // Phase 6.2a (28..42): 1987 Interlocking Wave Tunnels
   // Phase 6.2b (42..57): 2024 Quantum Mirrored Wave Duet + Breathing Retinal Eye
@@ -90,13 +87,14 @@ export function getCh6Choreography(beat: number): Ch6Choreography {
   const ret63 = smooth01((beat - 69.5) / 3.5) * (1 - smooth01((beat - 90) / 4));
   const retinaRingsWeight = Math.max(ret62, ret63);
 
-  return {
-    symEra,
-    symBlend,
-    leftSplitEra,
-    centerSplit,
-    isSymphony,
-    geodesicWeight,
-    retinaRingsWeight
-  };
+  if (!out) return { symEra, symBlend, leftSplitEra, centerSplit, isSymphony, geodesicWeight, retinaRingsWeight };
+
+  out.symEra = symEra;
+  out.symBlend = symBlend;
+  out.leftSplitEra = leftSplitEra;
+  out.centerSplit = centerSplit;
+  out.isSymphony = isSymphony;
+  out.geodesicWeight = geodesicWeight;
+  out.retinaRingsWeight = retinaRingsWeight;
+  return out;
 }

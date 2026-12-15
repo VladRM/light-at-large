@@ -25,7 +25,9 @@ export const CH4_META: ChapterMeta = {
       isNew: true,
       legend: 'Your *Twin* jumps a beat after you until you sync. Rings lift only your light.'
     }
-  ]
+  ],
+  secondaryAbility: 'none',
+  heroStyle: 'squash'
 };
 
 /**

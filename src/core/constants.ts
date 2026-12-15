@@ -16,9 +16,6 @@ export const WORLD_TOP_Y = CEILING_Y + 1.0;
 /** Speed multiplier of a speed-boost gate (item kind 'overclock') that sets no `boost` of its own. */
 export const DEFAULT_CLOCK_BOOST = 1.25;
 
-/** Hero (and Echo Twin) box edge length, world units. */
-export const HERO_SIZE = 1.0;
-
 /** Ch III Z-fold 2-lane corridor: z distance between the Left (-1) and Right (+1) lane centres. */
 export const CORRIDOR_LANE_WIDTH = 2.8;
 

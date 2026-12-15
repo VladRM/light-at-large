@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { LevelItem } from '../core/types';
 import { getItemY } from '../core/PhysicsEngine';
 import { itemVisualModule } from './items';
+import { smooth01 } from './mathUtil';
 import type { FadeMat, ItemBuildContext, ItemFrameContext, ItemVisual } from './items/types';
 
 /**
@@ -18,12 +19,13 @@ export function buildItemVisual(item: LevelItem, ctx: ItemBuildContext, group: T
   // Ch IV Retina: faint reflections of the hero's world under the obsidian glass.
   // Twin-space items are NOT reflected (they live under the glass for real). Chapter 0 (The Afterimage) only
   // sets features.mirror for its mirror_sync gate, so it skips the (useless, transparent) reflection clones.
+  // Keyed on the chapter (`chapterId`), not the skin.
   let mirrorMesh: THREE.Object3D | undefined;
   let mirrorMat: THREE.MeshBasicMaterial | undefined;
   let mirrorBaseOpacity = 0;
   if (
     ctx.features.mirror &&
-    ctx.era !== 0 &&
+    ctx.chapterId !== 0 &&
     !twinSpace &&
     (item.kind === 'substrate' || item.kind === 'hazard')
   ) {
@@ -35,6 +37,7 @@ export function buildItemVisual(item: LevelItem, ctx: ItemBuildContext, group: T
       opacity: mirrorBaseOpacity,
       depthWrite: false
     });
+    // The clone only bobs with the item (updateItemVisuals); nothing animates its parts, so it needs none.
     mirrorMesh = built.mesh.clone();
     mirrorMesh.position.y = -built.mesh.position.y;
     mirrorMesh.scale.y = -built.mesh.scale.y;
@@ -48,6 +51,7 @@ export function buildItemVisual(item: LevelItem, ctx: ItemBuildContext, group: T
 
   const v: ItemVisual = {
     ...built,
+    parts: built.parts,
     item,
     mirrorMesh,
     mirrorMat,
@@ -119,8 +123,7 @@ export function updateItemVisuals(visuals: readonly ItemVisual[], frame: ItemFra
     // hiddenUntilNear: invisible until ~6u ahead of the hero, fades in over ~2u.
     let fade = 1;
     if (it.hiddenUntilNear) {
-      const fr = Math.max(0, Math.min(1, (6 - (it.x - hero.x)) / 2));
-      fade = fr * fr * (3 - 2 * fr);
+      fade = smooth01((6 - (it.x - hero.x)) / 2);
       if (v.fadeMats && v.fadeBase) {
         for (let i = 0; i < v.fadeMats.length; i++) v.fadeMats[i].opacity = v.fadeBase[i] * fade;
       }

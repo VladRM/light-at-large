@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { smooth01 } from './mathUtil';
 import { gravityRoll, inFreefall } from '../core/quantumFlight';
 import { afterimageRoll } from '../chapters/ch0_afterimage';
 import { BUS_B_Z, WORLD_TOP_Y } from '../core/constants';
@@ -8,11 +9,6 @@ import type { ItemFrameOutputs } from './items/types';
 import type { ScreenFx } from './ScreenFx';
 import type { CollapseWho, ExitCameraView, FrameContext } from './types';
 
-function smooth01(t: number): number {
-  const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
-  return c * c * (3 - 2 * c);
-}
-
 /**
  * Extra FOV (degrees) while a speed-boost gate is active: 16° per unit of boost up to ×1.25 (Ch I/II look),
  * then half that rate, so the faster gates (×1.35, ×1.5) widen the view without fish-eye distortion.
@@ -20,6 +16,22 @@ function smooth01(t: number): number {
 function boostFovWidening(clockBoost: number): number {
   const boost = clockBoost - 1.0;
   return 16 * Math.min(boost, 0.25) + 8 * Math.max(0, boost - 0.25);
+}
+
+/** A camera framing to snap to (seek / respawn / closure): the hero's pose and the framing state at that moment. */
+export interface CameraSnap {
+  heroX: number;
+  heroY: number;
+  heroZ: number;
+  visualEra: EraId;
+  /** Hero progress through the chapter (0..1). */
+  progress: number;
+  /** Default false. */
+  inCorridor3D?: boolean;
+  /** Echo Twin active (default false). */
+  mirrorActive?: boolean;
+  /** Ch VI horizon roll (radians, default 0). */
+  horizonRoll?: number;
 }
 
 /**
@@ -68,17 +80,11 @@ export class CameraRig {
   }
 
   /** Place the camera on its framing at once (seek / closure), with the corridor / mirror blends settled. */
-  public snap(
-    heroX: number,
-    heroY: number,
-    heroZ: number,
-    visualEra: EraId,
-    progress: number,
-    inCorridor3D: boolean,
-    mirrorActive: boolean,
-    features: ChapterFeatures,
-    horizonRoll = 0
-  ): void {
+  public snap(s: Readonly<CameraSnap>, features: ChapterFeatures): void {
+    const { heroX, heroY, heroZ, visualEra, progress } = s;
+    const inCorridor3D = s.inCorridor3D ?? false;
+    const mirrorActive = s.mirrorActive ?? false;
+    const horizonRoll = s.horizonRoll ?? 0;
     this.corridorK = inCorridor3D ? 1 : 0;
     this.mirrorK = mirrorActive ? 1 : 0;
     if (inCorridor3D) {
@@ -169,7 +175,7 @@ export class CameraRig {
     }
 
     if (this.corridorK > 0.001) {
-      const cEase = this.corridorK * this.corridorK * (3 - 2 * this.corridorK);
+      const cEase = smooth01(this.corridorK);
       const a0 = Math.atan2(2.4, 16.5);
       const a1 = -Math.PI * 0.5;
       const r0 = Math.hypot(2.4, 16.5);
@@ -209,7 +215,7 @@ export class CameraRig {
       } else if (this.mirrorK > targetMirror) {
         this.mirrorK = Math.max(0, this.mirrorK - mStep);
       }
-      const mEase = this.mirrorK * this.mirrorK * (3 - 2 * this.mirrorK);
+      const mEase = smooth01(this.mirrorK);
       const symWide = features.quantumPhase ? smooth01((heroBeat - 65) / 6) : 0;
       const cathWide = features.quantumPhase ? smooth01((progress - 0.80) / 0.16) : 0;
       pos.set(

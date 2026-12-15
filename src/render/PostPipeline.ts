@@ -1,56 +1,98 @@
 import { TRACE_RATE } from '../core/persistence';
 import * as THREE from 'three';
+import type { EraId } from '../core/types';
+import { CHIP_GRID, CRT_GRID, ERA_RENDER } from './eraRender';
 import { GLOW_FRAGMENT, POST_FRAGMENT, POST_VERTEX } from './shaders/postComposite.glsl';
 
+/**
+ * What the post pipeline reads each frame. Every field is set (start from `createPostState`); SceneManager keeps one
+ * object per world (live, epilogue) and mutates it in place.
+ */
 export interface PostState {
   time: number;
-  era: number;
+  era: EraId;
   bass: number;
   progress: number;
   chrono: number;
-  chronoInfinite?: number;
-  veilRiftCrack?: number;
+  chronoInfinite: number;
+  veilRiftCrack: number;
+  /** Era 1: the hero's light trace (the CRT's oscilloscope strip); undefined = keep the last strip. */
+  trace: readonly number[] | undefined;
+  /** Era 5 photon lens: the hero's NDC position; undefined = off. */
+  photonLens: THREE.Vector3 | undefined;
   /** Ch V Gargantua screen-space gravitational lensing (uv.x, uv.y, strength). */
-  trace?: readonly number[];
-  photonLens?: THREE.Vector3;
-  gravityWellX?: number;
-  gravityWellY?: number;
-  gravityWellStrength?: number;
+  gravityWellX: number;
+  gravityWellY: number;
+  gravityWellStrength: number;
   /** Ch V Event Horizon Interior Dive (envelope 0..1, progression 0..1). */
-  horizonDive?: number;
-  horizonDivePhase?: number;
+  horizonDive: number;
+  horizonDivePhase: number;
   flash: number;
   riftSplitX: number;
   /** Ch VI expanding circular Quantum Wavefront (origin UV xy, radius, strength). */
-  quantumWaveX?: number;
-  quantumWaveY?: number;
-  quantumWaveRadius?: number;
-  quantumWaveStrength?: number;
+  quantumWaveX: number;
+  quantumWaveY: number;
+  quantumWaveRadius: number;
+  quantumWaveStrength: number;
   /** Ch VI rift metadata: left-half era shader (1..4), retro phase (0..1), seam glow (0..1), wave target retro (0..1). */
-  quantumLeftEra?: number;
-  quantumRetro?: number;
-  quantumRiftGlow?: number;
-  quantumWaveToRetro?: number;
+  quantumLeftEra: number;
+  quantumRetro: number;
+  quantumRiftGlow: number;
+  quantumWaveToRetro: number;
   /** Ch VI Grand Finale post-FX: (supernova 0..1, implode 0..1, crtGlassReveal 0..1, pinpoint 0..1). */
-  finaleSupernova?: number;
-  finaleImplode?: number;
-  finaleCrtReveal?: number;
-  finalePinpoint?: number;
-  viewportTilt: number;
+  finaleSupernova: number;
+  finaleImplode: number;
+  finaleCrtReveal: number;
+  finalePinpoint: number;
   /** Ch IV aperture crossing flare (0..1) and its screen position (uv). */
   lensFlare: number;
   lensFlareX: number;
   lensFlareY: number;
-  /** Streak/bloom tint of the lens flare (defaults to the warm Ch IV aperture gold). */
-  lensFlareTint?: THREE.Color;
+  /** Streak/bloom tint of the lens flare; undefined = the warm Ch IV aperture gold. */
+  lensFlareTint: THREE.Color | undefined;
+}
+
+/** A post state at rest (no effect active), with `overrides` applied. */
+export function createPostState(overrides: Partial<PostState> = {}): PostState {
+  return {
+    time: 0,
+    era: 1,
+    bass: 0,
+    progress: 0,
+    chrono: 0,
+    chronoInfinite: 0,
+    veilRiftCrack: 0,
+    trace: undefined,
+    photonLens: undefined,
+    gravityWellX: 0.5,
+    gravityWellY: 0.5,
+    gravityWellStrength: 0,
+    horizonDive: 0,
+    horizonDivePhase: 0,
+    flash: 0,
+    riftSplitX: 0,
+    quantumWaveX: 0.35,
+    quantumWaveY: 0.35,
+    quantumWaveRadius: 0,
+    quantumWaveStrength: 0,
+    quantumLeftEra: 1,
+    quantumRetro: 0,
+    quantumRiftGlow: 1,
+    quantumWaveToRetro: 0,
+    finaleSupernova: 0,
+    finaleImplode: 0,
+    finaleCrtReveal: 0,
+    finalePinpoint: 0,
+    lensFlare: 0,
+    lensFlareX: 0.5,
+    lensFlareY: 0.5,
+    lensFlareTint: undefined,
+    ...overrides
+  };
 }
 
 const DEFAULT_FLARE_TINT = new THREE.Color(1.0, 0.86, 0.6);
 
-/** The 1974 CRT's phosphor grid (shade1974CRT `pix`): era 1 renders the world at 2x it and its glow at 1x. */
-const CRT_GRID = [360, 202] as const;
-/** The 1987 chip raster (shade1987Chip `pix`): era 2 renders the world at exactly this size, one texel per cell. */
-const CHIP_GRID = [640, 360] as const;
 
 /**
  * Camera layer of the hero's own visuals while the chip raster (era 2) is on: HeroVisual moves them here, the world
@@ -58,21 +100,6 @@ const CHIP_GRID = [640, 360] as const;
  * stays crisp in the 640x360 world. In every other era they stay on layer 0 and there is no second pass.
  */
 export const HERO_OVERLAY_LAYER = 1;
-
-/**
- * sampleGlow parameters per visual era, as the composite used them inline: radius (canvas px), luma threshold and
- * radius gain per unit of bass. Era 2 (chip) has no glow, so its pass is skipped.
- */
-const GLOW_PARAMS: readonly (readonly [radius: number, threshold: number, bassGain: number])[] = [
-  [4.0, 0.5, 0],
-  [3.0, 0.25, 0],
-  [0, 0, 0],
-  [3.2, 0.52, 1.6],
-  [4.5, 0.42, 3.5],
-  [5.2, 0.42, 4.0],
-  [2.8, 0.48, 0],
-  [5.0, 0.41, 1.5]
-];
 
 type TargetFilter = typeof THREE.LinearFilter | typeof THREE.NearestFilter;
 
@@ -112,7 +139,7 @@ export class PostPipeline {
   private width: number;
   private height: number;
   /** Visual era the targets are currently sized for. */
-  private era = 0;
+  private era: EraId = 0;
   private ownCompiled = false;
 
   constructor(renderer: THREE.WebGLRenderer, width: number, height: number) {
@@ -169,7 +196,6 @@ export class PostPipeline {
         uQuantumWave: { value: new THREE.Vector4(0.35, 0.35, 0, 0) },
         uQuantumMeta: { value: new THREE.Vector4(1, 0, 1, 0) },
         uFinaleFx: { value: new THREE.Vector4(0, 0, 0, 0) },
-        uViewportTilt: { value: 0 },
         uLensFlare: { value: 0 },
         uLensFlarePos: { value: new THREE.Vector2(0.5, 0.5) },
         uLensFlareTint: { value: DEFAULT_FLARE_TINT.clone() }
@@ -206,18 +232,19 @@ export class PostPipeline {
    * World and glow target sizes for a visual era. The CRT (1) and chip (2) looks only read the world on a coarse
    * grid, so they render it small: the chip grid exactly (nearest: each cell reads the texel shaded at its centre,
    * as the full-size read did), the CRT at 2x its grid (each cell = a 2x2 average). Every other era renders at
-   * canvas size.
+   * canvas size (ERA_RENDER `target`).
    */
-  private configureTargets(era: number): void {
+  private configureTargets(era: EraId): void {
     this.era = era;
-    if (era === 1) configureTarget(this.rt, CRT_GRID[0] * 2, CRT_GRID[1] * 2, THREE.LinearFilter);
-    else if (era === 2) configureTarget(this.rt, CHIP_GRID[0], CHIP_GRID[1], THREE.NearestFilter);
+    const mode = ERA_RENDER[era].target;
+    if (mode === 'crt') configureTarget(this.rt, CRT_GRID[0] * 2, CRT_GRID[1] * 2, THREE.LinearFilter);
+    else if (mode === 'chip') configureTarget(this.rt, CHIP_GRID[0], CHIP_GRID[1], THREE.NearestFilter);
     else configureTarget(this.rt, this.width, this.height, THREE.LinearFilter);
-    // Era 1 only reads its glow at grid cell centres: a grid-sized target puts each one on a texel centre.
-    if (era === 1) this.glowRt.setSize(CRT_GRID[0], CRT_GRID[1]);
+    // The CRT only reads its glow at grid cell centres: a grid-sized target puts each one on a texel centre.
+    if (mode === 'crt') this.glowRt.setSize(CRT_GRID[0], CRT_GRID[1]);
     else this.glowRt.setSize(Math.ceil(this.width / 2), Math.ceil(this.height / 2));
     const hero = this.mat.uniforms.tHero;
-    if (era === 2) {
+    if (mode === 'chip') {
       this.heroRt ??= new THREE.WebGLRenderTarget(this.width, this.height, {
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
@@ -289,16 +316,17 @@ export class PostPipeline {
   }
 
   public render(worldScene: THREE.Scene, worldCamera: THREE.Camera, state: PostState): void {
-    const era = Math.max(0, Math.min(7, Math.round(state.era)));
+    const era = state.era;
     if (era !== this.era) this.configureTargets(era);
+    const eraRender = ERA_RENDER[era];
     this.renderer.setRenderTarget(this.rt);
     this.renderer.clear();
     this.renderer.render(worldScene, worldCamera);
-    if (era === 2) this.renderHero(worldScene, worldCamera);
+    if (eraRender.target === 'chip') this.renderHero(worldScene, worldCamera);
 
-    if (era !== 2) {
-      const g = GLOW_PARAMS[era];
-      (this.glowMat.uniforms.uGlowParams.value as THREE.Vector3).set(g[0] + state.bass * g[2], g[1], this.glowEncode);
+    const g = eraRender.glow;
+    if (g) {
+      (this.glowMat.uniforms.uGlowParams.value as THREE.Vector3).set(g.radius + state.bass * g.bassGain, g.threshold, this.glowEncode);
       this.renderer.setRenderTarget(this.glowRt);
       this.renderer.render(this.glowScene, this.camera);
     }
@@ -320,35 +348,30 @@ export class PostPipeline {
     u.uBass.value = state.bass;
     u.uProgress.value = state.progress;
     u.uChrono.value = state.chrono;
-    u.uChronoInfinite.value = state.chronoInfinite ?? 0;
-    u.uVeilRiftCrack.value = state.veilRiftCrack ?? 0;
-    (u.uGravityWell.value as THREE.Vector3).set(
-      state.gravityWellX ?? 0.5,
-      state.gravityWellY ?? 0.5,
-      state.gravityWellStrength ?? 0
-    );
-    (u.uHorizonDive.value as THREE.Vector2).set(state.horizonDive ?? 0, state.horizonDivePhase ?? 0);
+    u.uChronoInfinite.value = state.chronoInfinite;
+    u.uVeilRiftCrack.value = state.veilRiftCrack;
+    (u.uGravityWell.value as THREE.Vector3).set(state.gravityWellX, state.gravityWellY, state.gravityWellStrength);
+    (u.uHorizonDive.value as THREE.Vector2).set(state.horizonDive, state.horizonDivePhase);
     u.uFlash.value = state.flash;
     u.uRiftSplitX.value = state.riftSplitX;
     (u.uQuantumWave.value as THREE.Vector4).set(
-      state.quantumWaveX ?? 0.35,
-      state.quantumWaveY ?? 0.35,
-      state.quantumWaveRadius ?? 0,
-      state.quantumWaveStrength ?? 0
+      state.quantumWaveX,
+      state.quantumWaveY,
+      state.quantumWaveRadius,
+      state.quantumWaveStrength
     );
     (u.uQuantumMeta.value as THREE.Vector4).set(
-      state.quantumLeftEra ?? 1,
-      state.quantumRetro ?? 0,
-      state.quantumRiftGlow ?? 1,
-      state.quantumWaveToRetro ?? 0
+      state.quantumLeftEra,
+      state.quantumRetro,
+      state.quantumRiftGlow,
+      state.quantumWaveToRetro
     );
     (u.uFinaleFx.value as THREE.Vector4).set(
-      state.finaleSupernova ?? 0,
-      state.finaleImplode ?? 0,
-      state.finaleCrtReveal ?? 0,
-      state.finalePinpoint ?? 0
+      state.finaleSupernova,
+      state.finaleImplode,
+      state.finaleCrtReveal,
+      state.finalePinpoint
     );
-    u.uViewportTilt.value = state.viewportTilt;
     u.uLensFlare.value = state.lensFlare;
     (u.uLensFlarePos.value as THREE.Vector2).set(state.lensFlareX, state.lensFlareY);
     (u.uLensFlareTint.value as THREE.Color).copy(state.lensFlareTint ?? DEFAULT_FLARE_TINT);

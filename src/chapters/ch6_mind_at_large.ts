@@ -1,6 +1,7 @@
 import type { ChapterMeta, CompiledChapter } from '../core/types';
 import { ChapterBuilder } from './ChapterBuilder';
 import { WORLD_TOP_Y } from '../core/constants';
+import { TUNNEL_END, TUNNEL_START, VOID_START } from '../core/quantumFlight';
 
 export const CH6_META: ChapterMeta = {
   id: 6,
@@ -35,7 +36,9 @@ export const CH6_META: ChapterMeta = {
       isNew: true,
       legend: 'Tap to switch green and cyan. Your color is solid. Red hurts in both phases.'
     }
-  ]
+  ],
+  secondaryAbility: 'phaseShift',
+  heroStyle: 'squash'
 };
 
 export function buildChapter6(): CompiledChapter {
@@ -104,7 +107,7 @@ export function buildChapter6(): CompiledChapter {
 
       // 6.2a: Interlocking phase tunnels (28..42)
       b.gate(29.0, 'double_slit', 1.25, 4.4, true);
-      b.phaseTunnel(29.6, 41.45);
+      b.phaseTunnel(TUNNEL_START, TUNNEL_END);
       b.qualia(38, 4.9);
 
       // 6.2b: 2024 Quantum Mirrored Wave Duet + Breathing Retinal Eye (42..57)
@@ -143,7 +146,7 @@ export function buildChapter6(): CompiledChapter {
   );
 
   // The crossing pulls the tracks together before they break into open space.
-  b.phase('6.3', 'SYMPHONY OF ALL AGES', 68, 91, 'Ride the twist and switch faces in midair.', () => {
+  b.phase('6.3', 'SYMPHONY OF ALL AGES', 68, VOID_START, 'Ride the twist and switch faces in midair.', () => {
     b.transmit(79, 86.0, 'MIND AT LARGE', 'I can stand on either side.');
     b.hint(68.2, 'SHIFT TO FALL TOWARD THE OTHER TRACK');
     b.hint(74.3, 'JUMP OVER RED · FOLLOW THE LIT EDGE THROUGH THE TWIST');
@@ -164,7 +167,7 @@ export function buildChapter6(): CompiledChapter {
     b.phaseBlade(89.25, 'cosmic', 'down', 6.2);
   });
 
-  b.phase('6.3b', 'FALLING THROUGH INFINITY', 91, 118, 'Reverse the fall and skim the event horizon.', () => {
+  b.phase('6.3b', 'FALLING THROUGH INFINITY', VOID_START, 118, 'Reverse the fall and skim the event horizon.', () => {
     b.hint(90, 'TAP SHIFT AT EACH DOUBLE ARROW');
     b.hint(95.2, 'KEEP SHIFTING AT ARROWS · AIM THROUGH GOLD');
     b.hint(100.5, 'AT THE CORE · GREEN PULLS IN · CYAN PUSHES AWAY');
@@ -219,5 +222,5 @@ export function buildChapter6(): CompiledChapter {
   );
 
   // The Origin Aperture (interlocked 1974 Phosphor Square + ∞ Cosmic Circle) framed by the 42u OriginCathedral!
-  return b.compile(143.1, false, { y: 1.25, h: 4.5, requireAperture: true });
+  return b.compile(143.1, false, { y: 1.25, h: 4.5, requireAperture: true }, { countOverclockRelays: true });
 }
